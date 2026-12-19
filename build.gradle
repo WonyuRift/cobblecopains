@@ -35,11 +35,39 @@ repositories {
         }
         filter { includeGroup 'thedarkcolour' }
     }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Create'
+                url = 'https://maven.createmod.net'
+            }
+        }
+        filter {
+            includeGroup 'net.createmod.ponder'
+            includeGroup 'dev.engine-room.flywheel'
+        }
+    }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Registrate'
+                url = 'https://maven.ithundxr.dev/snapshots'
+            }
+        }
+        filter {
+            includeGroup 'com.tterrag.registrate'
+        }
+    }
 }
 
 dependencies {
     implementation "maven.modrinth:cobblemon:${cobblemon_version_id}"
     implementation "thedarkcolour:kotlinforforge-neoforge:${kotlinforforge_version}"
+    implementation "maven.modrinth:create:${create_version_id}"
+    // Nécessaires pour compiler avec Create. En jeu, elles viennent du jar de Create.
+    compileOnly("net.createmod.ponder:ponder-neoforge:${ponder_version}") { transitive = false }
+    compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${minecraft_version}:${flywheel_version}") { transitive = false }
+    compileOnly("com.tterrag.registrate:Registrate:${registrate_version}") { transitive = false }
 }
 
 neoForge {
@@ -94,6 +122,7 @@ def generateModMetadata = tasks.register('generateModMetadata', ProcessResources
             neo_version            : neo_version,
             loader_version_range   : loader_version_range,
             cobblemon_version_range: cobblemon_version_range,
+            create_version_range   : create_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,

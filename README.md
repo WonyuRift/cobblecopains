@@ -1,6 +1,6 @@
 # Cobblecopains
 
-Mod Minecraft **1.21.1** pour **NeoForge**, basé sur **Cobblemon**.
+Mod Minecraft **1.21.1** pour **NeoForge**, basé sur **Cobblemon** et **Create**.
 
 ## Démarrer
 
@@ -8,7 +8,7 @@ Il faut un JDK 21 (Gradle le télécharge s'il n'est pas trouvé). Ouvrir le dos
 
 | Commande | Effet |
 |---|---|
-| `gradlew runClient` | Lance le jeu avec le mod et Cobblemon |
+| `gradlew runClient` | Lance le jeu avec le mod, Cobblemon et Create |
 | `gradlew runServer` | Lance un serveur de test (accepter l'EULA dans `run/eula.txt`) |
 | `gradlew runData` | Génère recettes, modèles, loot tables... dans `src/generated/resources` |
 | `gradlew build` | Crée le fichier `.jar` du mod dans `build/libs` |
@@ -28,4 +28,4 @@ Le premier lancement est long : il télécharge Minecraft, NeoForge et Cobblemon
 
 ## Installer le mod
 
-Les joueurs et le serveur ont besoin de NeoForge, [Cobblemon](https://modrinth.com/mod/cobblemon) et [Kotlin for Forge](https://modrinth.com/mod/kotlin-for-forge), aux versions indiquées dans `gradle.properties`.
+Les joueurs et le serveur ont besoin de NeoForge, [Cobblemon](https://modrinth.com/mod/cobblemon), [Create](https://modrinth.com/mod/create) et [Kotlin for Forge](https://modrinth.com/mod/kotlin-for-forge), aux versions indiquées dans `gradle.properties`.
