@@ -8,7 +8,7 @@ modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
 description='''
-Le mod du serveur Cobblecopains, basé sur Cobblemon.
+Le mod du serveur Cobblecopains, basé sur Cobblemon et Create.
 '''
 
 [[dependencies.${mod_id}]]
@@ -25,10 +25,17 @@ versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
 
-# Cobblemon est chargé avant nous, pour pouvoir utiliser son contenu
+# Cobblemon et Create sont chargés avant nous, pour pouvoir utiliser leur contenu
 [[dependencies.${mod_id}]]
 modId="cobblemon"
 type="required"
 versionRange="${cobblemon_version_range}"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="create"
+type="required"
+versionRange="${create_version_range}"
 ordering="AFTER"
 side="BOTH"
