@@ -1,0 +1,34 @@
+# Les valeurs variables viennent de gradle.properties
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+description='''
+Le mod du serveur Cobblecopains, basé sur Cobblemon.
+'''
+
+[[dependencies.${mod_id}]]
+modId="neoforge"
+type="required"
+versionRange="[${neo_version},)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"
+
+# Cobblemon est chargé avant nous, pour pouvoir utiliser son contenu
+[[dependencies.${mod_id}]]
+modId="cobblemon"
+type="required"
+versionRange="${cobblemon_version_range}"
+ordering="AFTER"
+side="BOTH"
