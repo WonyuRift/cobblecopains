@@ -1,0 +1,20 @@
+{
+  "names": ["npc.cobblecopains.custom.name"],
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "interaction": {
+    "type": "cobblecopains_quests"
+  },
+  "autoHealParty": true,
+  "skill": 1,
+  "behaviours": [
+    {
+      "type": "apply_behaviours",
+      "behaviours": ["cobblemon:looks_at_players"]
+    }
+  ],
+  "canDespawn": false,
+  "isInvulnerable": true,
+  "isMovable": false,
+  "isLeashable": false
+}

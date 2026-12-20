@@ -7,6 +7,8 @@ import fr.cobblecopains.quest.QuestEvents;
 import fr.cobblecopains.registry.ModAttachments;
 import fr.cobblecopains.registry.ModBlocks;
 import fr.cobblecopains.registry.ModItems;
+import fr.cobblecopains.workshop.WorkshopEvents;
+import fr.cobblecopains.workshop.WorkshopPayloads;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -26,9 +28,11 @@ public class Cobblecopains {
         ModAttachments.ATTACHMENTS.register(modEventBus);
 
         modEventBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(QuestNpcInteraction::register));
+        modEventBus.addListener(WorkshopPayloads::register);
 
         NeoForge.EVENT_BUS.addListener(CobblemonIntegration::onServerStarted);
         QuestEvents.register(NeoForge.EVENT_BUS);
+        WorkshopEvents.register(NeoForge.EVENT_BUS);
     }
 
     /** Crée un identifiant {@code cobblecopains:path}. */

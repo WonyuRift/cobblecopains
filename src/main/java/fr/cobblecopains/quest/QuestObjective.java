@@ -6,6 +6,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import fr.cobblecopains.npc.NpcNames;
+import fr.cobblecopains.text.LocalizedText;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -25,6 +26,9 @@ public sealed interface QuestObjective {
 
     Type type();
 
+    /** Ce qui distingue cet objectif des autres. L'avancement du joueur est enregistré sous ce nom. */
+    String key();
+
     /** Le nombre de fois où l'action est demandée. */
     int count();
 
@@ -39,13 +43,25 @@ public sealed interface QuestObjective {
     default void onTurnIn(ServerPlayer player) {
     }
 
-    /** Parler à un PNJ. */
-    record Talk(ResourceLocation npc) implements QuestObjective {
-        static final MapCodec<Talk> CODEC = ResourceLocation.CODEC.fieldOf("npc").xmap(Talk::new, Talk::npc);
+    /**
+     * Parler à un PNJ.
+     *
+     * @param reply ce qu'il répond, pour une quête écrite en jeu
+     */
+    record Talk(ResourceLocation npc, LocalizedText reply) implements QuestObjective {
+        static final MapCodec<Talk> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                ResourceLocation.CODEC.fieldOf("npc").forGetter(Talk::npc),
+                LocalizedText.CODEC.optionalFieldOf("reply", LocalizedText.EMPTY).forGetter(Talk::reply)
+        ).apply(instance, Talk::new));
 
         @Override
         public Type type() {
             return Type.TALK;
+        }
+
+        @Override
+        public String key() {
+            return "talk/" + npc;
         }
 
         @Override
@@ -76,6 +92,11 @@ public sealed interface QuestObjective {
         }
 
         @Override
+        public String key() {
+            return species.map(id -> "capture/" + id).orElse("capture");
+        }
+
+        @Override
         public Component description() {
             if (species.isEmpty()) {
                 return Component.translatable("cobblecopains.quest.objective.capture_any");
@@ -97,6 +118,11 @@ public sealed interface QuestObjective {
         }
 
         @Override
+        public String key() {
+            return "battle";
+        }
+
+        @Override
         public Component description() {
             return Component.translatable("cobblecopains.quest.objective.battle");
         }
@@ -112,6 +138,11 @@ public sealed interface QuestObjective {
         @Override
         public Type type() {
             return Type.ITEM;
+        }
+
+        @Override
+        public String key() {
+            return "item/" + BuiltInRegistries.ITEM.getKey(item);
         }
 
         @Override

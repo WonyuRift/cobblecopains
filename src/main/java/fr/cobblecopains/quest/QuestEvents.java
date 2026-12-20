@@ -10,7 +10,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
-import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 
@@ -25,12 +24,6 @@ public final class QuestEvents {
         gameBus.addListener((AddReloadListenerEvent event) -> event.addListener(new QuestManager()));
         gameBus.addListener((RegisterCommandsEvent event) -> QuestCommand.register(event.getDispatcher()));
         gameBus.addListener((ServerStartedEvent event) -> QuestManager.logProblems());
-        gameBus.addListener((OnDatapackSyncEvent event) -> {
-            // Sans joueur précis, l'événement vient de /reload
-            if (event.getPlayer() == null) {
-                QuestManager.logProblems();
-            }
-        });
 
         CobblemonEvents.POKEMON_CAPTURED.subscribe(Priority.NORMAL, (Consumer<PokemonCapturedEvent>) QuestEvents::onCapture);
         CobblemonEvents.BATTLE_VICTORY.subscribe(Priority.NORMAL, (Consumer<BattleVictoryEvent>) QuestEvents::onVictory);

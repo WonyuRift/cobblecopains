@@ -49,7 +49,7 @@ public final class QuestCommand {
         for (ResourceLocation id : QuestService.log(player).active()) {
             Quest quest = QuestManager.get(id);
             if (quest != null) {
-                player.sendSystemMessage(QuestTexts.title(id).withStyle(ChatFormatting.GOLD));
+                player.sendSystemMessage(QuestTexts.title(player, id).withStyle(ChatFormatting.GOLD));
                 QuestTexts.objectives(player, id, quest).forEach(player::sendSystemMessage);
                 shown++;
             }

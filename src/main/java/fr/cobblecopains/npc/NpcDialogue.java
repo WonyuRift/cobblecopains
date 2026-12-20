@@ -40,24 +40,24 @@ public final class NpcDialogue {
     private NpcDialogue() {
     }
 
-    public static void open(ServerPlayer player, NPCEntity npc, String greeting) {
+    public static void open(ServerPlayer player, NPCEntity npc, MutableComponent greeting) {
         start(player, npc, choosePage(player, npc, greeting));
     }
 
     /** Le plus utile d'abord : une réponse attendue, une récompense, une nouvelle quête, puis une quête en cours. */
-    private static DialoguePage choosePage(ServerPlayer player, NPCEntity npc, String greeting) {
-        ResourceLocation npcId = npc.getNpc().getId();
+    private static DialoguePage choosePage(ServerPlayer player, NPCEntity npc, MutableComponent greeting) {
+        ResourceLocation npcId = NpcProfiles.idOf(npc);
 
         List<ResourceLocation> answered = QuestService.advance(player,
                 objective -> objective instanceof QuestObjective.Talk talk && talk.npc().equals(npcId));
         if (!answered.isEmpty()) {
-            return page(List.of(QuestTexts.talk(answered.getFirst(), npcId)), List.of(option("goodbye", close())));
+            return page(List.of(QuestTexts.talk(player, answered.getFirst(), npcId)), List.of(option("goodbye", close())));
         }
 
         List<ResourceLocation> finished = find(player, npcId, QuestService.State.READY);
         if (!finished.isEmpty()) {
             ResourceLocation ready = finished.getFirst();
-            return page(titled(ready, "done"), List.of(option("reward", (dialogue, value) -> {
+            return page(titled(player, ready, QuestTexts.done(player, ready)), List.of(option("reward", (dialogue, value) -> {
                 dialogue.close();
                 if (!QuestService.turnIn(player, ready)) {
                     player.sendSystemMessage(Component.translatable("cobblecopains.quest.not_ready").withStyle(ChatFormatting.RED));
@@ -72,7 +72,7 @@ public final class NpcDialogue {
         if (!available.isEmpty()) {
             List<DialogueOption> choices = new ArrayList<>();
             for (ResourceLocation quest : available) {
-                choices.add(option(quest.toString(), QuestTexts.title(quest),
+                choices.add(option(quest.toString(), QuestTexts.title(player, quest),
                         (dialogue, value) -> dialogue.setPage(offerPage(player, quest))));
             }
             choices.add(option("later", close()));
@@ -85,14 +85,14 @@ public final class NpcDialogue {
         }
 
         List<DialogueOption> options = new ArrayList<>();
-        if (npc.getParty() != null && npc.getNpc().getBattleConfiguration().getCanChallenge()) {
+        if (npc.getParty() != null && npc.getBattleConfiguration().getCanChallenge()) {
             options.add(option("battle", (dialogue, value) -> {
                 dialogue.close();
                 battle(player, npc);
             }));
         }
         options.add(option("goodbye", close()));
-        return page(List.of(Component.translatable(greeting)), options);
+        return page(List.of(greeting), options);
     }
 
     /** Les quêtes données par ce PNJ qui sont dans cet état pour ce joueur. */
@@ -107,7 +107,7 @@ public final class NpcDialogue {
     }
 
     private static DialoguePage offerPage(ServerPlayer player, ResourceLocation id) {
-        return page(titled(id, "offer"), List.of(
+        return page(titled(player, id, QuestTexts.offer(player, id)), List.of(
                 option("accept", (dialogue, value) -> {
                     if (QuestService.start(player, id)) {
                         dialogue.setPage(progressPage(player, id));
@@ -119,13 +119,13 @@ public final class NpcDialogue {
     }
 
     private static DialoguePage progressPage(ServerPlayer player, ResourceLocation id) {
-        List<MutableComponent> lines = new ArrayList<>(titled(id, "progress"));
+        List<MutableComponent> lines = new ArrayList<>(titled(player, id, QuestTexts.progress(player, id)));
         lines.addAll(QuestTexts.objectives(player, id, QuestManager.get(id)));
         return page(lines, List.of(option("goodbye", close())));
     }
 
-    private static List<MutableComponent> titled(ResourceLocation quest, String part) {
-        return List.of(QuestTexts.title(quest).withStyle(ChatFormatting.BOLD), QuestTexts.text(quest, part));
+    private static List<MutableComponent> titled(ServerPlayer player, ResourceLocation quest, MutableComponent text) {
+        return List.of(QuestTexts.title(player, quest).withStyle(ChatFormatting.BOLD), text);
     }
 
     private static void battle(ServerPlayer player, NPCEntity npc) {

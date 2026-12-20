@@ -47,8 +47,8 @@ public final class QuestService {
         return log.completed().containsAll(quest.requires()) ? State.AVAILABLE : State.LOCKED;
     }
 
-    public static int progress(ServerPlayer player, ResourceLocation id, Quest quest, int objective) {
-        return quest.objectives().get(objective).progress(player, log(player).get(id, objective));
+    public static int progress(ServerPlayer player, ResourceLocation id, QuestObjective objective) {
+        return objective.progress(player, log(player).get(id, objective));
     }
 
     /** @return faux si le joueur ne peut pas commencer cette quête */
@@ -88,11 +88,10 @@ public final class QuestService {
             if (quest == null) {
                 continue;
             }
-            for (int i = 0; i < quest.objectives().size(); i++) {
-                QuestObjective objective = quest.objectives().get(i);
-                int saved = log.get(id, i);
+            for (QuestObjective objective : quest.objectives()) {
+                int saved = log.get(id, objective);
                 if (saved < objective.count() && concerned.test(objective)) {
-                    log.set(id, i, saved + 1);
+                    log.set(id, objective, saved + 1);
                     if (!advanced.contains(id)) {
                         advanced.add(id);
                     }
@@ -101,7 +100,7 @@ public final class QuestService {
             }
             if (advanced.contains(id) && isReady(player, id, quest)) {
                 player.sendSystemMessage(Component.translatable("cobblecopains.quest.ready",
-                        QuestTexts.title(id), NpcNames.of(quest.npc())).withStyle(ChatFormatting.GREEN));
+                        QuestTexts.title(player, id), NpcNames.of(quest.npc())).withStyle(ChatFormatting.GREEN));
             }
         }
         return advanced;
@@ -120,28 +119,23 @@ public final class QuestService {
             player.getInventory().placeItemBackInInventory(reward.copy());
         }
         player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6F, 1.0F);
-        player.sendSystemMessage(Component.translatable("cobblecopains.quest.completed", QuestTexts.title(id))
+        player.sendSystemMessage(Component.translatable("cobblecopains.quest.completed", QuestTexts.title(player, id))
                 .withStyle(ChatFormatting.GOLD));
         return true;
     }
 
     private static void begin(ServerPlayer player, ResourceLocation id) {
         log(player).start(id);
-        player.sendSystemMessage(Component.translatable("cobblecopains.quest.started", QuestTexts.title(id))
+        player.sendSystemMessage(Component.translatable("cobblecopains.quest.started", QuestTexts.title(player, id))
                 .withStyle(ChatFormatting.GOLD));
     }
 
     private static boolean isReady(ServerPlayer player, ResourceLocation id, Quest quest) {
-        for (int i = 0; i < quest.objectives().size(); i++) {
-            if (progress(player, id, quest, i) < quest.objectives().get(i).count()) {
-                return false;
-            }
-        }
-        return true;
+        return quest.objectives().stream().allMatch(objective -> progress(player, id, objective) >= objective.count());
     }
 
     private static void notifyProgress(ServerPlayer player, ResourceLocation id, QuestObjective objective, int progress) {
-        player.displayClientMessage(Component.translatable("cobblecopains.quest.progress", QuestTexts.title(id),
+        player.displayClientMessage(Component.translatable("cobblecopains.quest.progress", QuestTexts.title(player, id),
                 Component.translatable("cobblecopains.quest.objective.line", objective.description(), progress, objective.count())), true);
     }
 }

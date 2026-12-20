@@ -28,7 +28,19 @@ Le premier lancement est long : il télécharge Minecraft, NeoForge et Cobblemon
 
 ## PNJ et quêtes
 
-Tout se fait avec des fichiers, sans coder. Le nom du fichier sert d'identifiant.
+### En jeu, avec l'atelier
+
+`/atelier` (ou `/workshop`) ouvre un menu pour créer, modifier, placer et supprimer des PNJ et des quêtes. Il faut être opérateur, ou avoir activé les commandes dans son monde solo. Tout marche aussitôt, sans `/reload`.
+
+- **Skin** : un fichier PNG de 64x64, choisi ou glissé dans la fenêtre du jeu, ou le pseudo d'un joueur.
+- **Textes** : le bouton de langue passe du français à l'anglais. S'il manque une langue, l'autre s'affiche.
+- **Raccourci** : en créatif, accroupi + clic droit sur un PNJ ouvre son formulaire.
+
+Ces PNJ et ces quêtes sont enregistrés dans le monde, dans `cobblecopains/npcs` et `cobblecopains/quests`. Pour les utiliser dans un autre monde, il suffit de copier ces dossiers. Ce qu'on supprime est gardé dans un sous-dossier `deleted`.
+
+### Dans le mod, avec des fichiers
+
+Pour le contenu livré avec le mod. Le nom du fichier sert d'identifiant, et l'atelier montre ces PNJ et ces quêtes sans pouvoir les modifier.
 
 | Quoi | Où |
 |---|---|
@@ -54,9 +66,12 @@ Une quête donnée par le Guide, avec les quatre types d'objectifs :
 
 `requires`, `species`, `count` et `rewards` sont facultatifs. Pour une quête `exemple.json`, il faut les textes `quest.cobblecopains.exemple.title`, `.offer`, `.progress`, `.done`, et `.talk.<pnj>` pour chaque PNJ à qui parler.
 
+### Commandes
+
 | Commande | Effet |
 |---|---|
-| `/spawnnpc cobblecopains:guide` | Place un PNJ (opérateurs) |
+| `/atelier` ou `/workshop` | Ouvre l'atelier (opérateurs) |
+| `/spawnnpc cobblecopains:guide` | Place un PNJ du mod (opérateurs) |
 | `/quetes` ou `/quests` | Montre ses quêtes en cours |
 | `/quetes start <quête>` | Commence ou recommence une quête (opérateurs) |
 | `/quetes reset <quête>` | Oublie une quête (opérateurs) |
