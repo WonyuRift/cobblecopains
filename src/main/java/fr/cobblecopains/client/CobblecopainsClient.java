@@ -9,13 +9,17 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.util.ObfuscationReflectionHelper;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
@@ -31,7 +35,8 @@ public final class CobblecopainsClient {
     /** Recréé par Minecraft quand les textures sont rechargées. */
     private static NpcBodies bodies;
 
-    public CobblecopainsClient(IEventBus modEventBus) {
+    public CobblecopainsClient(IEventBus modEventBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.CLIENT, BattleCamera.CONFIG);
         modEventBus.addListener((RegisterKeyMappingsEvent event) -> event.register(JOURNAL_KEY));
         modEventBus.addListener((RegisterGuiLayersEvent event) ->
                 event.registerAbove(VanillaGuiLayers.SCOREBOARD_SIDEBAR, Cobblecopains.id("tracked_quest"), QuestHud::render));
@@ -46,6 +51,20 @@ public final class CobblecopainsClient {
             }
         });
         NeoForge.EVENT_BUS.addListener(NpcPortrait::render);
+        addBattleCamera();
+    }
+
+    private static void addBattleCamera() {
+        NeoForge.EVENT_BUS.addListener(BattleCameraButton::addTo);
+        NeoForge.EVENT_BUS.addListener(BattleCamera::onDrag);
+        NeoForge.EVENT_BUS.addListener(BattleCamera::onScroll);
+        // Le viseur et la main n'ont de sens que dans les yeux du joueur
+        NeoForge.EVENT_BUS.addListener((RenderHandEvent event) -> event.setCanceled(event.isCanceled() || BattleCamera.isFilming()));
+        NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Pre event) -> {
+            if (event.getName().equals(VanillaGuiLayers.CROSSHAIR) && BattleCamera.isFilming()) {
+                event.setCanceled(true);
+            }
+        });
     }
 
     private static void onTick() {

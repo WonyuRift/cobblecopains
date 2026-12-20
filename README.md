@@ -54,6 +54,14 @@ La touche **J** ouvre le journal : quêtes en cours, quêtes terminées et group
 
 Dans une quête de groupe, tout le monde avance ensemble et reçoit la récompense. Un groupe a 6 joueurs au plus.
 
+En combat, le bouton **Caméra**, au-dessus des messages, change de vue. Le jeu retient le choix.
+
+- **Normale** : les yeux du joueur.
+- **Combat** : derrière son Pokémon, face à l'adversaire.
+- **Cinéma** : pareil, avec un gros plan sur l'attaquant puis une vue de profil à chaque attaque.
+
+Clic droit et glisser pour tourner, molette pour zoomer.
+
 ### Dans le mod, avec des fichiers
 
 Pour le contenu livré avec le mod. Le nom du fichier sert d'identifiant, et l'atelier montre ces PNJ et ces quêtes sans pouvoir les modifier.

@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "fr.cobblecopains.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "BattleMessageHandlerMixin",
+    "CameraMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
