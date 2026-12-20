@@ -23,6 +23,9 @@ public final class ClientWorkshop {
             return;
         }
         WorkshopScreen workshop = new WorkshopScreen(payload);
+        if (minecraft.screen instanceof FormScreen form && form.parent() instanceof WorkshopScreen before) {
+            workshop.selectNew(before);
+        }
         minecraft.setScreen(payload.edit().flatMap(workshop::npcForm).orElse(workshop));
     }
 

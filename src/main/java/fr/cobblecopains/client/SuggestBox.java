@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
@@ -41,6 +42,12 @@ final class SuggestBox extends EditBox {
 
         String text() {
             return text;
+        }
+
+        /** @param original l'objet de départ, à garder tel quel si c'est toujours le même */
+        ItemStack toItem(ItemStack original) {
+            ItemStack item = id == null ? ItemStack.EMPTY : new ItemStack(BuiltInRegistries.ITEM.get(id));
+            return original.is(item.getItem()) ? original : item;
         }
 
         boolean isEmpty() {
@@ -172,7 +179,7 @@ final class SuggestBox extends EditBox {
         graphics.pose().popPose();
     }
 
-    private static void renderIcon(GuiGraphics graphics, ItemStack icon, int x, int y) {
+    static void renderIcon(GuiGraphics graphics, ItemStack icon, int x, int y) {
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, 0);
         graphics.pose().scale(0.75F, 0.75F, 1);

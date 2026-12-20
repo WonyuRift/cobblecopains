@@ -11,8 +11,11 @@ import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.PointerBuffer;
@@ -21,7 +24,9 @@ import org.lwjgl.util.tinyfd.TinyFileDialogs;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static fr.cobblecopains.client.ClientWorkshop.text;
@@ -35,8 +40,26 @@ final class NpcFormScreen extends FormScreen {
         private String level = "5";
     }
 
+    /** Ce que porte le PNJ à un emplacement. */
+    private static final class Worn {
+        private final SuggestBox.Pick pick;
+        /** L'objet de départ, qui peut être enchanté ou teint. */
+        private final ItemStack original;
+
+        private Worn(ItemStack item, List<Choice> items) {
+            original = item;
+            pick = item.isEmpty() ? new SuggestBox.Pick() : SuggestBox.Pick.of(BuiltInRegistries.ITEM.getKey(item.getItem()), items);
+        }
+
+        private ItemStack item() {
+            return pick.toItem(original);
+        }
+    }
+
     private final Optional<ResourceLocation> id;
     private final List<Choice> species = Choice.species();
+    private final List<Choice> items = Choice.items();
+    private final Map<EquipmentSlot, Worn> equipment = new EnumMap<>(EquipmentSlot.class);
     private final List<MemberRow> team = new ArrayList<>();
     private final Draft greeting;
     private String name;
@@ -52,13 +75,16 @@ final class NpcFormScreen extends FormScreen {
 
     /** @param entry rien pour un nouveau PNJ */
     NpcFormScreen(Screen parent, @Nullable WorkshopPayloads.NpcEntry entry) {
-        super(entry == null ? text("new_npc") : text("edit", entry.name()), parent, List.of(text("tab.general"), text("tab.team")));
+        super(entry == null ? text("new_npc") : text("edit", entry.name()), parent, List.of(text("tab.general"), text("tab.equipment"), text("tab.team")));
         NpcProfile profile = entry != null ? entry.profile().orElseThrow()
-                : new NpcProfile("", LocalizedText.EMPTY, List.of(), false);
+                : new NpcProfile("", LocalizedText.EMPTY, List.of(), false, Map.of());
         id = Optional.ofNullable(entry).map(WorkshopPayloads.NpcEntry::id);
         name = profile.name();
         greeting = new Draft(profile.greeting());
         slim = profile.slim();
+        for (EquipmentSlot slot : NpcProfile.SLOTS) {
+            equipment.put(slot, new Worn(profile.equipment().getOrDefault(slot, ItemStack.EMPTY), items));
+        }
         for (int i = 0; i < NpcProfile.MAX_TEAM; i++) {
             MemberRow row = new MemberRow();
             if (i < profile.team().size()) {
@@ -76,15 +102,15 @@ final class NpcFormScreen extends FormScreen {
     protected void initTab(int tab) {
         addRenderableOnly((graphics, mouseX, mouseY, partialTick) -> {
             if (preview == null) {
-                preview = new NpcPreview(skin, slim);
+                preview = new NpcPreview(skin, profile(List.of()));
             }
             preview.render(graphics, left, top, left + PREVIEW_WIDTH, top + 148, mouseX, mouseY);
         });
         int x = left + PREVIEW_WIDTH + 8;
-        if (tab == 0) {
-            initGeneral(x, right - x);
-        } else {
-            initTeam(x, right - x);
+        switch (tab) {
+            case 0 -> initGeneral(x, right - x);
+            case 1 -> initEquipment(x, right - x);
+            default -> initTeam(x, right - x);
         }
     }
 
@@ -117,6 +143,31 @@ final class NpcFormScreen extends FormScreen {
         }).active = skin.length > 0;
     }
 
+    private void initEquipment(int x, int width) {
+        for (int i = 0; i < NpcProfile.SLOTS.size(); i++) {
+            EquipmentSlot slot = NpcProfile.SLOTS.get(i);
+            Worn worn = equipment.get(slot);
+            int y = top + i * 20;
+            itemIcon(worn::item, x, y);
+            suggestBox(text("equipment." + slot.getName()), x + 20, y, width - 20, choices(slot), worn.pick);
+        }
+        button(text("equipment.copy"), x, top + 126, width, this::copyOwnEquipment).setTooltip(Tooltip.create(text("equipment.copy_tip")));
+    }
+
+    /** On peut tout tenir, et tout poser sur sa tête. Pour le reste, il faut un vêtement. */
+    private List<Choice> choices(EquipmentSlot slot) {
+        return slot.isArmor() && slot != EquipmentSlot.HEAD
+                ? items.stream().filter(choice -> minecraft.player.getEquipmentSlotForItem(choice.icon()) == slot).toList() : items;
+    }
+
+    private void copyOwnEquipment() {
+        for (EquipmentSlot slot : NpcProfile.SLOTS) {
+            equipment.put(slot, new Worn(minecraft.player.getItemBySlot(slot).copyWithCount(1), items));
+        }
+        change();
+        rebuildWidgets();
+    }
+
     private void initTeam(int x, int width) {
         label(text("team"), x, top);
         label(text("team.level"), right - 36, top);
@@ -135,6 +186,23 @@ final class NpcFormScreen extends FormScreen {
         cancelButton(right - 70, y, 70);
     }
 
+    /** Le PNJ tel qu'il est rempli. Un objet mal écrit n'est pas encore une erreur : il manque, c'est tout. */
+    private NpcProfile profile(List<NpcProfile.Member> members) {
+        Map<EquipmentSlot, ItemStack> worn = new EnumMap<>(EquipmentSlot.class);
+        equipment.forEach((slot, item) -> {
+            if (!item.item().isEmpty()) {
+                worn.put(slot, item.item());
+            }
+        });
+        return new NpcProfile(name.strip(), greeting.toText(), members, slim, worn);
+    }
+
+    @Override
+    protected void change() {
+        super.change();
+        preview = null;
+    }
+
     private void save(boolean place) {
         List<NpcProfile.Member> members = new ArrayList<>();
         for (MemberRow row : team) {
@@ -151,8 +219,13 @@ final class NpcFormScreen extends FormScreen {
                 members.add(new NpcProfile.Member(row.species.id(), level));
             }
         }
-        NpcProfile profile = new NpcProfile(name.strip(), greeting.toText(), members, slim);
-        WorkshopPayloads.SaveNpc payload = new WorkshopPayloads.SaveNpc(id, profile,
+        for (Worn worn : equipment.values()) {
+            if (worn.pick.isUnknown()) {
+                refuse(text("error.unknown_item", worn.pick.text()));
+                return;
+            }
+        }
+        WorkshopPayloads.SaveNpc payload = new WorkshopPayloads.SaveNpc(id, profile(members),
                 skinChanged ? Optional.of(skin) : Optional.empty(), place);
         submit(() -> {
             if (place) {
@@ -181,7 +254,6 @@ final class NpcFormScreen extends FormScreen {
 
     private void skinChanged() {
         skinChanged = true;
-        preview = null;
         change();
     }
 

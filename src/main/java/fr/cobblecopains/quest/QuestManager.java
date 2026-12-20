@@ -1,6 +1,5 @@
 package fr.cobblecopains.quest;
 
-import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import fr.cobblecopains.Cobblecopains;
@@ -15,7 +14,9 @@ import net.neoforged.neoforge.common.conditions.ConditionalOps;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -100,30 +101,28 @@ public final class QuestManager extends SimpleJsonResourceReloadListener {
     }
 
     /** Signale les noms mal écrits. À appeler quand les données de Cobblemon sont chargées. */
-    public static int logProblems() {
+    public static int logProblems(MinecraftServer server) {
         int problems = 0;
         for (Map.Entry<ResourceLocation, Quest> entry : quests.entrySet()) {
-            Quest quest = entry.getValue();
-            problems += check(entry.getKey(), "PNJ", quest.npc(), NpcNames.exists(quest.npc()));
-            for (ResourceLocation required : quest.requires()) {
-                problems += check(entry.getKey(), "quête", required, quests.containsKey(required));
-            }
-            for (QuestObjective objective : quest.objectives()) {
-                if (objective instanceof QuestObjective.Talk talk) {
-                    problems += check(entry.getKey(), "PNJ", talk.npc(), NpcNames.exists(talk.npc()));
-                } else if (objective instanceof QuestObjective.Capture capture && capture.species().isPresent()) {
-                    ResourceLocation species = capture.species().get();
-                    problems += check(entry.getKey(), "espèce", species, PokemonSpecies.getByIdentifier(species) != null);
-                }
+            for (QuestProblem problem : unknownNames(server, entry.getValue())) {
+                Cobblecopains.LOGGER.warn("Quête {} : {}", entry.getKey(), problem.message().getString());
+                problems++;
             }
         }
         return problems;
     }
 
-    private static int check(ResourceLocation quest, String kind, ResourceLocation id, boolean exists) {
-        if (!exists) {
-            Cobblecopains.LOGGER.warn("Quête {} : {} inconnu(e) : {}", quest, kind, id);
+    /** Ce que la quête utilise et qui n'existe pas. */
+    public static List<QuestProblem> unknownNames(MinecraftServer server, Quest quest) {
+        List<QuestProblem> problems = new ArrayList<>();
+        quest.npcs().distinct().filter(npc -> !NpcNames.exists(npc)).forEach(npc -> problems.add(new QuestProblem("unknown_npc", npc.toString())));
+        quest.requires().stream().filter(required -> !quests.containsKey(required))
+                .forEach(required -> problems.add(new QuestProblem("unknown_quest", required.toString())));
+        quest.rewards().forEach(reward -> reward.problem().ifPresent(problems::add));
+        for (Quest.Step step : quest.steps()) {
+            step.objectives().forEach(objective -> objective.problem(server).ifPresent(problems::add));
+            step.choices().forEach(choice -> choice.rewards().forEach(reward -> reward.problem().ifPresent(problems::add)));
         }
-        return exists ? 0 : 1;
+        return problems;
     }
 }

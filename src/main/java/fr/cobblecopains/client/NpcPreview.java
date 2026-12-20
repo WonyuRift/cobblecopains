@@ -3,6 +3,7 @@ package fr.cobblecopains.client;
 import com.cobblemon.mod.common.api.npc.NPCClass;
 import com.cobblemon.mod.common.api.npc.NPCClasses;
 import com.cobblemon.mod.common.entity.npc.NPCEntity;
+import fr.cobblecopains.npc.NpcProfile;
 import fr.cobblecopains.npc.NpcProfiles;
 import fr.cobblecopains.npc.NpcSkin;
 import net.minecraft.client.Minecraft;
@@ -13,7 +14,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 final class NpcPreview {
     private final NPCEntity npc;
 
-    NpcPreview(byte[] skin, boolean slim) {
+    NpcPreview(byte[] skin, NpcProfile profile) {
         npc = new NPCEntity(Minecraft.getInstance().level);
         NPCClass base = NPCClasses.getByIdentifier(NpcProfiles.BASE);
         if (base != null) {
@@ -22,7 +23,8 @@ final class NpcPreview {
             npc.setForcedResourceIdentifier(base.getResourceIdentifier());
         }
         npc.setHideNameTag(true);
-        NpcSkin.apply(npc, skin, slim);
+        NpcSkin.apply(npc, skin, profile.slim());
+        NpcProfiles.equip(npc, profile);
     }
 
     void render(GuiGraphics graphics, int left, int top, int right, int bottom, int mouseX, int mouseY) {

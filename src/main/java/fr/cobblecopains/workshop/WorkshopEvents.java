@@ -40,7 +40,7 @@ public final class WorkshopEvents {
             // Sans joueur précis, l'événement vient de /reload
             if (event.getPlayer() == null) {
                 load(event.getPlayerList().getServer());
-                QuestManager.logProblems();
+                QuestManager.logProblems(event.getPlayerList().getServer());
             }
         });
         gameBus.addListener(WorkshopEvents::onJoin);

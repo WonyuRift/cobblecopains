@@ -11,7 +11,7 @@ import fr.cobblecopains.npc.NpcSkin;
 import fr.cobblecopains.npc.QuestNpcInteraction;
 import fr.cobblecopains.quest.Quest;
 import fr.cobblecopains.quest.QuestManager;
-import fr.cobblecopains.quest.QuestObjective;
+import fr.cobblecopains.quest.QuestProblem;
 import fr.cobblecopains.quest.QuestTexts;
 import fr.cobblecopains.text.LocalizedText;
 import net.minecraft.commands.Commands;
@@ -30,7 +30,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Stream;
 
 /**
  * L'atelier, côté serveur : crée, modifie et supprime des PNJ et des quêtes. Tout est vérifié ici, car le jeu d'un
@@ -38,10 +37,16 @@ import java.util.stream.Stream;
  */
 public final class WorkshopService {
     /** Ce que les formulaires peuvent afficher. */
+    public static final int MAX_STEPS = 12;
     public static final int MAX_OBJECTIVES = 6;
+    public static final int MAX_CHOICES = 3;
     public static final int MAX_REWARDS = 6;
+    public static final int MAX_CHOICE_REWARDS = 3;
     public static final int MAX_REQUIRES = 3;
     public static final int MAX_TITLE_LENGTH = 50;
+    /** Une réponse du joueur tient sur un bouton de la boîte de dialogue. */
+    public static final int MAX_LABEL_LENGTH = 32;
+    public static final int MAX_MINUTES = 999;
 
     private WorkshopService() {
     }
@@ -53,6 +58,11 @@ public final class WorkshopService {
         private RefusedException(String key, Object... arguments) {
             super(key);
             reason = Component.translatable("cobblecopains.workshop.error." + key, arguments);
+        }
+
+        private RefusedException(QuestProblem problem) {
+            super(problem.key());
+            reason = problem.message();
         }
     }
 
@@ -108,7 +118,7 @@ public final class WorkshopService {
             ResourceLocation id = current != null ? current
                     : QuestManager.newId(server, texts.title().get("fr"));
             QuestManager.save(server, id, quest);
-            return saved("quest_saved", texts.title().forPlayer(player), texts(quest).anyMatch(LocalizedText::isHalfTranslated));
+            return saved("quest_saved", texts.title().forPlayer(player), quest.allTexts().anyMatch(LocalizedText::isHalfTranslated));
         });
     }
 
@@ -117,7 +127,7 @@ public final class WorkshopService {
         handle(player, server -> {
             // Supprimer un élément encore utilisé bloquerait des quêtes sans que personne ne le voie
             for (var entry : QuestManager.all().entrySet()) {
-                boolean used = request.npc() ? uses(entry.getValue(), id) : entry.getValue().requires().contains(id);
+                boolean used = request.npc() ? entry.getValue().npcs().anyMatch(id::equals) : entry.getValue().requires().contains(id);
                 if (used) {
                     throw new RefusedException(request.npc() ? "npc_used" : "quest_used", QuestTexts.title(player, entry.getKey()));
                 }
@@ -195,8 +205,10 @@ public final class WorkshopService {
 
     /** Faux pour un fichier écrit à la main que le formulaire ne pourrait pas montrer en entier. */
     private static boolean fitsForm(Quest quest) {
-        return quest.texts().isPresent() && quest.objectives().size() <= MAX_OBJECTIVES
-                && quest.rewards().size() <= MAX_REWARDS && quest.requires().size() <= MAX_REQUIRES;
+        return quest.texts().isPresent() && quest.requires().size() <= MAX_REQUIRES && quest.rewards().size() <= MAX_REWARDS
+                && quest.rules().minutes() <= MAX_MINUTES && quest.steps().size() <= MAX_STEPS
+                && quest.steps().stream().allMatch(step -> step.objectives().size() <= MAX_OBJECTIVES && step.choices().size() <= MAX_CHOICES
+                && step.choices().stream().allMatch(choice -> choice.rewards().size() <= MAX_CHOICE_REWARDS));
     }
 
     private static void checkNpc(NpcProfile profile) throws RefusedException {
@@ -204,7 +216,9 @@ public final class WorkshopService {
             throw new RefusedException("npc_name");
         }
         for (NpcProfile.Member member : profile.team()) {
-            checkSpecies(member.species());
+            if (PokemonSpecies.getByIdentifier(member.species()) == null) {
+                throw new RefusedException("unknown_species", member.species().toString());
+            }
             if (member.level() < 1 || member.level() > 100) {
                 throw new RefusedException("level");
             }
@@ -216,17 +230,11 @@ public final class WorkshopService {
         if (texts.title().isBlank()) {
             throw new RefusedException("quest_title");
         }
-        if (texts(quest).anyMatch(text -> Math.max(text.fr().length(), text.en().length()) > LocalizedText.MAX_LENGTH)) {
+        if (quest.allTexts().anyMatch(text -> isLonger(text, LocalizedText.MAX_LENGTH))) {
             throw new RefusedException("too_long");
         }
         if (!NpcNames.exists(quest.npc())) {
             throw new RefusedException("quest_npc");
-        }
-        if (quest.objectives().isEmpty()) {
-            throw new RefusedException("no_objective");
-        }
-        if (quest.hasSameObjectiveTwice()) {
-            throw new RefusedException("same_objective");
         }
         if (texts.offer().isBlank()) {
             throw new RefusedException("quest_offer");
@@ -234,18 +242,16 @@ public final class WorkshopService {
         if (!fitsForm(quest)) {
             throw new RefusedException("too_big");
         }
-        for (QuestObjective objective : quest.objectives()) {
-            if (objective instanceof QuestObjective.Talk talk && !NpcNames.exists(talk.npc())) {
-                throw new RefusedException("unknown_npc", talk.npc().toString());
-            }
-            if (objective instanceof QuestObjective.Capture capture && capture.species().isPresent()) {
-                checkSpecies(capture.species().get());
-            }
+        Optional<QuestProblem> problem = quest.problem()
+                .or(() -> QuestManager.unknownNames(player.server, quest).stream().findFirst());
+        if (problem.isPresent()) {
+            throw new RefusedException(problem.get());
+        }
+        if (quest.steps().stream().flatMap(step -> step.choices().stream())
+                .anyMatch(choice -> choice.label().isBlank() || isLonger(choice.label(), MAX_LABEL_LENGTH))) {
+            throw new RefusedException("choice_label", MAX_LABEL_LENGTH);
         }
         for (ResourceLocation required : quest.requires()) {
-            if (QuestManager.get(required) == null) {
-                throw new RefusedException("unknown_quest", required.toString());
-            }
             // Deux quêtes qui s'attendent l'une l'autre ne pourraient jamais commencer
             if (id != null && needs(required, id, new HashSet<>())) {
                 throw new RefusedException("loop", QuestTexts.title(player, required));
@@ -253,10 +259,8 @@ public final class WorkshopService {
         }
     }
 
-    private static void checkSpecies(ResourceLocation species) throws RefusedException {
-        if (PokemonSpecies.getByIdentifier(species) == null) {
-            throw new RefusedException("unknown_species", species.toString());
-        }
+    private static boolean isLonger(LocalizedText text, int limit) {
+        return Math.max(text.fr().length(), text.en().length()) > limit;
     }
 
     /** Vrai s'il faut avoir terminé {@code wanted}, même indirectement, pour faire {@code quest}. */
@@ -266,17 +270,6 @@ public final class WorkshopService {
         }
         Quest found = QuestManager.get(quest);
         return found != null && seen.add(quest) && found.requires().stream().anyMatch(required -> needs(required, wanted, seen));
-    }
-
-    private static boolean uses(Quest quest, ResourceLocation npc) {
-        return quest.npc().equals(npc) || quest.objectives().stream()
-                .anyMatch(objective -> objective instanceof QuestObjective.Talk talk && talk.npc().equals(npc));
-    }
-
-    private static Stream<LocalizedText> texts(Quest quest) {
-        Quest.Texts texts = quest.texts().orElseThrow();
-        return Stream.concat(Stream.of(texts.title(), texts.offer(), texts.progress(), texts.done()), quest.objectives().stream()
-                .map(objective -> objective instanceof QuestObjective.Talk talk ? talk.reply() : LocalizedText.EMPTY));
     }
 
     private static Component saved(String key, Component name, boolean halfTranslated) {

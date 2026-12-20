@@ -114,7 +114,7 @@ public final class WorkshopPayloads {
     public record SaveNpc(Optional<ResourceLocation> id, NpcProfile profile, Optional<byte[]> skin,
                           boolean place) implements CustomPacketPayload {
         static final Type<SaveNpc> TYPE = named("save_npc");
-        static final StreamCodec<ByteBuf, SaveNpc> CODEC = StreamCodec.composite(
+        static final StreamCodec<RegistryFriendlyByteBuf, SaveNpc> CODEC = StreamCodec.composite(
                 ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), SaveNpc::id,
                 NpcProfile.STREAM_CODEC, SaveNpc::profile,
                 ByteBufCodecs.optional(SKIN), SaveNpc::skin,

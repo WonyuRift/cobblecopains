@@ -3,6 +3,7 @@ package fr.cobblecopains;
 import com.mojang.logging.LogUtils;
 import fr.cobblecopains.integration.CobblemonIntegration;
 import fr.cobblecopains.npc.QuestNpcInteraction;
+import fr.cobblecopains.quest.Journal;
 import fr.cobblecopains.quest.QuestEvents;
 import fr.cobblecopains.registry.ModAttachments;
 import fr.cobblecopains.registry.ModBlocks;
@@ -29,6 +30,7 @@ public class Cobblecopains {
 
         modEventBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(QuestNpcInteraction::register));
         modEventBus.addListener(WorkshopPayloads::register);
+        modEventBus.addListener(Journal::register);
 
         NeoForge.EVENT_BUS.addListener(CobblemonIntegration::onServerStarted);
         QuestEvents.register(NeoForge.EVENT_BUS);

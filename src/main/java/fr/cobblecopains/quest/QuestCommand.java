@@ -14,9 +14,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Optional;
+
 /**
- * {@code /quetes} (ou {@code /quests}) montre ses quêtes en cours. Les opérateurs ont aussi
- * {@code start} pour commencer ou recommencer une quête, et {@code reset} pour l'oublier.
+ * {@code /quetes} (ou {@code /quests}) montre ses quêtes en cours. Le journal utilise {@code track}, {@code untrack} et
+ * {@code abandon}. Les opérateurs ont aussi {@code start} pour commencer ou recommencer une quête, et {@code reset} pour l'oublier.
  */
 public final class QuestCommand {
     private static final String QUEST = "quest";
@@ -32,6 +34,10 @@ public final class QuestCommand {
     private static LiteralArgumentBuilder<CommandSourceStack> build(String name) {
         return Commands.literal(name)
                 .executes(QuestCommand::list)
+                .then(Commands.literal("track").then(ownQuest().executes(QuestCommand::track)))
+                .then(Commands.literal("untrack").executes(context ->
+                        QuestService.track(context.getSource().getPlayerOrException(), Optional.empty()) ? 1 : 0))
+                .then(Commands.literal("abandon").then(ownQuest().executes(QuestCommand::abandon)))
                 .then(Commands.literal("start").requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
                         .then(quest().executes(QuestCommand::start)))
                 .then(Commands.literal("reset").requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -41,6 +47,26 @@ public final class QuestCommand {
     private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> quest() {
         return Commands.argument(QUEST, ResourceLocationArgument.id())
                 .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(QuestManager.all().keySet(), builder));
+    }
+
+    private static RequiredArgumentBuilder<CommandSourceStack, ResourceLocation> ownQuest() {
+        return Commands.argument(QUEST, ResourceLocationArgument.id()).suggests((context, builder) ->
+                SharedSuggestionProvider.suggestResource(QuestService.log(context.getSource().getPlayerOrException()).active(), builder));
+    }
+
+    private static int track(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ResourceLocation id = ResourceLocationArgument.getId(context, QUEST);
+        return QuestService.track(context.getSource().getPlayerOrException(), Optional.of(id)) ? 1 : notActive(context, id);
+    }
+
+    private static int abandon(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ResourceLocation id = ResourceLocationArgument.getId(context, QUEST);
+        return QuestService.abandon(context.getSource().getPlayerOrException(), id) ? 1 : notActive(context, id);
+    }
+
+    private static int notActive(CommandContext<CommandSourceStack> context, ResourceLocation id) {
+        context.getSource().sendFailure(Component.translatable("cobblecopains.quest.not_active", id.toString()));
+        return 0;
     }
 
     private static int list(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

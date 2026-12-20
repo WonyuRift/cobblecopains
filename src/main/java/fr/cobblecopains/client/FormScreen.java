@@ -4,6 +4,7 @@ import fr.cobblecopains.text.LocalizedText;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.MultiLineEditBox;
 import net.minecraft.client.gui.components.Tooltip;
@@ -12,11 +13,14 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Un formulaire de l'atelier, avec des onglets et un bouton pour changer la langue des textes qu'on écrit.
@@ -46,7 +50,8 @@ abstract class FormScreen extends Screen {
     private final List<SuggestBox> suggestBoxes = new ArrayList<>();
     private final List<Button> saveButtons = new ArrayList<>();
     private int tab;
-    private boolean french = ClientWorkshop.language().startsWith("fr");
+    /** La langue des textes qu'on écrit. Partagée : on la garde en passant d'un formulaire à l'autre. */
+    private static boolean french;
     private boolean changed;
     private boolean waiting;
     @Nullable
@@ -60,6 +65,9 @@ abstract class FormScreen extends Screen {
         super(title);
         this.parent = parent;
         this.tabs = tabs;
+        if (!(parent instanceof FormScreen)) {
+            french = ClientWorkshop.language().startsWith("fr");
+        }
     }
 
     protected abstract void initTab(int tab);
@@ -76,7 +84,7 @@ abstract class FormScreen extends Screen {
         top = 44;
 
         int x = left;
-        for (int i = 0; i < tabs.size(); i++) {
+        for (int i = 0; tabs.size() > 1 && i < tabs.size(); i++) {
             int index = i;
             int tabWidth = font.width(tabs.get(i)) + 10;
             button(tabs.get(i), x, 20, tabWidth, () -> showTab(index)).active = i != tab;
@@ -95,6 +103,11 @@ abstract class FormScreen extends Screen {
 
     protected void showTab(int index) {
         tab = index;
+        rebuildWidgets();
+    }
+
+    /** Recrée les champs, quand leur nombre ou leur type change. */
+    void rebuild() {
         rebuildWidgets();
     }
 
@@ -122,7 +135,7 @@ abstract class FormScreen extends Screen {
     }
 
     protected void label(Component text, int x, int y) {
-        addRenderableOnly((graphics, mouseX, mouseY, partialTick) -> graphics.drawString(font, text, x, y, 0xC0C0C0));
+        addRenderableOnly((graphics, mouseX, mouseY, partialTick) -> graphics.drawString(font, text, x, y, 0xE0E0E0));
     }
 
     protected EditBox field(Component name, int x, int y, int width, int maxLength, String value, Consumer<String> change) {
@@ -138,7 +151,11 @@ abstract class FormScreen extends Screen {
     }
 
     protected EditBox numberField(Component name, int x, int y, int width, String value, Consumer<String> change) {
-        EditBox field = field(name, x, y, width, 3, value, change);
+        return numberField(name, x, y, width, 3, value, change);
+    }
+
+    protected EditBox numberField(Component name, int x, int y, int width, int maxLength, String value, Consumer<String> change) {
+        EditBox field = field(name, x, y, width, maxLength, value, change);
         field.setFilter(typed -> typed.chars().allMatch(Character::isDigit));
         return field;
     }
@@ -158,6 +175,39 @@ abstract class FormScreen extends Screen {
             change();
         });
         addRenderableWidget(area);
+    }
+
+    /** L'image de l'objet choisi. */
+    protected void itemIcon(Supplier<ItemStack> item, int x, int y) {
+        addRenderableOnly((graphics, mouseX, mouseY, partialTick) -> graphics.renderFakeItem(item.get(), x, y));
+    }
+
+    /** Un bouton qui passe d'une valeur à l'autre. */
+    protected <T> CycleButton<T> cycle(@Nullable Component name, Function<T, Component> label, List<T> values, T value, int x, int y, int width,
+                                       Consumer<T> change) {
+        CycleButton.Builder<T> builder = CycleButton.builder(label).withValues(values).withInitialValue(value);
+        if (name == null) {
+            builder.displayOnlyValue();
+        }
+        return addRenderableWidget(builder.create(x, y, width, 18, name == null ? Component.empty() : name, (button, chosen) -> {
+            change.accept(chosen);
+            change();
+        }));
+    }
+
+    /** Le bouton « chromatique ». */
+    protected void shinyButton(int x, int y, boolean shiny, Consumer<Boolean> change) {
+        cycle(null, (Boolean chosen) -> Component.literal("★").withStyle(chosen ? ChatFormatting.GOLD : ChatFormatting.DARK_GRAY),
+                List.of(false, true), shiny, x, y, 18, change).setTooltip(Tooltip.create(ClientWorkshop.text("shiny_tip")));
+    }
+
+    /** Un bouton qui change le contenu du formulaire. */
+    protected Button editButton(Component label, int x, int y, int width, Runnable edit) {
+        return button(label, x, y, width, () -> {
+            edit.run();
+            change();
+            rebuildWidgets();
+        });
     }
 
     protected SuggestBox suggestBox(Component name, int x, int y, int width, List<Choice> choices, SuggestBox.Pick pick) {
@@ -191,6 +241,10 @@ abstract class FormScreen extends Screen {
 
     protected void inform(Component information) {
         message = information;
+    }
+
+    protected Screen parent() {
+        return parent;
     }
 
     @Override

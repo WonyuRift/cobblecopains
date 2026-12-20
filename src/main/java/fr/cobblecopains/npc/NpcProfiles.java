@@ -6,6 +6,8 @@ import com.cobblemon.mod.common.api.npc.configuration.NPCBattleConfiguration;
 import com.cobblemon.mod.common.api.pokemon.PokemonProperties;
 import com.cobblemon.mod.common.api.storage.party.NPCPartyStore;
 import com.cobblemon.mod.common.entity.npc.NPCEntity;
+import com.google.gson.JsonElement;
+import com.mojang.serialization.JsonOps;
 import fr.cobblecopains.Cobblecopains;
 import fr.cobblecopains.workshop.WorldFiles;
 import net.minecraft.network.chat.Component;
@@ -13,6 +15,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.entity.EntityTypeTest;
 import org.jetbrains.annotations.Nullable;
 
@@ -39,9 +43,10 @@ public final class NpcProfiles {
 
     /** @param version change dès que le PNJ ou son skin change */
     public record Entry(NpcProfile profile, byte[] skin, int version) {
-        private static Entry of(NpcProfile profile, byte[] skin) {
-            // Cette valeur est enregistrée avec le PNJ : elle doit rester la même après un redémarrage
-            return new Entry(profile, skin, 31 * profile.toString().hashCode() + Arrays.hashCode(skin));
+        private static Entry of(MinecraftServer server, NpcProfile profile, byte[] skin) {
+            // Cette valeur est enregistrée avec le PNJ : elle doit rester la même après un redémarrage, donc elle vient du fichier
+            JsonElement json = NpcProfile.CODEC.encodeStart(server.registryAccess().createSerializationContext(JsonOps.INSTANCE), profile).getOrThrow();
+            return new Entry(profile, skin, 31 * json.hashCode() + Arrays.hashCode(skin));
         }
     }
 
@@ -59,7 +64,7 @@ public final class NpcProfiles {
 
     public static void load(MinecraftServer server) {
         ENTRIES.clear();
-        FILES.load(server).forEach((id, profile) -> ENTRIES.put(id, Entry.of(profile, readSkin(server, id))));
+        FILES.load(server).forEach((id, profile) -> ENTRIES.put(id, Entry.of(server, profile, readSkin(server, id))));
         Cobblecopains.LOGGER.info("{} PNJ créés en jeu", ENTRIES.size());
         ENTRIES.keySet().forEach(id -> refreshAll(server, id));
     }
@@ -80,7 +85,7 @@ public final class NpcProfiles {
             WorldFiles.write(skinFile, skin);
         }
         FILES.save(server, id, profile);
-        ENTRIES.put(id, Entry.of(profile, skin));
+        ENTRIES.put(id, Entry.of(server, profile, skin));
         refreshAll(server, id);
     }
 
@@ -152,11 +157,21 @@ public final class NpcProfiles {
         npc.setCustomName(Component.literal(profile.name()));
         npc.setInteraction(QuestNpcInteraction.of(id, entry.version()));
         NpcSkin.apply(npc, entry.skin(), profile.slim());
+        equip(npc, profile);
 
         NPCBattleConfiguration battle = new NPCBattleConfiguration();
         battle.setCanChallenge(!profile.team().isEmpty());
         npc.setBattle(battle);
         npc.setParty(profile.team().isEmpty() ? null : party(npc, profile.team()));
+    }
+
+    /** Aussi utilisé par l'aperçu de l'atelier. */
+    public static void equip(NPCEntity npc, NpcProfile profile) {
+        npc.setLeftHanded(false);
+        for (EquipmentSlot slot : NpcProfile.SLOTS) {
+            npc.setItemSlot(slot, profile.equipment().getOrDefault(slot, ItemStack.EMPTY).copy());
+            npc.setDropChance(slot, 0);
+        }
     }
 
     private static NPCPartyStore party(NPCEntity npc, List<NpcProfile.Member> team) {

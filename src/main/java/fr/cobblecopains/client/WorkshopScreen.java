@@ -3,10 +3,8 @@ package fr.cobblecopains.client;
 import fr.cobblecopains.workshop.WorkshopPayloads;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -29,8 +27,12 @@ final class WorkshopScreen extends Screen {
     @Nullable
     private static ResourceLocation lastSelected;
 
+    /** Un PNJ ou une quête de la liste. */
+    private record Element(ResourceLocation id, Component name, boolean editable) {
+    }
+
     private final WorkshopPayloads.Open content;
-    private EntryList list;
+    private LineList<Element> list;
     private Button edit;
     private Button use;
     private Button delete;
@@ -54,6 +56,17 @@ final class WorkshopScreen extends Screen {
                 .findFirst().map(entry -> new NpcFormScreen(this, entry));
     }
 
+    /** Choisit dans la liste ce qui vient d'être créé. */
+    void selectNew(WorkshopScreen before) {
+        List<ResourceLocation> known = before.shownIds();
+        shownIds().stream().filter(id -> !known.contains(id)).findFirst().ifPresent(id -> lastSelected = id);
+    }
+
+    private List<ResourceLocation> shownIds() {
+        return showQuests ? content.quests().stream().map(WorkshopPayloads.QuestEntry::id).toList()
+                : content.npcs().stream().map(WorkshopPayloads.NpcEntry::id).toList();
+    }
+
     @Override
     protected void init() {
         int barWidth = Math.min(width - 16, MAX_WIDTH);
@@ -62,16 +75,13 @@ final class WorkshopScreen extends Screen {
         button(text("npcs", content.npcs().size()), left, 20, half, () -> show(false)).active = showQuests;
         button(text("quests", content.quests().size()), left + half + 4, 20, half, () -> show(true)).active = !showQuests;
 
-        list = new EntryList(minecraft, barWidth, height - 42 - 48, 42);
-        list.setX(left);
-        addRenderableWidget(list);
+        list = addRenderableWidget(new LineList<>(minecraft, left, 42, barWidth, height - 42 - 48, this::onSelected, this::edit));
         if (showQuests) {
-            content.quests().forEach(entry -> list.add(new Row(entry.id(), title(entry),
-                    entry.editable() ? text("given_by", npcName(entry.quest().npc())) : text("from_mod"), entry.editable())));
+            content.quests().forEach(entry -> add(new Element(entry.id(), title(entry), entry.editable()),
+                    entry.editable() ? text("given_by", npcName(entry.quest().npc())) : text("from_mod")));
         } else {
-            content.npcs().forEach(entry -> list.add(new Row(entry.id(), entry.name(),
-                    entry.profile().isPresent() ? text("quests_given", questsOf(entry.id())) : text("from_mod"),
-                    entry.profile().isPresent())));
+            content.npcs().forEach(entry -> add(new Element(entry.id(), entry.name(), entry.profile().isPresent()),
+                    entry.profile().isPresent() ? text("quests_given", questsOf(entry.id())) : text("from_mod")));
         }
 
         int quarter = (barWidth - 12) / 4;
@@ -82,7 +92,11 @@ final class WorkshopScreen extends Screen {
         use.setTooltip(Tooltip.create(text(showQuests ? "try_tip" : "place_tip")));
         delete = button(text("delete"), left + (quarter + 4) * 3, y, quarter, this::delete);
         onSelected(null);
-        list.children().stream().filter(row -> row.id.equals(lastSelected)).findFirst().ifPresent(list::setSelected);
+        list.children().stream().filter(line -> line.key().id().equals(lastSelected)).findFirst().ifPresent(list::setSelected);
+    }
+
+    private void add(Element element, Component details) {
+        list.add(element, element.name, element.editable ? 0xFFFFFF : 0xB0B0B0, details, LineList.GRAY, element.id.getPath());
     }
 
     private Button button(Component label, int x, int y, int width, Runnable action) {
@@ -95,11 +109,14 @@ final class WorkshopScreen extends Screen {
         rebuildWidgets();
     }
 
-    private void onSelected(@Nullable Row row) {
-        edit.active = row != null && row.editable;
-        delete.active = row != null && row.editable;
+    private void onSelected(@Nullable Element element) {
+        edit.active = element != null && element.editable;
+        delete.active = element != null && element.editable;
         // Une quête du mod peut être essayée. Un PNJ du mod se place avec /spawnnpc.
-        use.active = row != null && (row.editable || showQuests);
+        use.active = element != null && (element.editable || showQuests);
+        if (element != null) {
+            lastSelected = element.id;
+        }
     }
 
     private void create() {
@@ -107,7 +124,7 @@ final class WorkshopScreen extends Screen {
     }
 
     private void edit() {
-        Row selected = list.getSelected();
+        Element selected = list.selectedKey();
         if (selected == null || !selected.editable) {
             return;
         }
@@ -120,7 +137,7 @@ final class WorkshopScreen extends Screen {
     }
 
     private void use() {
-        Row selected = list.getSelected();
+        Element selected = list.selectedKey();
         if (selected != null && showQuests) {
             minecraft.setScreen(null);
             minecraft.player.connection.sendCommand("quetes start " + selected.id);
@@ -130,7 +147,7 @@ final class WorkshopScreen extends Screen {
     }
 
     private void delete() {
-        Row selected = list.getSelected();
+        Element selected = list.selectedKey();
         if (selected == null) {
             return;
         }
@@ -177,74 +194,6 @@ final class WorkshopScreen extends Screen {
             for (int i = 0; i < Math.min(lines.size(), 2); i++) {
                 graphics.drawCenteredString(font, lines.get(i), width / 2, height - 44 + i * 10, 0xFFFFFF);
             }
-        }
-    }
-
-    private final class EntryList extends ObjectSelectionList<Row> {
-        private EntryList(Minecraft minecraft, int width, int height, int y) {
-            super(minecraft, width, height, y, 26);
-        }
-
-        private void add(Row row) {
-            addEntry(row);
-        }
-
-        @Override
-        public void setSelected(@Nullable Row row) {
-            super.setSelected(row);
-            lastSelected = row != null ? row.id : null;
-            onSelected(row);
-        }
-
-        @Override
-        public int getRowWidth() {
-            return width - 20;
-        }
-
-        @Override
-        protected int getScrollbarPosition() {
-            return getRight() - 6;
-        }
-    }
-
-    private final class Row extends ObjectSelectionList.Entry<Row> {
-        private final ResourceLocation id;
-        private final Component name;
-        private final Component details;
-        private final boolean editable;
-        private long lastClick;
-
-        private Row(ResourceLocation id, Component name, Component details, boolean editable) {
-            this.id = id;
-            this.name = name;
-            this.details = details;
-            this.editable = editable;
-        }
-
-        @Override
-        public Component getNarration() {
-            return name;
-        }
-
-        @Override
-        public void render(GuiGraphics graphics, int index, int top, int left, int width, int height, int mouseX, int mouseY,
-                           boolean hovered, float partialTick) {
-            graphics.drawString(font, name, left + 3, top + 2, editable ? 0xFFFFFF : 0xB0B0B0);
-            graphics.drawString(font, details, left + 3, top + 12, 0x909090);
-            String shortId = id.getPath();
-            int idX = left + width - 8 - font.width(shortId);
-            if (idX > left + 3 + font.width(name) + 6) {
-                graphics.drawString(font, shortId, idX, top + 2, 0x707070);
-            }
-        }
-
-        @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (Util.getMillis() - lastClick < 250L) {
-                edit();
-            }
-            lastClick = Util.getMillis();
-            return true;
         }
     }
 }
