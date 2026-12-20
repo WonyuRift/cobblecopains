@@ -1,0 +1,172 @@
+package fr.cobblecopains.client.attack;
+
+import net.minecraft.world.phys.Vec3;
+
+/** Rugissement, Mimi-Queue, Grimace, Groz'Yeux et Grincement : rien ne touche la cible, mais elle perd ses moyens. */
+final class TauntAttack extends Attack {
+    enum Style { GROWL, TAIL_WHIP, SCARY_FACE, LEER, SCREECH }
+
+    private static final float SHOW = 0.9F;
+
+    private final Style style;
+    private boolean scared;
+
+    TauntAttack(Setup setup, Style style) {
+        super(setup);
+        this.style = style;
+    }
+
+    @Override
+    protected float end() {
+        return charge + travel + SHOW;
+    }
+
+    @Override
+    protected void tick(float time) {
+        boolean acting = time >= charge && time < charge + SHOW;
+        switch (style) {
+            case GROWL, SCREECH -> {
+                if (acting && lead) {
+                    Shake.at(mouth(), style == Style.SCREECH ? 0.9 : 0.35);
+                    add(smoke(Look.NORMAL, mouth(), 8).speed(forward.scale(0.2).add(anywhere(-1).scale(0.07))).color(0xFFFFFF, 0.6).size(0.15 * breath, 0.4 * breath));
+                }
+            }
+            case TAIL_WHIP -> {
+                // Il se dandine, dos à sa cible une fois sur deux
+                if (lead && time > 0.2F && time < charge + SHOW) {
+                    Nudge.turn(attacker, 28 * Math.sin((time - 0.2) * 13) * pulse(time, 0.2, 0.2, charge + SHOW, 0.2));
+                }
+                if (acting && lead) {
+                    Vec3 tail = tail();
+                    add(Bit.sprite(Ink.SPARK, tail.add(anywhere(-1).scale(0.4 * breath)), 14, random).speed(anywhere(0.2).scale(0.05)).color(0xFFF0A0, 1).size(0.3 * breath, 0.1));
+                }
+            }
+            case SCARY_FACE -> {
+                if (time > charge - 0.6F && time < charge + travel) {
+                    Vec3 at = face(time);
+                    for (int i = 0; i < 3; i++) {
+                        add(smoke(Look.DARK, at.add(anywhere(-1).scale(0.8 * power)), 14).speed(anywhere(0).scale(0.04)).size(0.5 * power, power));
+                    }
+                }
+            }
+        }
+        if (style == Style.LEER && lead && time > 0.3F && time < charge) {
+            Nudge.tilt(attacker, side.reverse(), 8 * ease((time - 0.3) / 0.3));
+        }
+        if (time >= charge + travel && time < end() - 0.15F) {
+            if (!scared) {
+                scared = true;
+                if (style == Style.SCARY_FACE) {
+                    Shake.at(aim(), 1);
+                    burst(aim(), Look.DARK.glow, 1.5 * power);
+                }
+                knock(style == Style.TAIL_WHIP ? 0.05 : 0.18);
+            }
+            shiver(style == Style.TAIL_WHIP ? 0.012 : style == Style.SCREECH ? 0.06 : 0.035);
+            if (hit) {
+                // Ses forces le quittent : de petites lumières tombent
+                double angle = between(0, Math.PI * 2);
+                double far = girth(target) * 0.8;
+                Vec3 spot = body(target, between(0.6, 1.1)).add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
+                add(Bit.sprite(Ink.SPARK, spot, 12, random).speed(new Vec3(0, -0.07, 0)).color(style == Style.SCARY_FACE ? 0xB080F0 : 0x80B0FF, 1).size(0.28 * power, 0.12 * power));
+            }
+        }
+    }
+
+    /** Deux yeux immenses s'ouvrent dans son dos, et leur regard traverse la cible. */
+    private void leer(Brush brush, float time) {
+        Vec3 from = shown(attacker, 0.85, brush).add(0, 0.55 * breath, 0);
+        double open = pulse(time, charge - 0.45, 0.15, charge + 0.75, 0.2);
+        if (lead && open > 0) {
+            double size = 1.9 * breath * (0.7 + 0.3 * open);
+            Vec3 at = brush.closer(from, 0.5 * breath);
+            brush.bright().color(0xFF3020, 0.35 * open).sprite(Ink.GLOW, 0, at, size * 1.5, 0);
+            brush.color(0xFF5A48, open).sprite(Ink.EYES, 0, at, size, 0);
+            double glint = pulse(time, charge - 0.15, 0.08, charge + 0.25, 0.15);
+            for (int eye = -1; eye <= 1; eye += 2) {
+                brush.color(0xFFD0C0, glint).sprite(Ink.FLASH, 0, brush.closer(brush.slide(at, eye * 0.26 * size, 0), 0.1), 1.3 * breath * glint, time * 5);
+            }
+        }
+        for (int i = 0; i < 3; i++) {
+            double done = (time - charge - i * 0.12) / (travel + 0.15);
+            if (done > 0 && done < 1) {
+                Vec3 at = brush.closer(from.lerp(body(target, 0.6), done), 0.4 * power);
+                brush.bright().color(0xFF5A48, 0.8 * (1 - done * done)).sprite(Ink.EYES, 0, at, (1.4 + 1.2 * done) * power, 0);
+            }
+        }
+    }
+
+    private Vec3 tail() {
+        Vec3 tail = locator("tail_tip", "tail");
+        return tail != null ? tail : body(attacker, 0.4).subtract(forward.scale(attacker.getBbWidth() * 0.7));
+    }
+
+    /** Le visage monte derrière l'attaquant, puis se jette sur la cible. */
+    private Vec3 face(float time) {
+        double up = ease((time - charge + 0.6) / 0.5);
+        Vec3 behind = body(attacker, 0.6 + 0.6 * up).add(0, 0.5 * power * up, 0).subtract(forward.scale(attacker.getBbWidth() * 0.5));
+        double done = Math.max(0, (time - charge) / travel);
+        return behind.lerp(body(target, 0.7), Math.min(1, done * done));
+    }
+
+    @Override
+    protected void draw(Brush brush, float time) {
+        switch (style) {
+            case LEER -> leer(brush, time);
+            case SCREECH -> {
+                // Des ondes hérissées, qui tournent à l'envers l'une de l'autre
+                Vec3 from = mouth();
+                Vec3 to = body(target, 0.5);
+                Vec3 half = to.subtract(from).normalize().scale(0.07 * power);
+                for (int i = 0; lead && i < 9; i++) {
+                    double done = (time - charge - i * 0.08) / (travel + 0.2);
+                    if (done > 0 && done < 1) {
+                        Vec3 at = from.lerp(to, done).add(side.scale(0.12 * power * Math.sin(time * 60 + i)));
+                        double radius = (0.2 + 1.05 * done) * power * (1 + 0.12 * Math.sin(time * 70 + i * 2));
+                        double shown = Math.min(1, (1 - done) * 3);
+                        int sides = 3 + i % 3;
+                        brush.bright().color(i % 2 == 0 ? 0xE0A0FF : 0xFFFFFF, 0.95 * shown).tube(Ink.BEAM, new Vec3[]{at.subtract(half), at.add(half)}, new double[]{radius, radius * 1.1}, sides, 0.5, 0, 3, 0);
+                        brush.color(0xB060FF, 0.6 * shown).tube(Ink.HALO, new Vec3[]{at.subtract(half.scale(2)), at.add(half)}, new double[]{radius * 0.85, radius * 1.2}, sides + 2, 0.5, 0, 3, 0);
+                    }
+                }
+            }
+            case GROWL -> {
+                Vec3 from = mouth();
+                Vec3 to = body(target, 0.5);
+                for (int i = 0; lead && i < 5; i++) {
+                    double done = (time - charge - i * 0.15) / (travel + 0.25);
+                    if (done > 0 && done < 1) {
+                        Vec3 at = from.lerp(to, done);
+                        Vec3 half = to.subtract(from).normalize().scale(0.09 * power);
+                        double radius = (0.2 + 0.95 * done) * power;
+                        double shown = Math.min(1, (1 - done) * 3);
+                        brush.bright().color(0xFFFFFF, 0.95 * shown).tube(Ink.BEAM, new Vec3[]{at.subtract(half), at.add(half)}, new double[]{radius, radius * 1.12}, 14, 0.5, 0, 4, time);
+                        brush.color(0xFFE8B0, 0.5 * shown).tube(Ink.HALO, new Vec3[]{at.subtract(half.scale(2)), at.add(half)}, new double[]{radius * 0.9, radius * 1.2}, 14, 0.5, 0, 4, time);
+                    }
+                }
+            }
+            case TAIL_WHIP -> {
+                Vec3 tail = tail();
+                for (int i = 0; lead && i < 5; i++) {
+                    double since = time - charge + 0.1 - i * 0.2;
+                    double to = ease(since / 0.12);
+                    double from = ease((since - 0.1) / 0.16);
+                    boolean left = i % 2 == 0;
+                    brush.bright().color(0xFFFFFF, 0.9).cut(Ink.BEAM, brush.closer(tail, 0.3), 1.8 * breath, left ? 0 : Math.PI, from, to, 0.26 * breath, 0);
+                    brush.color(0xFFE890, 0.6).cut(Ink.HALO, brush.closer(tail, 0.3), 1.95 * breath, left ? 0 : Math.PI, from, to, 0.5 * breath, 0);
+                }
+            }
+            case SCARY_FACE -> {
+                double up = ease((time - charge + 0.6) / 0.5);
+                double done = Math.max(0, (time - charge) / travel);
+                double gone = ease((time - charge - travel) / 0.35);
+                if (up > 0 && gone < 1) {
+                    Vec3 at = brush.closer(face(time), 0.6 * power);
+                    double size = (1.7 * up + 1.1 * Math.min(1, done * done) + 0.8 * gone) * power;
+                    brush.bright().color(Look.DARK.glow, 0.22 * up * (1 - gone)).sprite(Ink.GLOW, 0, at, size * 2.4, 0);
+                    brush.color(0xFFFFFF, up * (1 - gone)).sprite(Ink.FACE, 0, at, size, 0.06F * (float) Math.sin(time * 30));
+                }
+            }
+        }
+    }
+}

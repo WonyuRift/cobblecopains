@@ -1,0 +1,115 @@
+package fr.cobblecopains.client.attack;
+
+import net.minecraft.world.phys.Vec3;
+
+/** Protection et Mur Lumière : des carreaux de lumière s'assemblent en un grand mur devant l'attaquant. */
+final class ScreenAttack extends Attack {
+    private static final float HOLD = 1.05F;
+    private static final int COLUMNS = 7;
+    private static final int ROWS = 4;
+
+    enum Style {
+        REFLECT(0x78B4FF, 0xE4F2FF),
+        LIGHT_SCREEN(0xFFD45A, 0xFFF8D8);
+
+        private final int tint;
+        private final int shine;
+
+        Style(int tint, int shine) {
+            this.tint = tint;
+            this.shine = shine;
+        }
+    }
+
+    private final Style style;
+    private final double radius;
+    /** La taille d'un carreau. */
+    private final double tile;
+    private boolean shut;
+    private boolean broken;
+
+    ScreenAttack(Setup setup, Style style) {
+        super(setup);
+        this.style = style;
+        this.radius = girth(attacker) * 1.1 + 0.5;
+        this.tile = Math.max(0.27 * radius, (attacker.getBbHeight() + 0.5) / ROWS);
+    }
+
+    private float ready() {
+        return charge + travel;
+    }
+
+    @Override
+    protected float end() {
+        return ready() + HOLD;
+    }
+
+    /** Vers où regarde une colonne de carreaux. */
+    private Vec3 way(int column) {
+        return forward.yRot((float) ((column - (COLUMNS - 1) / 2.0) * tile / radius));
+    }
+
+    private Vec3 place(int column, int row) {
+        return body(attacker, 0).add(way(column).scale(radius)).add(0, (row + 0.5) * tile + 0.05, 0);
+    }
+
+    @Override
+    protected void tick(float time) {
+        if (time > 0.2F && time < charge) {
+            Vec3 away = anywhere(-0.3).scale(girth(attacker) * 1.3);
+            add(Bit.sprite(Ink.SPARK, body(attacker, 0.5).add(away), 10, random).speed(away.scale(-1 / 10.5)).color(style.tint, 1).size(0.4 * breath, 0.14 * breath));
+        }
+        if (!shut && time >= ready()) {
+            shut = true;
+            Vec3 middle = body(attacker, 0.5).add(forward.scale(radius));
+            Shake.at(middle, 0.4);
+            add(Bit.sprite(Ink.FLASH, middle, 7, random).color(style.shine, 1).size(2.4 * breath, breath));
+            add(Bit.sprite(Ink.RING, middle, 9, random).color(style.shine, 1).size(breath, 3.4 * breath));
+        }
+        if (style == Style.LIGHT_SCREEN && shut && !broken) {
+            // De la lumière monte le long du mur
+            Vec3 foot = place(random.nextInt(COLUMNS), 0);
+            add(Bit.sprite(Ink.SPARK, foot, 16, random).speed(new Vec3(0, 0.09 * breath, 0)).color(style.shine, 1).size(0.34 * breath, 0.1));
+        }
+        if (!broken && time >= end() - 0.2F) {
+            broken = true;
+            for (int column = 0; column < COLUMNS; column++) {
+                for (int row = 0; row < ROWS; row++) {
+                    add(Bit.sprite(Ink.SPARK, place(column, row), random.nextInt(8, 16), random).speed(way(column).scale(0.04).add(0, 0.03, 0)).color(style.tint, 1).size(0.36 * breath, 0.08));
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void draw(Brush brush, float time) {
+        double gone = ease((end() - time) / 0.22);
+        double sweep = (time - ready()) / 0.5 * (COLUMNS + ROWS + 2) - 1;
+        for (int column = 0; column < COLUMNS; column++) {
+            for (int row = 0; row < ROWS; row++) {
+                // Le mur se monte à partir du milieu, en bas
+                double order = Math.abs(column - (COLUMNS - 1) / 2.0) + row;
+                double grown = ease((time - charge * 0.55 - order * 0.07) / 0.22);
+                if (grown <= 0) {
+                    continue;
+                }
+                Vec3 out = way(column);
+                Vec3 at = place(column, row).add(out.scale(0.9 * breath * (1 - grown)));
+                // Un reflet le traverse
+                double light = Math.max(0, 1 - Math.abs(column + row - sweep) / 1.6);
+                double size = tile * 0.97 * grown;
+                brush.bright().color(style.tint, (0.8 + 0.2 * light) * gone).plate(Ink.PANE, at, out, size);
+                brush.color(style.tint, (style == Style.LIGHT_SCREEN ? 0.4 : 0.22) * gone).plate(Ink.HALO, at, out, size);
+                if (light > 0) {
+                    brush.color(style.shine, 0.8 * light * gone).plate(Ink.HALO, at.add(out.scale(0.01)), out, size);
+                }
+            }
+        }
+        if (style == Style.LIGHT_SCREEN && shut) {
+            for (int i = 0; i < 4; i++) {
+                Vec3 foot = place(i * 2, 0).subtract(0, 0.5 * tile, 0);
+                brush.bright().color(style.tint, 0.5 * gone * (0.7 + 0.3 * Math.sin(time * 6 + i * 2))).crossed(Ink.RAY, 0, foot.add(0, tile * ROWS, 0), foot, 0.6 * breath, i);
+            }
+        }
+    }
+}

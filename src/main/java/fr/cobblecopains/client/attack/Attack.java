@@ -1,0 +1,308 @@
+package fr.cobblecopains.client.attack;
+
+import com.cobblemon.mod.common.client.render.MatrixWrapper;
+import com.cobblemon.mod.common.client.render.models.blockbench.PosableState;
+import com.cobblemon.mod.common.entity.pokemon.PokemonEntity;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Une attaque en train de se jouer, d'un Pokémon vers un autre. Les temps sont en secondes depuis le début de l'élan. */
+abstract class Attack {
+    /** Combien de ticks dure le recul de la cible. */
+    private static final int KNOCK_TIME = 9;
+
+    protected final RandomSource random = RandomSource.create();
+    protected final Level level;
+    protected final Entity attacker;
+    protected final Entity target;
+    protected final boolean hit;
+    /** Vrai pour une seule cible : c'est elle qui montre ce qui entoure l'attaquant. */
+    protected final boolean lead;
+    /** Quand l'attaque part. */
+    protected final float charge;
+    /** Le temps qu'elle met à arriver. */
+    protected final float travel;
+    /** De l'attaquant vers la cible, à plat. */
+    protected final Vec3 forward;
+    /** À droite de l'attaquant. */
+    protected final Vec3 side;
+    /** Un gros Pokémon fait de gros effets. */
+    protected final double power;
+    /** Pareil, pour ce qui se passe devant la bouche : un petit Pokémon ne doit pas disparaître derrière. */
+    protected final double breath;
+    private final List<Bit> bits = new ArrayList<>();
+    private final List<Mark> marks = new ArrayList<>();
+    private int age;
+    private int knockAge = -KNOCK_TIME;
+    private double knock;
+
+    record Setup(Level level, Entity attacker, Entity target, boolean hit, boolean lead, float charge, float travel) { }
+
+    protected Attack(Setup setup) {
+        this.level = setup.level;
+        this.attacker = setup.attacker;
+        this.target = setup.target;
+        this.hit = setup.hit;
+        this.lead = setup.lead;
+        this.charge = setup.charge;
+        this.travel = setup.travel;
+        Vec3 way = body(target, 0).subtract(body(attacker, 0)).multiply(1, 0, 1);
+        this.forward = way.lengthSqr() < 1.0E-4 ? Vec3.directionFromRotation(0, attacker.getYRot()) : way.normalize();
+        this.side = Brush.across(forward);
+        this.power = Mth.clamp(1.1 + attacker.getBbHeight() * 0.3, 1.2, 2.3);
+        this.breath = Mth.clamp(0.7 + attacker.getBbHeight() * 0.35, 0.85, 2);
+    }
+
+    /** Vingt fois par seconde : fait naître les morceaux. */
+    protected abstract void tick(float time);
+
+    protected abstract void draw(Brush brush, float time);
+
+    /** Quand {@link #draw} n'a plus rien à montrer. */
+    protected abstract float end();
+
+    /** Renvoie faux quand tout a disparu. */
+    final boolean tickAll() {
+        age++;
+        bits.removeIf(bit -> !bit.tick());
+        marks.removeIf(mark -> !mark.tick());
+        tick(age / 20F);
+        int since = age - knockAge;
+        if (since < KNOCK_TIME) {
+            double done = (double) since / KNOCK_TIME;
+            Nudge.move(target, forward.scale(knock * Math.min(1, done * 4) * (1 - ease(done * 1.3 - 0.3))));
+        }
+        return age / 20F < end() || since < KNOCK_TIME || !bits.isEmpty() || !marks.isEmpty();
+    }
+
+    final void drawAll(Brush brush) {
+        marks.forEach(mark -> mark.draw(brush));
+        bits.forEach(bit -> bit.draw(brush));
+        float time = (age + brush.partialTick) / 20F;
+        if (time < end()) {
+            draw(brush, time);
+        }
+    }
+
+    protected final void add(Bit bit) {
+        bits.add(bit);
+    }
+
+    protected final void add(Mark mark) {
+        marks.add(mark);
+    }
+
+    /** Un endroit du corps de l'attaquant, d'après son modèle. Renvoie le premier de ces repères qu'il a, ou null. */
+    @Nullable
+    protected final Vec3 locator(String... names) {
+        if (attacker instanceof PokemonEntity pokemon && pokemon.getDelegate() instanceof PosableState state) {
+            for (String name : names) {
+                MatrixWrapper locator = state.getLocatorStates().get(name);
+                // Le modèle d'un Pokémon qui n'est pas à l'écran n'est pas à jour
+                if (locator != null && attacker.getBoundingBox().inflate(attacker.getBbWidth() + 0.5).contains(locator.getOrigin())) {
+                    return locator.getOrigin();
+                }
+            }
+        }
+        return null;
+    }
+
+    protected final Vec3 mouth() {
+        Vec3 mouth = locator("mouth", "face", "head");
+        return mouth != null ? mouth.add(forward.scale(0.08 * breath))
+                : body(attacker, 0.7).add(forward.scale(attacker.getBbWidth() * 0.6));
+    }
+
+    /** Le haut du corps : le bulbe ou la fleur de la famille de Bulbizarre. */
+    protected final Vec3 top() {
+        Vec3 top = locator("top");
+        return top != null ? top : body(attacker, 1);
+    }
+
+    /** La vraie place d'un Pokémon, même s'il est en plein élan. {@code part} : 0 aux pieds, 1 en haut de la tête. */
+    protected static Vec3 body(Entity entity, double part) {
+        return Nudge.home(entity, 1).add(0, entity.getBbHeight() * part, 0);
+    }
+
+    /** Pareil, mais là où il est dessiné en ce moment. */
+    protected static Vec3 shown(Entity entity, double part, Brush brush) {
+        return entity.getPosition(brush.partialTick).add(0, entity.getBbHeight() * part, 0);
+    }
+
+    /** Le rayon qui entoure un Pokémon en entier. Les modèles dépassent souvent de leur hitbox. */
+    protected static double girth(Entity entity) {
+        return Math.max(entity.getBbWidth() * 0.75, entity.getBbHeight() * 0.6) + 0.2;
+    }
+
+    /** Le point visé : la face avant de la cible, ou le sol derrière elle si l'attaque rate. */
+    protected final Vec3 aim() {
+        if (hit) {
+            return body(target, 0.55).subtract(forward.scale(target.getBbWidth() * 0.4));
+        }
+        Vec3 beside = body(target, 0).add(side.scale(target.getBbWidth() * 0.5 + 0.9)).add(forward.scale(target.getBbWidth() * 0.5 + 0.8));
+        return new Vec3(beside.x, groundBelow(level, beside.add(0, 1, 0)), beside.z);
+    }
+
+    /** Le sol sous la cible, ou sous le point touché si l'attaque rate. */
+    protected final Vec3 ground(Vec3 aim) {
+        Vec3 feet = hit ? body(target, 0) : aim;
+        return new Vec3(feet.x, groundBelow(level, feet.add(0, 0.5, 0)), feet.z);
+    }
+
+    static double groundBelow(Level level, Vec3 from) {
+        BlockHitResult found = level.clip(new ClipContext(from, from.subtract(0, 6, 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+        return found.getType() == HitResult.Type.MISS ? from.y - 6 : found.getLocation().y;
+    }
+
+    /** Une direction au hasard, dont la hauteur va de {@code lowest} à 1 (tout en haut). */
+    protected final Vec3 anywhere(double lowest) {
+        double y = between(lowest, 1);
+        double angle = random.nextDouble() * Math.PI * 2;
+        double flat = Math.sqrt(1 - y * y);
+        return new Vec3(Math.cos(angle) * flat, y, Math.sin(angle) * flat);
+    }
+
+    protected final double between(double min, double max) {
+        return Mth.lerp(random.nextDouble(), min, max);
+    }
+
+    /** De 0 à 1, en douceur aux deux bouts. */
+    static double ease(double x) {
+        double clamped = Mth.clamp(x, 0, 1);
+        return clamped * clamped * (3 - 2 * clamped);
+    }
+
+    /** Un nombre de 0 à 1 qui monte de {@code start} à {@code start + rise}, puis redescend avant {@code stop}. */
+    static double pulse(float time, double start, double rise, double stop, double fall) {
+        return ease((time - start) / rise) * ease((stop - time) / fall);
+    }
+
+    /** La cible recule sous le choc, puis revient. */
+    protected final void knock(double distance) {
+        if (hit && target != attacker) {
+            knock = distance;
+            knockAge = age;
+        }
+    }
+
+    /** La cible tremble. À appeler à chaque tick. */
+    protected final void shiver(double distance) {
+        if (hit && target != attacker) {
+            Nudge.move(target, side.scale((age % 2 == 0 ? 1 : -1) * distance));
+        }
+    }
+
+    protected final Bit shard(Look look, Vec3 at, int life) {
+        Bit bit = look.light() ? Bit.flat(look.shard, at, life, random) : Bit.cube(look.shard, at, life, random);
+        bit.color(look.shardTint, 1);
+        return look.shines() || look.magic() ? bit : bit.lit();
+    }
+
+    /** Un morceau de nuage : de la vapeur, ou une flamme pour le feu. */
+    protected final Bit puff(Look look, Vec3 at, int life) {
+        Bit bit = Bit.sprite(look.cloud, at, life, random).color(look.cloudTint, 0.85);
+        return look.shines() ? bit : bit.lit();
+    }
+
+    protected final Bit smoke(Look look, Vec3 at, int life) {
+        return Bit.sprite(Ink.PUFF, at, life, random).color(look.smoke, 0.75).lit();
+    }
+
+    /** Des éclats qui se rassemblent en un point. */
+    protected final void gather(Look look, Vec3 at, double size) {
+        for (int i = 0; i < 2; i++) {
+            Vec3 away = anywhere(-0.6).scale(between(0.6, 1.1) * size);
+            Bit bit = look.shines() ? puff(look, at.add(away), 7).size(0.34 * size, 0.1 * size) : shard(look, at.add(away), 7).size(0.16 * size, 0.08 * size);
+            add(bit.speed(away.scale(-1 / 7.5)));
+        }
+    }
+
+    /** Des éclats qui volent, puis retombent au sol. */
+    protected final void scatter(Look look, Vec3 at, int count, double speed, double size) {
+        double floor = ground(at).y + 0.05;
+        for (int i = 0; i < count; i++) {
+            add(shard(look, at, random.nextInt(14, 28)).speed(anywhere(0).scale(between(0.4, 1) * speed))
+                    .fall(look.light() ? 0.012 : 0.035, look.light() ? 0.92 : 0.97).floor(floor).size(size, size * 0.4));
+        }
+    }
+
+    /** Un choc complet : éclair, éclats, nuage, trace au sol et recul de la cible. {@code force} vaut 1 pour une attaque ordinaire. */
+    protected final void impact(Look look, Vec3 at, double force) {
+        double size = power * force;
+        Vec3 ground = ground(at);
+        burst(at, look.glow, size);
+        Shake.at(at, 0.6 * force);
+        knock(Math.min(0.2 * force, 0.4) * Math.min(1, target.getBbWidth() + 0.3));
+        scatter(look, at, (int) (7 + 5 * force), 0.2 * size, (look.light() ? 0.32 : 0.13) * power);
+        for (int i = 0; i < 4 + 4 * force; i++) {
+            add(puff(look, at.add(anywhere(-1).scale(0.2 * size)), random.nextInt(9, 17)).speed(anywhere(-0.2).scale(between(0.06, 0.14) * size)).fall(-0.002, 0.87).size(0.5 * size, look.shines() ? 0.15 : 0.95 * size));
+        }
+        for (int i = 0; i < 2 + 2 * force; i++) {
+            add(smoke(look, at.add(anywhere(-0.5).scale(0.3 * size)), random.nextInt(16, 28)).speed(new Vec3(0, between(0.02, 0.05), 0)).fall(-0.001, 0.95).size(0.45 * size, 1.1 * size));
+        }
+        // Il faut un gros choc pour fendre le sol
+        if (look.mark != null && force >= (look.mark == Ink.CRACK ? 1.5 : 1.2)) {
+            add(new Mark(level, look.mark, look.embers, ground, (hit ? target.getBbWidth() * 0.6 : 0.3) + 0.7 * size, 4, 90));
+        }
+    }
+
+    /** Un rond de flammes posées au sol. */
+    protected final void fires(Ink ink, Vec3 ground, double radius, int count) {
+        for (int i = 0; i < count; i++) {
+            double angle = Math.PI * 2 * i / count + between(-0.25, 0.25);
+            Vec3 spot = ground.add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+            add(Bit.fire(ink, new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)), spot.z), random.nextInt(24, 44), random).size(between(0.5, 0.95) * power, 0.3 * power));
+        }
+    }
+
+    /** Un rond de pics de glace qui sortent du sol, penchés vers l'extérieur. */
+    protected final void spikes(Vec3 ground, double radius, int count, double height) {
+        for (int i = 0; i < count; i++) {
+            double angle = Math.PI * 2 * i / count + between(-0.25, 0.25);
+            Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+            Vec3 spot = ground.add(out.scale(radius));
+            Vec3 way = out.scale(between(0.2, 0.6)).add(0, 1, 0).scale(height * between(0.6, 1.2));
+            add(Bit.spike(Ink.CRYSTAL, new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)) - 0.05, spot.z), way, random.nextInt(22, 34), random).lit());
+        }
+    }
+
+    /** Une aura de flammes de couleur autour de l'attaquant. Elle le suit partout. */
+    protected final void aura(Brush brush, int rgb, double shown, float time) {
+        Vec3 feet = shown(attacker, 0, brush);
+        for (int i = 0; i < 10 && shown > 0; i++) {
+            double angle = Math.PI * 2 * i / 10 + i % 2 * 0.3;
+            double rise = (time * 1.3 + i * 0.37) % 1;
+            double far = Math.max(attacker.getBbWidth(), 0.5) * (0.65 - 0.25 * rise);
+            double size = girth(attacker) * (0.8 + 0.25 * (i % 3)) * Math.sin(Math.PI * (0.1 + 0.9 * rise)) * shown;
+            Vec3 base = feet.add(Math.cos(angle) * far, 0.75 * rise * attacker.getBbHeight(), Math.sin(angle) * far);
+            brush.bright().color(rgb, 0.8 * shown).crossed(Ink.AURA, (int) (time * 14) + i, base, base.add(0, size, 0), size * 0.8, angle);
+        }
+    }
+
+    /** De la poussière soulevée tout autour d'un point du sol. */
+    protected final void dust(Vec3 ground, double radius, int count) {
+        for (int i = 0; i < count; i++) {
+            double angle = Math.PI * 2 * i / count + between(-0.2, 0.2);
+            Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+            add(smoke(Look.NORMAL, ground.add(out.scale(radius * 0.6)).add(0, 0.12, 0), random.nextInt(10, 18)).speed(out.scale(0.09 * radius)).fall(-0.001, 0.85).size(0.3 * power, 0.7 * power));
+        }
+    }
+
+    /** L'éclair et l'anneau d'un choc. */
+    protected final void burst(Vec3 at, int rgb, double size) {
+        add(Bit.sprite(Ink.FLASH, at, 5, random).color(rgb, 1).size(size * 1.3, size * 0.5));
+        add(Bit.sprite(Ink.GLOW, at, 7, random).color(rgb, 0.9).size(size * 1.6, size * 2));
+        add(Bit.sprite(Ink.RING, at, 8, random).color(rgb, 0.9).size(size * 0.4, size * 2));
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "ember", "charge": 1.25, "travel": 0.4 },
+    { "type": "animation", "animation": ["ember", "fire", "spray", "special"], "delay": 1.25 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.ember.actor');"] },
+    { "type": "pause", "pause": 0.4 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.ember.target');"] },
+    { "type": "pause", "pause": 0.4 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.8 }
+  ]
+}

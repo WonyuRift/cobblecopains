@@ -1,0 +1,13 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "shell_smash", "charge": 0.9, "travel": 0.2 },
+    { "type": "animation", "animation": ["shellsmash", "status", "cry"], "delay": 0.9 },
+    { "type": "entity_sound", "entityCondition": "q.entity.is_user == true", "sound": "'minecraft:block.grindstone.use'" },
+    { "type": "pause", "pause": 0.2 },
+    { "type": "entity_sound", "entityCondition": "q.entity.is_user == true", "sound": "'minecraft:item.shield.break'" },
+    { "type": "pause", "pause": 0.8 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

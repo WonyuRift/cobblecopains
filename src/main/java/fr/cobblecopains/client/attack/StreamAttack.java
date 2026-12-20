@@ -1,0 +1,299 @@
+package fr.cobblecopains.client.attack;
+
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Les jets, les souffles et les rayons : une boule gonfle, puis un flot continu frappe la cible. */
+final class StreamAttack extends Attack {
+    private static final int STEPS = 22;
+
+    enum Style {
+        WATER_GUN(Look.WATER, Ink.STREAM_CORE, Ink.STREAM, 0xFFFFFF, 0.17, 0.65, 0.05, 0.85F, 1),
+        HYDRO_PUMP(Look.WATER, Ink.STREAM_CORE, Ink.STREAM, 0xFFFFFF, 0.3, 0.5, 0.01, 1.2F, 1.6),
+        FLAMETHROWER(Look.FIRE, Ink.FIRE_CORE, Ink.FIRE_STREAM, 0xFFFFFF, 0.2, 2, 0.01, 1.2F, 1.4),
+        /** Tout son feu d'un coup : il fume encore après. */
+        OVERHEAT(Look.FIRE, Ink.FIRE_CORE, Ink.FIRE_STREAM, 0xFFFFFF, 0.36, 1.7, 0, 1.3F, 2.4),
+        DRAGON_BREATH(Look.DRAGON, Ink.DRAGON_CORE, Ink.DRAGON_STREAM, 0xFFFFFF, 0.2, 1.8, 0.01, 1, 1.3),
+        FLASH_CANNON(Look.STEEL, Ink.BEAM_CORE, Ink.BEAM, 0x8CB8F4, 0.26, 0.4, 0, 0.8F, 1.4),
+        SOLAR_BEAM(Look.GRASS, Ink.BEAM_CORE, Ink.BEAM, 0xE8FFA0, 0.4, 0.4, 0, 1.15F, 2);
+
+        private final Look look;
+        private final Ink core;
+        private final Ink jacket;
+        private final int tint;
+        private final double radius;
+        /** De combien il s'élargit en chemin. */
+        private final double widening;
+        /** La hauteur de sa courbe, en part de la distance. */
+        private final double arch;
+        /** Combien de temps il sort. */
+        private final float duration;
+        private final double force;
+
+        Style(Look look, Ink core, Ink jacket, int tint, double radius, double widening, double arch, float duration, double force) {
+            this.look = look;
+            this.core = core;
+            this.jacket = jacket;
+            this.tint = tint;
+            this.radius = radius;
+            this.widening = widening;
+            this.arch = arch;
+            this.duration = duration;
+            this.force = force;
+        }
+
+        /** Un rayon de lumière va tout droit et ne coule pas. */
+        private boolean beam() {
+            return jacket == Ink.BEAM;
+        }
+    }
+
+    private final Style style;
+    private List<Vec3> from = List.of();
+    private Vec3 to;
+    private boolean touched;
+
+    StreamAttack(Setup setup, Style style) {
+        super(setup);
+        this.style = style;
+    }
+
+    @Override
+    protected float end() {
+        return charge + style.duration + travel;
+    }
+
+    /** D'où part le flot : les deux canons de Tortank, la fleur de Florizarre, ou la bouche. */
+    private List<Vec3> muzzles() {
+        if (style == Style.SOLAR_BEAM) {
+            return List.of(top().add(0, 0.1 * breath, 0));
+        }
+        if (style == Style.HYDRO_PUMP || style == Style.FLASH_CANNON) {
+            List<Vec3> cannons = new ArrayList<>();
+            for (String name : new String[]{"cannon1", "cannon2"}) {
+                Vec3 cannon = locator(name);
+                if (cannon != null) {
+                    cannons.add(cannon);
+                }
+            }
+            if (cannons.size() == 2) {
+                return cannons;
+            }
+        }
+        return List.of(mouth());
+    }
+
+    /** Un point du flot, entre 0 et 1. */
+    private Vec3 at(Vec3 start, double done) {
+        return start.lerp(to, done).add(0, 4 * done * (1 - done) * start.distanceTo(to) * style.arch, 0);
+    }
+
+    /** Jusqu'où le flot est allé, de 0 à 1. */
+    private double head(float time) {
+        return Mth.clamp((time - charge) / travel, 0, 1);
+    }
+
+    /** D'où il part encore : 0 tant que la bouche crache. */
+    private double tail(float time) {
+        return Mth.clamp((time - charge - style.duration) / travel, 0, 1);
+    }
+
+    @Override
+    protected void tick(float time) {
+        boolean water = style.look == Look.WATER;
+        if (time > 0.25F && time < charge) {
+            for (Vec3 muzzle : muzzles()) {
+                if (style.beam()) {
+                    Vec3 away = anywhere(-0.6).scale(between(0.9, 1.8) * breath);
+                    add(Bit.sprite(Ink.SPARK, muzzle.add(away), 9, random).speed(away.scale(-1 / 9.5)).color(style.tint, 1).size(0.32 * breath, 0.14 * breath));
+                } else {
+                    gather(style.look, muzzle, breath);
+                }
+            }
+        }
+        if (style == Style.OVERHEAT) {
+            Vec3 feet = body(attacker, 0);
+            double angle = between(0, Math.PI * 2);
+            double far = girth(attacker) * 0.9;
+            Vec3 spot = feet.add(Math.cos(angle) * far, between(0, 0.7) * attacker.getBbHeight(), Math.sin(angle) * far);
+            if (time < charge) {
+                Shake.at(feet, 0.35);
+                add(puff(Look.FIRE, spot, 12).speed(new Vec3(0, 0.1, 0)).whirl(feet, 0.3).size(0.6 * breath, 0.15));
+            } else if (time > charge + style.duration * 0.6F && time < end()) {
+                add(smoke(Look.FIRE, spot, 22).speed(new Vec3(0, 0.07, 0)).size(0.35 * breath, 0.9 * breath));
+            }
+        }
+        if (time < charge || time >= end()) {
+            return;
+        }
+        // La bouche bouge avec l'animation : le flot la suit
+        from = muzzles();
+        to = aim();
+        for (Vec3 muzzle : from) {
+            if (tail(time) == 0) {
+                for (int i = 0; i < 2; i++) {
+                    add(puff(style.look, muzzle, 7).speed(forward.scale(between(0.1, 0.2)).add(anywhere(-1).scale(0.05))).fall(0.005, 0.85).size(0.25 * power, 0.5 * power));
+                }
+            }
+            Vec3 drop = at(muzzle, between(tail(time), head(time)));
+            if (water) {
+                // Quelques gouttes tombent du jet
+                add(shard(Look.WATER, drop, 16).speed(forward.scale(0.1).add(anywhere(-0.5).scale(0.05))).fall(0.04, 0.98).floor(groundBelow(level, drop) + 0.04).size(0.11 * power, 0.06));
+            } else if (style.look.shines()) {
+                // Des flammes débordent du souffle
+                for (int i = 0; i < 4; i++) {
+                    double done = between(tail(time), head(time));
+                    double wide = style.radius * power * (0.6 + style.widening * done);
+                    add(puff(style.look, at(muzzle, done).add(anywhere(-1).scale(wide * 0.7)), 9).speed(forward.scale(0.22).add(0, 0.02, 0)).size(wide * 1.5, wide * 0.5));
+                }
+            } else {
+                add(Bit.sprite(Ink.SPARK, drop.add(anywhere(-1).scale(style.radius * power)), 12, random).speed(anywhere(-1).scale(0.06)).color(style.tint, 1).size(0.3 * power, 0.1));
+            }
+        }
+        if (head(time) >= 1) {
+            splash(water);
+        }
+    }
+
+    /** Pendant que le flot touche. */
+    private void splash(boolean water) {
+        Vec3 ground = ground(to);
+        double force = style.force;
+        if (!touched) {
+            touched = true;
+            burst(to, style.look.glow, 1.3 * force * power);
+            knock(0.2 * force);
+            if (style.look.mark != null && !style.beam()) {
+                add(new Mark(level, style.look.mark, style.look.embers, ground, (hit ? target.getBbWidth() * 0.6 : 0.3) + 1.1 * Math.sqrt(force) * power, 18, 80));
+            }
+            if (style == Style.SOLAR_BEAM) {
+                impact(Look.GRASS, to, 1.8);
+            }
+            if (style.look.shines()) {
+                fires(style.look.cloud, ground, target.getBbWidth() * 0.6 + 0.6 * power, 10);
+            }
+        } else if (force > 1) {
+            shiver(0.025 * force);
+        }
+        Shake.at(to, 0.3 * force);
+        Vec3 back = forward.scale(hit ? -1 : 0.3);
+        int count = (int) Math.round(4 * Math.sqrt(force));
+        for (int i = 0; i < count; i++) {
+            Vec3 way = anywhere(-0.1).add(back.scale(0.5));
+            if (style.beam()) {
+                add(Bit.sprite(Ink.SPARK, to, random.nextInt(8, 15), random).speed(way.scale(between(0.1, 0.3) * power)).fall(0.01, 0.92).color(style.tint, 1).size(0.45 * power, 0.1));
+            } else {
+                add(shard(style.look, to, random.nextInt(12, 22)).speed(way.scale(between(0.1, 0.25) * power)).fall(0.04, 0.97).floor(ground.y + 0.05).size(between(0.1, 0.2) * power, 0.06));
+            }
+        }
+        for (int i = 0; i < count - 1; i++) {
+            add(puff(style.look, to.add(anywhere(-1).scale(0.2 * power)), random.nextInt(9, 15)).speed(anywhere(-0.2).add(back.scale(0.4)).scale(0.1 * power)).fall(water ? 0.008 : -0.004, 0.88).size((style.look.shines() ? 0.8 : 0.45) * power, (style.look.shines() ? 0.2 : 0.95) * power));
+        }
+        if (water) {
+            // L'écume au ras du sol
+            double angle = between(0, Math.PI * 2);
+            Vec3 round = new Vec3(Math.cos(angle), 0, Math.sin(angle)).scale(between(0.3, 0.9) * power);
+            add(puff(Look.WATER, ground.add(round).add(0, 0.12, 0), 12).speed(round.scale(0.05)).size(0.3 * power, 0.6 * power));
+        }
+    }
+
+    @Override
+    protected void draw(Brush brush, float time) {
+        double grown = ease((time - 0.25) / (charge - 0.25)) * (1 - ease((time - charge) / 0.15));
+        if (grown > 0) {
+            muzzles().forEach(muzzle -> ball(brush, muzzle, grown, time));
+        }
+        double head = head(time);
+        double tail = tail(time);
+        if (head - tail >= 0.02) {
+            from.forEach(start -> flow(brush, start, head, tail, time));
+        }
+    }
+
+    private void ball(Brush brush, Vec3 at, double grown, float time) {
+        double size = grown * breath;
+        Quaternionf turn = new Quaternionf().rotationXYZ(time * 4, time * 5, 0);
+        if (style.beam()) {
+            double radius = style.radius * 1.2 * size;
+            brush.bright().color(style.tint, grown * 0.9).sprite(Ink.GLOW, 0, at, radius * (5 + 0.4 * Mth.sin(time * 34)), 0);
+            brush.color(style.tint, 1).bubble(Ink.BEAM_CORE, at, radius, radius, 1, 2, time);
+            Vec3 front = brush.closer(at, radius * 1.1);
+            brush.color(0xFFFFFF, 1).sprite(Ink.GLOW, 0, front, radius * 2.6, 0);
+            brush.color(style.tint, 1).sprite(Ink.FLASH, 0, front, radius * 3.6, time * 2);
+            return;
+        }
+        brush.bright().color(style.look.glow, grown * 0.5).sprite(Ink.GLOW, 0, at, 1.4 * size, 0);
+        if (!style.look.shines()) {
+            brush.litAt(at);
+        }
+        brush.color(0xFFFFFF, 1).cube(style.look.shard, at, (0.34 + 0.04 * Mth.sin(time * 22)) * size, turn);
+        if (style.look.shines()) {
+            brush.crossed(style.look.cloud, (int) (time * 14), at.subtract(0, 0.25 * size, 0), at.add(0, 0.6 * size, 0), 0.7 * size, time * 3);
+        }
+    }
+
+    private void flow(Brush brush, Vec3 start, double head, double tail, float time) {
+        double length = start.distanceTo(to);
+        boolean beam = style.beam();
+        Vec3[] path = new Vec3[STEPS + 1];
+        double[] core = new double[STEPS + 1];
+        double[] jacket = new double[STEPS + 1];
+        double[] spray = new double[STEPS + 1];
+        for (int i = 0; i <= STEPS; i++) {
+            double done = Mth.lerp((double) i / STEPS, tail, head);
+            path[i] = at(start, done);
+            // Fin à la bouche, large à l'arrivée, pointu aux bouts qui sont en l'air
+            double wave = beam ? 0.07 * Math.sin(time * 45) : 0.16 * Math.sin(done * length * 3.2 - time * 34);
+            double radius = style.radius * power * (0.6 + style.widening * done) * (1 + wave);
+            radius *= head < 1 ? Math.min(1, (STEPS - i + 0.4) / 4) : 1;
+            radius *= tail > 0 ? Math.min(1, (i + 0.4) / 4) : 1;
+            core[i] = radius * 0.6;
+            jacket[i] = radius;
+            spray[i] = radius * 1.4;
+        }
+        if (beam) {
+            brush.bright().color(style.tint, 0.5).tube(Ink.HALO, path, spray, 10, 3, -time * 9, 1, time * 2);
+            brush.color(0xFFFFFF, 1).tube(Ink.BEAM_CORE, path, core, 8, 2.2, -time * 8);
+            brush.color(style.tint, 0.8).tube(Ink.BEAM, path, jacket, 10, 2.6, -time * 10, 1, time);
+            if (tail == 0) {
+                // Le départ du rayon éblouit
+                brush.color(style.tint, 1).sprite(Ink.GLOW, 0, brush.closer(start, 0.3 * power), style.radius * 6 * power, 0);
+                brush.color(0xFFFFFF, 1).sprite(Ink.FLASH, 0, brush.closer(start, 0.3 * power), style.radius * 3.6 * power, time * 5);
+            }
+            for (int i = 1; i < 6; i++) {
+                double done = Mth.lerp(i / 6.0, tail, head);
+                brush.color(style.tint, 0.4).sprite(Ink.GLOW, 0, at(start, done), style.radius * 5 * power, 0);
+            }
+        } else if (style.look.shines()) {
+            brush.bright().color(style.look.glow, 0.35).tube(Ink.HALO, path, spray, 8, 3, -time * 6);
+            if (style == Style.OVERHEAT) {
+                // Le cœur est chauffé à blanc
+                brush.color(0xFFF6C8, 1).tube(Ink.BEAM_CORE, path, core, 8, 2.4, -time * 8);
+                brush.color(0xFFFFFF, 0.9).tube(Ink.FIRE_STREAM, path, spray, 10, 2.6, -time * 5, 1, -time);
+            } else {
+                brush.color(0xFFFFFF, 1).tube(style.core, path, core, 8, 2.4, -time * 5);
+            }
+            brush.color(0xFFFFFF, 0.85).tube(style.jacket, path, jacket, 8, 2, -time * 6.5, 1, time * 0.7);
+        } else {
+            brush.litAt(path[STEPS / 2]).color(0xFFFFFF, 1);
+            brush.tube(style.core, path, core, 6, 2.2, -time * 5);
+            brush.tube(style.jacket, path, jacket, 6, 1.7, -time * 6.5);
+            brush.tube(Ink.SPRAY, path, spray, 6, 2.6, -time * 8);
+        }
+        if (!style.look.shines()) {
+            // Des anneaux courent le long du jet
+            for (int i = 0; i < 3; i++) {
+                double done = (time * 1.9 + i / 3.0) % 1;
+                if (done > tail && done < head) {
+                    Vec3 half = at(start, done + 0.02).subtract(at(start, done - 0.02)).normalize().scale(0.07 * power);
+                    double radius = style.radius * (beam ? 1.6 : 1.18 + 1.18 * done) * power;
+                    brush.color(beam ? style.tint : 0xE2F6FF, 0.85).tube(style.jacket, new Vec3[]{at(start, done).subtract(half), at(start, done).add(half)}, new double[]{radius * 0.8, radius}, 8, 1.2, i * 0.3);
+                }
+            }
+        }
+    }
+}

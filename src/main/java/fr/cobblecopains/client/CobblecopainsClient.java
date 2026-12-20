@@ -4,6 +4,7 @@ import com.cobblemon.mod.common.CobblemonEntities;
 import com.cobblemon.mod.common.entity.npc.NPCEntity;
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.cobblecopains.Cobblecopains;
+import fr.cobblecopains.client.attack.ClientAttacks;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -52,6 +53,7 @@ public final class CobblecopainsClient {
         });
         NeoForge.EVENT_BUS.addListener(NpcPortrait::render);
         addBattleCamera();
+        ClientAttacks.register(NeoForge.EVENT_BUS);
     }
 
     private static void addBattleCamera() {

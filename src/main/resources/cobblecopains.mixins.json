@@ -4,7 +4,8 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "BattleMessageHandlerMixin",
-    "CameraMixin"
+    "CameraMixin",
+    "LivingEntityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

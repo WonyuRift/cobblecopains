@@ -9,6 +9,7 @@ import com.cobblemon.mod.common.client.battle.ClientBattlePokemon;
 import com.cobblemon.mod.common.client.battle.ClientBattleSide;
 import com.cobblemon.mod.common.client.gui.battle.BattleGUI;
 import com.cobblemon.mod.common.entity.pokemon.PokemonEntity;
+import fr.cobblecopains.client.attack.Nudge;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -369,7 +370,8 @@ public final class BattleCamera {
     }
 
     private static Team with(@Nullable Team team, PokemonEntity pokemon, float partialTick) {
-        Vec3 feet = pokemon.getPosition(partialTick);
+        // Sa vraie place : la caméra ne suit pas un Pokémon qui fonce et revient
+        Vec3 feet = Nudge.home(pokemon, partialTick);
         if (team == null) {
             return new Team(feet, pokemon.getBbHeight(), pokemon.getBbWidth());
         }

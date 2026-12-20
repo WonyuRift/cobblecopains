@@ -158,6 +158,23 @@ La même idée avec des étapes, un choix et des règles :
 
 Une erreur dans un fichier est signalée dans la console, au démarrage ou après `/reload`.
 
+## Attaques animées
+
+Les 79 attaques que les starters de Kanto et de Johto et leurs évolutions apprennent en montant de niveau ont nos propres effets. Elles marchent avec tous les Pokémon.
+
+Pour en ajouter une :
+
+1. Regarder si une famille existante convient, dans `client/attack`. Il suffit alors d'ajouter un `Style` : `TackleAttack` (charges), `RollAttack` (roulades), `FuryAttack` (coups répétés), `SlashAttack` (griffes), `BiteAttack` (crocs), `OrbAttack` (boules), `SeedAttack` (graines), `BladeAttack` (feuilles et étoiles), `StreamAttack` (jets et rayons), `WaveAttack` (vagues), `PowderAttack` (poudres), `GuardAttack` (défenses), `ScreenAttack` (murs), `BoostAttack` (soins et renforts), `TauntAttack` (intimidations).
+2. Sinon, créer sa classe. Les formes de base sont dans `Brush`, les morceaux qui volent dans `Bit`, les matières (feu, eau, plante…) dans `Look`. `RushAttack` fait bondir l'attaquant, `VolleyAttack` lance des projectiles, `Nudge` déplace, tourne ou fait rouler le modèle d'un Pokémon.
+3. Lui donner un nom dans `ClientAttacks`.
+4. Créer `data/cobblemon/action_effects/moves/<attaque>.json`, avec le nom que Cobblemon donne à l'attaque. C'est lui qui règle les sons et les pauses.
+
+```json
+{ "type": "cobblecopains:attack", "attack": "ember", "charge": 1.25, "travel": 0.4 }
+```
+
+`charge` est le temps d'élan et `travel` le temps de trajet, en secondes. `alone`, facultatif, est ce qu'on montre au premier tour d'une attaque qui en prend deux, comme Lance-Soleil. Les images sont dans `textures/attack`.
+
 ## Installer le mod
 
 Les joueurs et le serveur ont besoin de NeoForge, [Cobblemon](https://modrinth.com/mod/cobblemon), [Create](https://modrinth.com/mod/create) et [Kotlin for Forge](https://modrinth.com/mod/kotlin-for-forge), aux versions indiquées dans `gradle.properties`.
