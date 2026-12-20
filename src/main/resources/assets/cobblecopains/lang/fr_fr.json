@@ -349,5 +349,20 @@
   "cobblecopains.workshop.objective.show_target": "Pokémon ou type (facultatif)",
   "cobblecopains.workshop.objective.show_hint": "N'importe lequel",
   "cobblecopains.workshop.objective.defeat_target": "Pokémon ou type (facultatif)",
-  "cobblecopains.workshop.objective.defeat_hint": "N'importe lequel"
+  "cobblecopains.workshop.objective.defeat_hint": "N'importe lequel",
+  "cobblecopains.workshop.tab.look": "Apparence",
+  "cobblecopains.workshop.look": "Apparence",
+  "cobblecopains.workshop.look.player": "Joueur",
+  "cobblecopains.workshop.look.entity": "Créature",
+  "cobblecopains.workshop.look.pokemon": "Pokémon",
+  "cobblecopains.workshop.look.entity_hint": "villageois, zombie...",
+  "cobblecopains.workshop.look.pokemon_hint": "pikachu, dracaufeu...",
+  "cobblecopains.workshop.look.form": "Forme",
+  "cobblecopains.workshop.look.normal": "Normale",
+  "cobblecopains.workshop.look.female": "Femelle",
+  "cobblecopains.workshop.look.size": "Taille (%%)",
+  "cobblecopains.workshop.look.height": "Haut de %s blocs",
+  "cobblecopains.workshop.error.no_look": "Choisis une créature ou un Pokémon dans « Apparence ».",
+  "cobblecopains.workshop.error.unknown_look": "Apparence inconnue : %s",
+  "cobblecopains.workshop.error.size": "La taille va de %s à %s %%."
 }

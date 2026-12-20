@@ -32,8 +32,9 @@ Le premier lancement est long : il télécharge Minecraft, NeoForge et Cobblemon
 
 `/atelier` (ou `/workshop`) ouvre un menu pour créer, modifier, placer et supprimer des PNJ et des quêtes. Il faut être opérateur, ou avoir activé les commandes dans son monde solo. Tout marche aussitôt, sans `/reload`.
 
-- **Skin** : un fichier PNG de 64x64, choisi ou glissé dans la fenêtre du jeu, ou le pseudo d'un joueur.
-- **Équipement** : une armure, un objet dans chaque main, et n'importe quel objet sur la tête. « Copier ce que je porte » garde les enchantements, les couleurs et les motifs. Le PNJ ne perd jamais ses objets.
+- **Apparence** : un joueur, une créature de Minecraft ou d'un autre mod, ou un Pokémon avec ses formes et sa version chromatique. La taille va de 10 à 500 %.
+- **Skin** d'un joueur : un fichier PNG de 64x64, choisi ou glissé dans la fenêtre du jeu, ou le pseudo d'un joueur.
+- **Équipement** : une armure, un objet dans chaque main, et n'importe quel objet sur la tête. « Copier ce que je porte » garde les enchantements, les couleurs et les motifs. Le PNJ ne perd jamais ses objets. Une créature montre ce que Minecraft lui permet de porter, et un Pokémon seulement l'objet en main.
 - **Textes** : le bouton de langue passe du français à l'anglais. S'il manque une langue, l'autre s'affiche.
 - **Raccourci** : en créatif, accroupi + clic droit sur un PNJ ouvre son formulaire.
 

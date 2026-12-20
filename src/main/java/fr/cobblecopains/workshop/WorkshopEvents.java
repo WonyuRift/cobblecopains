@@ -72,6 +72,8 @@ public final class WorkshopEvents {
                 event.setCanceled(true);
             } else {
                 NpcProfiles.refresh(npc);
+                // Cobblemon relit la taille d'un PNJ enregistré, mais oublie de l'appliquer
+                npc.refreshDimensions();
             }
         }
     }

@@ -156,7 +156,8 @@ public final class NpcProfiles {
         NpcProfile profile = entry.profile();
         npc.setCustomName(Component.literal(profile.name()));
         npc.setInteraction(QuestNpcInteraction.of(id, entry.version()));
-        NpcSkin.apply(npc, entry.skin(), profile.slim());
+        NpcSkin.apply(npc, profile.look().isEmpty() ? entry.skin() : NpcSkin.NONE, profile.slim());
+        NpcLook.apply(npc, profile.look(), profile.size());
         equip(npc, profile);
 
         NPCBattleConfiguration battle = new NPCBattleConfiguration();

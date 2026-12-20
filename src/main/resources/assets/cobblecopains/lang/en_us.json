@@ -349,5 +349,20 @@
   "cobblecopains.workshop.objective.show_target": "Pokémon or type (optional)",
   "cobblecopains.workshop.objective.show_hint": "Any Pokémon",
   "cobblecopains.workshop.objective.defeat_target": "Pokémon or type (optional)",
-  "cobblecopains.workshop.objective.defeat_hint": "Any Pokémon"
+  "cobblecopains.workshop.objective.defeat_hint": "Any Pokémon",
+  "cobblecopains.workshop.tab.look": "Look",
+  "cobblecopains.workshop.look": "Look",
+  "cobblecopains.workshop.look.player": "Player",
+  "cobblecopains.workshop.look.entity": "Creature",
+  "cobblecopains.workshop.look.pokemon": "Pokémon",
+  "cobblecopains.workshop.look.entity_hint": "villager, zombie...",
+  "cobblecopains.workshop.look.pokemon_hint": "pikachu, charizard...",
+  "cobblecopains.workshop.look.form": "Form",
+  "cobblecopains.workshop.look.normal": "Normal",
+  "cobblecopains.workshop.look.female": "Female",
+  "cobblecopains.workshop.look.size": "Size (%%)",
+  "cobblecopains.workshop.look.height": "%s blocks tall",
+  "cobblecopains.workshop.error.no_look": "Choose a creature or a Pokémon in \"Look\".",
+  "cobblecopains.workshop.error.unknown_look": "Unknown look: %s",
+  "cobblecopains.workshop.error.size": "The size goes from %s to %s%%."
 }

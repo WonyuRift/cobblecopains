@@ -2,8 +2,10 @@ package fr.cobblecopains.npc;
 
 import com.cobblemon.mod.common.CobblemonMemories;
 import com.cobblemon.mod.common.api.dialogue.ActiveDialogue;
+import com.cobblemon.mod.common.api.dialogue.ArtificialDialogueFaceProvider;
 import com.cobblemon.mod.common.api.dialogue.Dialogue;
 import com.cobblemon.mod.common.api.dialogue.DialogueAction;
+import com.cobblemon.mod.common.api.dialogue.DialogueFaceProvider;
 import com.cobblemon.mod.common.api.dialogue.DialogueManager;
 import com.cobblemon.mod.common.api.dialogue.DialoguePage;
 import com.cobblemon.mod.common.api.dialogue.DialogueSpeaker;
@@ -19,6 +21,7 @@ import fr.cobblecopains.quest.QuestManager;
 import fr.cobblecopains.quest.QuestObjective;
 import fr.cobblecopains.quest.QuestService;
 import fr.cobblecopains.quest.QuestTexts;
+import fr.cobblecopains.registry.ModAttachments;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -267,8 +270,15 @@ public final class NpcDialogue {
         return dialogue -> component.copy();
     }
 
+    /** Le portrait à côté du texte. Celui d'une créature de Minecraft est dessiné par le jeu du joueur, à la place de celui du PNJ. */
+    private static DialogueFaceProvider face(NPCEntity npc) {
+        NpcLook look = npc.getExistingDataOrNull(ModAttachments.NPC_LOOK);
+        return look != null && look.kind() == NpcLook.Kind.POKEMON ? new ArtificialDialogueFaceProvider("pokemon", look.id(), look.aspects(), false)
+                : new ReferenceDialogueFaceProvider(npc.getId(), false);
+    }
+
     private static void start(ServerPlayer player, NPCEntity npc, DialoguePage page) {
-        DialogueSpeaker speaker = new DialogueSpeaker(text(npc.getName().copy()), new ReferenceDialogueFaceProvider(npc.getId(), false), null);
+        DialogueSpeaker speaker = new DialogueSpeaker(text(npc.getName().copy()), face(npc), null);
         Dialogue dialogue = new Dialogue(List.of(page), Dialogue.Companion.getDEFAULT_BACKGROUND(), close(),
                 Map.of(NPC, speaker), (active, value) -> {
         });

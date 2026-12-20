@@ -4,6 +4,7 @@ import com.cobblemon.mod.common.api.npc.NPCClass;
 import com.cobblemon.mod.common.api.npc.NPCClasses;
 import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
 import fr.cobblecopains.Cobblecopains;
+import fr.cobblecopains.npc.NpcLook;
 import fr.cobblecopains.npc.NpcNames;
 import fr.cobblecopains.npc.NpcProfile;
 import fr.cobblecopains.npc.NpcProfiles;
@@ -214,6 +215,12 @@ public final class WorkshopService {
     private static void checkNpc(NpcProfile profile) throws RefusedException {
         if (profile.name().isBlank()) {
             throw new RefusedException("npc_name");
+        }
+        if (profile.look().isPresent() && profile.look().get().dimensions().isEmpty()) {
+            throw new RefusedException("unknown_look", profile.look().get().id().toString());
+        }
+        if (!(profile.size() >= NpcLook.MIN_SIZE && profile.size() <= NpcLook.MAX_SIZE)) {
+            throw new RefusedException("size", Math.round(NpcLook.MIN_SIZE * 100), Math.round(NpcLook.MAX_SIZE * 100));
         }
         for (NpcProfile.Member member : profile.team()) {
             if (PokemonSpecies.getByIdentifier(member.species()) == null) {
