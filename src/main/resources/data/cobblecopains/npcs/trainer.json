@@ -1,0 +1,28 @@
+{
+  "names": ["npc.cobblecopains.trainer.name"],
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "interaction": {
+    "type": "cobblecopains_quests",
+    "greeting": "npc.cobblecopains.trainer.greeting"
+  },
+  "battleConfiguration": {
+    "canChallenge": true
+  },
+  "party": {
+    "type": "simple",
+    "pokemon": ["pidgey level=5", "rattata level=5"]
+  },
+  "autoHealParty": true,
+  "skill": 1,
+  "behaviours": [
+    {
+      "type": "apply_behaviours",
+      "behaviours": ["cobblemon:looks_at_players"]
+    }
+  ],
+  "canDespawn": false,
+  "isInvulnerable": true,
+  "isMovable": false,
+  "isLeashable": false
+}

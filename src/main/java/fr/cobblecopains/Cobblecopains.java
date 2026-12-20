@@ -2,11 +2,15 @@ package fr.cobblecopains;
 
 import com.mojang.logging.LogUtils;
 import fr.cobblecopains.integration.CobblemonIntegration;
+import fr.cobblecopains.npc.QuestNpcInteraction;
+import fr.cobblecopains.quest.QuestEvents;
+import fr.cobblecopains.registry.ModAttachments;
 import fr.cobblecopains.registry.ModBlocks;
 import fr.cobblecopains.registry.ModItems;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 
@@ -19,8 +23,12 @@ public class Cobblecopains {
     public Cobblecopains(IEventBus modEventBus) {
         ModBlocks.BLOCKS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
+        ModAttachments.ATTACHMENTS.register(modEventBus);
+
+        modEventBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(QuestNpcInteraction::register));
 
         NeoForge.EVENT_BUS.addListener(CobblemonIntegration::onServerStarted);
+        QuestEvents.register(NeoForge.EVENT_BUS);
     }
 
     /** Crée un identifiant {@code cobblecopains:path}. */

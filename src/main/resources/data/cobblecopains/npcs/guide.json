@@ -1,0 +1,19 @@
+{
+  "names": ["npc.cobblecopains.guide.name"],
+  "resourceIdentifier": "cobblemon:standard",
+  "hitbox": "player",
+  "interaction": {
+    "type": "cobblecopains_quests",
+    "greeting": "npc.cobblecopains.guide.greeting"
+  },
+  "behaviours": [
+    {
+      "type": "apply_behaviours",
+      "behaviours": ["cobblemon:looks_at_players"]
+    }
+  ],
+  "canDespawn": false,
+  "isInvulnerable": true,
+  "isMovable": false,
+  "isLeashable": false
+}
