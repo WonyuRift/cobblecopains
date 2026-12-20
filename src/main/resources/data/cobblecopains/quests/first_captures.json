@@ -1,0 +1,9 @@
+{
+  "npc": "cobblecopains:guide",
+  "objectives": [
+    { "type": "capture", "count": 2 }
+  ],
+  "rewards": [
+    { "id": "cobblemon:poke_ball", "count": 5 }
+  ]
+}

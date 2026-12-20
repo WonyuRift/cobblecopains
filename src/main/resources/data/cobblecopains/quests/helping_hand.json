@@ -1,0 +1,13 @@
+{
+  "npc": "cobblecopains:guide",
+  "requires": ["cobblecopains:first_captures"],
+  "objectives": [
+    { "type": "talk", "npc": "cobblecopains:trainer" },
+    { "type": "battle", "count": 1 },
+    { "type": "item", "item": "minecraft:apple", "count": 3 }
+  ],
+  "rewards": [
+    { "id": "cobblemon:great_ball", "count": 3 },
+    { "id": "cobblemon:potion", "count": 2 }
+  ]
+}

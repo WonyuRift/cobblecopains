@@ -26,6 +26,129 @@ Le premier lancement est long : il télécharge Minecraft, NeoForge et Cobblemon
 | `src/main/resources/data/cobblecopains` | Recettes, loot tables, données Cobblemon (à créer au besoin) |
 | `src/main/templates` | Fiche du mod, remplie depuis `gradle.properties` |
 
+## PNJ et quêtes
+
+### En jeu, avec l'atelier
+
+`/atelier` (ou `/workshop`) ouvre un menu pour créer, modifier, placer et supprimer des PNJ et des quêtes. Il faut être opérateur, ou avoir activé les commandes dans son monde solo. Tout marche aussitôt, sans `/reload`.
+
+- **Skin** : un fichier PNG de 64x64, choisi ou glissé dans la fenêtre du jeu, ou le pseudo d'un joueur.
+- **Équipement** : une armure, un objet dans chaque main, et n'importe quel objet sur la tête. « Copier ce que je porte » garde les enchantements, les couleurs et les motifs. Le PNJ ne perd jamais ses objets.
+- **Textes** : le bouton de langue passe du français à l'anglais. S'il manque une langue, l'autre s'affiche.
+- **Raccourci** : en créatif, accroupi + clic droit sur un PNJ ouvre son formulaire.
+
+Une quête avance par étapes. Pour chacune, on choisit :
+
+- **Les objectifs** : parler à un PNJ, apporter ou fabriquer un objet, capturer, faire évoluer, montrer ou vaincre des Pokémon, gagner un combat, miner, récolter, pêcher, trouver un endroit, un biome ou une dimension.
+- **La fin** : aller voir un PNJ, ou passer à la suite tout seul.
+- **Les réponses** : jusqu'à 3 par étape. Chacune peut donner une récompense et mener à une autre étape.
+
+La quête entière a ses récompenses (objets, Pokémon, expérience, commande) et ses règles : la refaire chaque jour ou chaque semaine, la finir en un temps limité, la faire en groupe.
+
+Ces PNJ et ces quêtes sont enregistrés dans le monde, dans `cobblecopains/npcs` et `cobblecopains/quests`. Pour les utiliser dans un autre monde, il suffit de copier ces dossiers. Ce qu'on supprime est gardé dans un sous-dossier `deleted`.
+
+### Pour les joueurs
+
+La touche **J** ouvre le journal : quêtes en cours, quêtes terminées et groupe. La quête suivie s'affiche à droite de l'écran.
+
+Dans une quête de groupe, tout le monde avance ensemble et reçoit la récompense. Un groupe a 6 joueurs au plus.
+
+### Dans le mod, avec des fichiers
+
+Pour le contenu livré avec le mod. Le nom du fichier sert d'identifiant, et l'atelier montre ces PNJ et ces quêtes sans pouvoir les modifier.
+
+| Quoi | Où |
+|---|---|
+| Un PNJ | `src/main/resources/data/cobblecopains/npcs` |
+| Une quête | `src/main/resources/data/cobblecopains/quests` |
+| Les textes, en français et en anglais | `src/main/resources/assets/cobblecopains/lang` |
+
+Une quête simple, donnée par le Guide :
+
+```json
+{
+  "npc": "cobblecopains:guide",
+  "requires": ["cobblecopains:first_captures"],
+  "objectives": [
+    { "type": "talk", "npc": "cobblecopains:trainer" },
+    { "type": "capture", "species": "cobblemon:pikachu", "count": 2 },
+    { "type": "battle", "count": 1 },
+    { "type": "item", "item": "minecraft:apple", "count": 3 }
+  ],
+  "rewards": [{ "id": "cobblemon:poke_ball", "count": 5 }]
+}
+```
+
+`requires`, `species`, `count` et `rewards` sont facultatifs. Pour une quête `exemple.json`, les textes sont `quest.cobblecopains.exemple.title`, `.offer`, `.progress`, `.done`, et `.talk.<pnj>` pour chaque PNJ à qui parler.
+
+La même idée avec des étapes, un choix et des règles :
+
+```json
+{
+  "npc": "cobblecopains:guide",
+  "repeat": "daily",
+  "time_limit": 30,
+  "group": 1,
+  "steps": [
+    {
+      "objectives": [
+        { "type": "mine", "block": "minecraft:iron_ore", "count": 12 },
+        { "type": "place", "pos": [120, 40, -60], "radius": 8 }
+      ],
+      "auto": true
+    },
+    {
+      "npc": "cobblecopains:trainer",
+      "choices": [
+        { "rewards": [{ "id": "minecraft:torch", "count": 16 }] },
+        { "next": "end" }
+      ]
+    },
+    { "objectives": [{ "type": "defeat", "pokemon_type": "rock", "count": 3 }] }
+  ],
+  "rewards": [
+    { "id": "cobblemon:great_ball", "count": 4 },
+    { "type": "pokemon", "species": "cobblemon:geodude", "level": 12 },
+    { "type": "experience", "count": 150 },
+    { "type": "command", "command": "title @s actionbar \"Bravo !\"" }
+  ]
+}
+```
+
+| Objectif | Champs |
+|---|---|
+| `talk` | `npc` |
+| `item`, `craft` | `item`, `count` |
+| `capture`, `evolve`, `defeat` | `species` ou `pokemon_type`, `shiny`, `count` |
+| `show` | `species` ou `pokemon_type`, `shiny`, `level` |
+| `battle` | `npc`, `count` |
+| `mine` | `block`, `count` |
+| `harvest` | `crop`, `count` |
+| `fish` | `count` |
+| `place` | `pos`, `radius`, `dimension`, `name` |
+| `biome`, `dimension` | du même nom |
+
+- `auto` : la suite vient sans aller voir de PNJ. Sinon c'est `npc`, ou celui qui donne la quête.
+- `next` : le numéro d'une étape plus loin, ou `"end"`. Sans lui, c'est l'étape suivante.
+- `repeat` : `always`, `daily` ou `weekly`. `time_limit` est en minutes.
+- `group` : le nombre de joueurs qu'il faut pour commencer. `1` permet le groupe sans l'imposer.
+- Textes : `.choice1` et `.choice1.reply` pour la première réponse. À partir de la deuxième étape, on ajoute son numéro : `quest.cobblecopains.exemple.step2.done`.
+
+### Commandes
+
+| Commande | Effet |
+|---|---|
+| `/atelier` ou `/workshop` | Ouvre l'atelier (opérateurs) |
+| `/spawnnpc cobblecopains:guide` | Place un PNJ du mod (opérateurs) |
+| `/quetes` ou `/quests` | Montre ses quêtes en cours |
+| `/quetes track <quête>`, `untrack` | Affiche une quête à droite de l'écran, ou aucune |
+| `/quetes abandon <quête>` | Abandonne une quête |
+| `/groupe` ou `/group` | Montre son groupe. Suivi de `invite`, `accept`, `decline`, `leave` ou `kick`, il le change |
+| `/quetes start <quête>` | Commence ou recommence une quête (opérateurs) |
+| `/quetes reset <quête>` | Oublie une quête (opérateurs) |
+
+Une erreur dans un fichier est signalée dans la console, au démarrage ou après `/reload`.
+
 ## Installer le mod
 
 Les joueurs et le serveur ont besoin de NeoForge, [Cobblemon](https://modrinth.com/mod/cobblemon), [Create](https://modrinth.com/mod/create) et [Kotlin for Forge](https://modrinth.com/mod/kotlin-for-forge), aux versions indiquées dans `gradle.properties`.
