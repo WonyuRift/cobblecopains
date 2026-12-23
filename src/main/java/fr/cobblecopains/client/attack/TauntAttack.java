@@ -25,7 +25,9 @@ final class TauntAttack extends Attack {
         /** Aboiement : un grognement, des ondes sombres et hérissées. */
         SNARL,
         /** Chant Flamboyant : il chante à pleine voix, des notes de feu brûlent la cible. */
-        TORCH_SONG
+        TORCH_SONG,
+        /** Strido-Son : un crissement de métal, des ondes carrées et grises. */
+        METAL_SOUND
     }
 
     private static final int[] NOTES = {0xFF90C8, 0x90D0FF, 0xFFE070, 0xA0F0A0};
@@ -49,9 +51,12 @@ final class TauntAttack extends Attack {
     protected void tick(float time) {
         boolean acting = time >= charge && time < charge + SHOW;
         switch (style) {
-            case GROWL, SCREECH -> {
+            case GROWL, SCREECH, METAL_SOUND -> {
+                if (acting && lead && style == Style.METAL_SOUND) {
+                    add(Bit.sprite(Ink.SPARK, mouth().add(anywhere(-1).scale(0.3 * breath)), 6, random).speed(anywhere(-1).scale(0.06)).color(0xFFFFFF, 1).size(0.2 * breath, 0.04));
+                }
                 if (acting && lead) {
-                    Shake.at(mouth(), style == Style.SCREECH ? 0.9 : 0.35);
+                    Shake.at(mouth(), style == Style.GROWL ? 0.35 : 0.9);
                     add(smoke(Look.NORMAL, mouth(), 8).speed(forward.scale(0.2).add(anywhere(-1).scale(0.07))).color(0xFFFFFF, 0.6).size(0.15 * breath, 0.4 * breath));
                 }
             }
@@ -216,7 +221,7 @@ final class TauntAttack extends Attack {
                     fires(Ink.FLAME, ground(aim()), target.getBbWidth() * 0.6 + 0.5 * power, 8);
                 }
             }
-            shiver(style == Style.TAIL_WHIP || style == Style.SING ? 0.012 : style == Style.SCREECH || style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.UPROAR || style == Style.BOOMBURST ? 0.06 : 0.035);
+            shiver(style == Style.TAIL_WHIP || style == Style.SING ? 0.012 : style == Style.SCREECH || style == Style.METAL_SOUND || style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.UPROAR || style == Style.BOOMBURST ? 0.06 : 0.035);
             if (hit && style != Style.SUPERSONIC && style != Style.ROAR && style != Style.ROUND && style != Style.DISARMING_VOICE && style != Style.SING && style != Style.HYPER_VOICE && style != Style.UPROAR && style != Style.BOOMBURST && style != Style.TORCH_SONG) {
                 // Ses forces le quittent : de petites lumières tombent
                 double angle = between(0, Math.PI * 2);
@@ -347,7 +352,7 @@ final class TauntAttack extends Attack {
                     dizzy(brush, time);
                 }
             }
-            case SCREECH -> {
+            case SCREECH, METAL_SOUND -> {
                 // Des ondes hérissées, qui tournent à l'envers l'une de l'autre
                 Vec3 from = mouth();
                 Vec3 to = body(target, 0.5);
@@ -358,9 +363,10 @@ final class TauntAttack extends Attack {
                         Vec3 at = from.lerp(to, done).add(side.scale(0.12 * power * Math.sin(time * 60 + i)));
                         double radius = (0.2 + 1.05 * done) * power * (1 + 0.12 * Math.sin(time * 70 + i * 2));
                         double shown = Math.min(1, (1 - done) * 3);
-                        int sides = 3 + i % 3;
-                        brush.bright().color(i % 2 == 0 ? 0xE0A0FF : 0xFFFFFF, 0.95 * shown).tube(Ink.BEAM, new Vec3[]{at.subtract(half), at.add(half)}, new double[]{radius, radius * 1.1}, sides, 0.5, 0, 3, 0);
-                        brush.color(0xB060FF, 0.6 * shown).tube(Ink.HALO, new Vec3[]{at.subtract(half.scale(2)), at.add(half)}, new double[]{radius * 0.85, radius * 1.2}, sides + 2, 0.5, 0, 3, 0);
+                        boolean metal = style == Style.METAL_SOUND;
+                        int sides = metal ? 4 : 3 + i % 3;
+                        brush.bright().color(i % 2 == 0 ? metal ? 0xB8C8D8 : 0xE0A0FF : 0xFFFFFF, 0.95 * shown).tube(Ink.BEAM, new Vec3[]{at.subtract(half), at.add(half)}, new double[]{radius, radius * 1.1}, sides, 0.5, 0, 3, 0);
+                        brush.color(metal ? 0x7A8CA8 : 0xB060FF, 0.6 * shown).tube(Ink.HALO, new Vec3[]{at.subtract(half.scale(2)), at.add(half)}, new double[]{radius * 0.85, radius * 1.2}, metal ? 4 : sides + 2, 0.5, 0, 3, 0);
                     }
                 }
             }

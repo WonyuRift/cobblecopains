@@ -21,7 +21,9 @@ enum Look {
     FIGHT(Ink.DUST_CUBE, 0xFFB070, Ink.PUFF, 0xFF9A48, 0xFFEAD0, 0xB09078, Ink.CRACK, null),
     MUD(Ink.MUD_CUBE, 0xFFFFFF, Ink.PUFF, 0xD0A468, 0xC8A070, 0x8A6844, Ink.MUD, null),
     SAND(Ink.DUST_CUBE, 0xFFE9B0, Ink.PUFF, 0xFFE6B0, 0xF0DCB0, 0xD8C090, null, null),
-    ELECTRIC(Ink.DUST_CUBE, 0xFFE860, Ink.SPARK, 0xFFE040, 0xB89A28, 0x5A5A48, Ink.SCORCH, null);
+    ELECTRIC(Ink.DUST_CUBE, 0xFFE860, Ink.SPARK, 0xFFE040, 0xB89A28, 0x5A5A48, Ink.SCORCH, null),
+    /** L'aura, comme celle de Lucario : un bleu clair. */
+    AURA(Ink.DUST_CUBE, 0x9CCBFF, Ink.PUFF, 0x4A90FF, 0xE0F0FF, 0x7088A8, Ink.CRACK, null);
 
     final Ink shard;
     final int shardTint;

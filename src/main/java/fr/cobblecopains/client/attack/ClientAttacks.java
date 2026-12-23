@@ -151,7 +151,7 @@ public final class ClientAttacks {
         KINDS.put("detect", setup -> new SightAttack(setup, SightAttack.Style.DETECT));
         KINDS.put("quick_guard", setup -> new ScreenAttack(setup, ScreenAttack.Style.QUICK_GUARD));
         KINDS.put("double_team", CloneAttack::new);
-        KINDS.put("mirror_move", MirrorAttack::new);
+        KINDS.put("mirror_move", setup -> new MirrorAttack(setup, MirrorAttack.Style.MIRROR_MOVE));
         KINDS.put("shed_tail", ShedTailAttack::new);
         KINDS.put("focus_energy", setup -> new BoostAttack(setup, BoostAttack.Style.FOCUS_ENERGY));
         KINDS.put("bulk_up", setup -> new BoostAttack(setup, BoostAttack.Style.BULK_UP));
@@ -312,6 +312,22 @@ public final class ClientAttacks {
         KINDS.put("night_shade", setup -> new StreamAttack(setup, StreamAttack.Style.NIGHT_SHADE));
         KINDS.put("dream_eater", setup -> new DrainAttack(setup, DrainAttack.Style.DREAM_EATER));
         KINDS.put("reflect_type", setup -> new PsyAttack(setup, PsyAttack.Style.REFLECT_TYPE));
+        // La famille de Lucario
+        KINDS.put("aura_sphere", setup -> new OrbAttack(setup, OrbAttack.Style.AURA_SPHERE));
+        KINDS.put("vacuum_wave", setup -> new OrbAttack(setup, OrbAttack.Style.VACUUM_WAVE));
+        KINDS.put("force_palm", setup -> new PunchAttack(setup, PunchAttack.Style.FORCE_PALM));
+        KINDS.put("meteor_mash", setup -> new PunchAttack(setup, PunchAttack.Style.METEOR_MASH));
+        KINDS.put("bone_rush", setup -> new PunchAttack(setup, PunchAttack.Style.BONE_RUSH));
+        KINDS.put("extreme_speed", setup -> new TackleAttack(setup, TackleAttack.Style.EXTREME_SPEED));
+        KINDS.put("final_gambit", setup -> new TackleAttack(setup, TackleAttack.Style.FINAL_GAMBIT));
+        KINDS.put("dragon_pulse", setup -> new StreamAttack(setup, StreamAttack.Style.DRAGON_PULSE));
+        KINDS.put("metal_sound", setup -> new TauntAttack(setup, TauntAttack.Style.METAL_SOUND));
+        KINDS.put("laser_focus", setup -> new MindAttack(setup, MindAttack.Style.LASER_FOCUS));
+        KINDS.put("copycat", setup -> new MirrorAttack(setup, MirrorAttack.Style.COPYCAT));
+        KINDS.put("me_first", setup -> new MirrorAttack(setup, MirrorAttack.Style.ME_FIRST));
+        KINDS.put("heal_pulse", setup -> new CareAttack(setup, CareAttack.Style.HEAL_PULSE));
+        KINDS.put("life_dew", setup -> new CareAttack(setup, CareAttack.Style.LIFE_DEW));
+        KINDS.put("helping_hand", setup -> new CareAttack(setup, CareAttack.Style.HELPING_HAND));
         // Le premier tour des attaques qui en prennent deux
         KINDS.put("solar_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SOLAR_CHARGE));
         KINDS.put("skull_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKULL_CHARGE));

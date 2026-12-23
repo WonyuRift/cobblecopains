@@ -36,7 +36,11 @@ final class OrbAttack extends VolleyAttack {
         /** Bâillement : une grosse bulle de sommeil flotte jusqu'à la cible. */
         YAWN(Look.NORMAL, 0.36),
         /** Boule Élek : une boule d'électricité qui crépite, formée au bout de la queue. */
-        ELECTRO_BALL(Look.ELECTRIC, 0.38);
+        ELECTRO_BALL(Look.ELECTRIC, 0.38),
+        /** Aurasphère : une boule d'aura bleue, formée entre ses mains. */
+        AURA_SPHERE(Look.AURA, 0.36),
+        /** Onde Vide : il fait tourner ses poings, un anneau d'air vide file vers la cible. */
+        VACUUM_WAVE(Look.WIND, 0.36);
 
         private final Look look;
         private final double radius;
@@ -91,6 +95,9 @@ final class OrbAttack extends VolleyAttack {
         if (style == Style.PYRO_BALL) {
             return body(attacker, 0.1).add(forward.scale(attacker.getBbWidth() * 0.5 + 0.3 * breath));
         }
+        if (style == Style.AURA_SPHERE || style == Style.VACUUM_WAVE) {
+            return body(attacker, 0.55).add(forward.scale(girth(attacker) + 0.25 * breath));
+        }
         return style == Style.MOONBLAST ? body(attacker, 1).add(0, 0.9 * breath, 0) : mouth();
     }
 
@@ -121,6 +128,10 @@ final class OrbAttack extends VolleyAttack {
                     add(Bit.flat(Ink.PETAL, home().add(away), 10, random).speed(away.scale(-1 / 10.5)).lit().size(0.2 * breath, 0.15 * breath));
                 }
             }
+        }
+        if (style == Style.VACUUM_WAVE && lead && time > 0.25F && time < charge) {
+            // Il fait tourner ses poings
+            Nudge.turn(attacker, 18 * Math.sin((time - 0.25) * 28));
         }
         super.tick(time);
         if (burst != null && style == Style.YAWN && hit && time < burstTime + AFTER - 0.15F) {
@@ -168,6 +179,17 @@ final class OrbAttack extends VolleyAttack {
 
     @Override
     protected void trail(Shot shot, Vec3 at) {
+        if (style == Style.VACUUM_WAVE) {
+            if (random.nextInt(2) == 0) {
+                add(smoke(Look.WIND, at, 8).color(0xE8F6FF, 0.25).size(0.2 * power, 0.5 * power));
+            }
+            return;
+        }
+        if (style == Style.AURA_SPHERE) {
+            add(puff(Look.AURA, at.add(anywhere(-1).scale(0.2 * power)), 10).speed(anywhere(0).scale(0.02)).size(0.4 * power, 0.7 * power));
+            add(Bit.sprite(Ink.SPARK, at, 10, random).speed(anywhere(-1).scale(0.05)).color(0x80C0FF, 1).size(0.25 * power, 0.05));
+            return;
+        }
         if (smoky()) {
             add(smoke(Look.DARK, at, 18).color(smokeColor(1), 0.9).size(0.4 * power, 0.9 * power));
             return;
@@ -253,6 +275,18 @@ final class OrbAttack extends VolleyAttack {
                     add(Bit.sprite(Ink.SPARK, burst, random.nextInt(8, 16), random).speed(anywhere(-0.3).scale(between(0.12, 0.26) * power)).fall(0.02, 0.9).color(i % 3 == 0 ? 0xFFFFFF : Zap.YELLOW, 1).size(0.32 * power, 0.06));
                 }
             }
+            case AURA_SPHERE -> {
+                impact(Look.AURA, burst, 1.7);
+                Shake.at(burst, 0.8);
+                add(Bit.sprite(Ink.RING, burst, 10, random).color(0x9CCBFF, 1).size(0.5 * power, 3.2 * power));
+                for (int i = 0; i < 10; i++) {
+                    add(Bit.sprite(Ink.SPARK, burst, random.nextInt(10, 18), random).speed(anywhere(-0.3).scale(between(0.1, 0.22) * power)).fall(0.005, 0.9).color(i % 3 == 0 ? 0xFFFFFF : 0x6AA8FF, 1).size(0.35 * power, 0.08));
+                }
+            }
+            case VACUUM_WAVE -> {
+                impact(Look.WIND, burst, 1);
+                add(Bit.sprite(Ink.RING, burst, 8, random).color(0xC8ECFF, 0.8).size(0.3 * power, 2.2 * power));
+            }
             case YAWN -> {
                 // La bulle éclate doucement
                 add(Bit.sprite(Ink.RING, burst, 8, random).color(0xFFE8F4, 1).size(0.3 * power, 1.6 * power));
@@ -328,6 +362,23 @@ final class OrbAttack extends VolleyAttack {
             brush.color(0xFFF4A0, 1).bubble(Ink.BEAM_CORE, at, radius, radius, 1, 2, time * 3);
             brush.color(Zap.YELLOW, 0.6).bubble(Ink.HALO, at, radius * 1.25, radius * 1.25, 1, 3, -time * 4);
             Zap.crackle(brush, at, radius * 1.6, 3, 0.05 * power, 1, Zap.YELLOW, Zap.flicker(time, 50));
+            return;
+        }
+        if (style == Style.AURA_SPHERE) {
+            // Une boule d'aura : un cœur clair, des bandes bleues qui tournent autour
+            brush.bright().color(0x4A90FF, 0.65).sprite(Ink.GLOW, 0, at, radius * (4.6 + 0.5 * Mth.sin(time * 30)), 0);
+            brush.color(0xD8ECFF, 1).bubble(Ink.BEAM_CORE, at, radius, radius, 1, 2, time * 3);
+            brush.color(0x5A9CFF, 0.6).bubble(Ink.HALO, at, radius * 1.3, radius * 1.3, 1, 3, -time * 4);
+            for (int i = 0; i < 3; i++) {
+                double tilt = time * (3 + i) + i * 2.1;
+                Vec3 a = new Vec3(Math.cos(tilt), Math.sin(tilt) * 0.6, Math.sin(tilt) * 0.8).normalize();
+                Vec3 b = a.cross(i == 1 ? side : new Vec3(0, 1, 0)).normalize();
+                brush.color(i == 0 ? 0xFFFFFF : 0x8CC4FF, 0.9).hoop(Ink.BEAM, at, a, b, radius * (1.45 + 0.1 * i), 0.035 * size, 1, time * 6);
+            }
+            return;
+        }
+        if (style == Style.VACUUM_WAVE) {
+            vacuum(brush, at, forward, size, time);
             return;
         }
         if (style == Style.SHADOW_BALL) {
@@ -420,6 +471,9 @@ final class OrbAttack extends VolleyAttack {
         if (grown > 0 && time < charge) {
             ball(brush, home(), grown * breath, time);
         }
+        if (style == Style.AURA_SPHERE) {
+            aura(brush, 0x5AA0FF, pulse(time, 0.2, 0.3, charge + 0.2, 0.2), time);
+        }
         super.draw(brush, time);
         if (burst != null && style == Style.MUD_BOMB && hit) {
             // La boue colle à la cible et coule
@@ -475,6 +529,10 @@ final class OrbAttack extends VolleyAttack {
 
     @Override
     protected void draw(Brush brush, Shot shot, Vec3 at, Vec3 way, float time) {
+        if (style == Style.VACUUM_WAVE) {
+            vacuum(brush, at, way, power, time);
+            return;
+        }
         ball(brush, at, power, time);
         if (style.look == Look.ELECTRIC) {
             for (int k = 0; k < 2; k++) {
@@ -498,6 +556,20 @@ final class OrbAttack extends VolleyAttack {
                 double radius = style.radius * power * (1.5 + 0.4 * i + 0.15 * Math.sin(time * 25 + i));
                 brush.bright().color(0xFFFFFF, 0.85).tube(Ink.STREAM, new Vec3[]{center.subtract(half), center.add(half)}, new double[]{radius, radius * 0.92}, 12, 0.5, time * 2, 3, time * 2);
             }
+        }
+    }
+
+    /** Onde Vide : des anneaux d'air, l'un derrière l'autre, tournés vers où ils vont. */
+    private void vacuum(Brush brush, Vec3 at, Vec3 way, double size, float time) {
+        Vec3 a = Brush.across(way);
+        Vec3 b = way.cross(a).normalize();
+        double radius = style.radius * size;
+        brush.bright().color(0xD8F0FF, 0.12).sprite(Ink.GLOW, 0, at, radius * 3, 0);
+        for (int i = 0; i < 3; i++) {
+            Vec3 center = at.subtract(way.scale(0.3 * i * size));
+            double wide = radius * (1.3 - 0.25 * i) * (1 + 0.08 * Math.sin(time * 30 + i));
+            brush.color(0xDCF4FF, 0.75 - 0.2 * i).hoop(Ink.WIND, center, a, b, wide, 0.05 * size, 1, time * 8 + i);
+            brush.color(0x9CD8FF, 0.3 - 0.08 * i).hoop(Ink.HALO, center, a, b, wide, 0.1 * size, 1, 0);
         }
     }
 }

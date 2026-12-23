@@ -29,7 +29,9 @@ final class MindAttack extends Attack {
         /** Aiguisage : il se fait les griffes, des éclats jaillissent, sa force et sa précision montent. */
         HONE_CLAWS(0x9A70E0, 0xFFFFFF),
         /** Rengorgement : il se ramasse puis se gonfle, une aura rouge et rose monte. */
-        WORK_UP(0xFF6A3A, 0xFF80D0);
+        WORK_UP(0xFF6A3A, 0xFF80D0),
+        /** Affilage : il se concentre, une mire rouge se resserre sur lui, ses yeux brillent. */
+        LASER_FOCUS(0xFF3040, 0xFFFFFF);
 
         private final int tint;
         private final int second;
@@ -204,6 +206,14 @@ final class MindAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, around.add(0, between(0, 0.4) * attacker.getBbHeight(), 0), 14, random).speed(new Vec3(0, 0.07, 0)).color(random.nextBoolean() ? style.tint : style.second, 1).size(0.32 * breath, 0.1));
                 }
             }
+            case LASER_FOCUS -> {
+                // Il se penche en avant, immobile
+                Nudge.tilt(attacker, side, -8 * shown);
+                if (!done && time >= charge) {
+                    done = true;
+                    burst(body(attacker, 0.85).add(forward.scale(girth(attacker) * 0.6)), style.tint, 0.9 * breath);
+                }
+            }
             case SWORDS_DANCE -> {
                 // Il danse : deux tours sur lui-même
                 Nudge.turn(attacker, 720 * ease((time - 0.3) / (meet() - 0.3)));
@@ -283,6 +293,7 @@ final class MindAttack extends Attack {
                     brush.bright().color(i == 1 ? 0xFFFFFF : 0xFF6048, 0.85 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.2, 0), far, far, 0.14 * breath, 5, time);
                 }
             }
+            case LASER_FOCUS -> focus(brush, time, shown, feet, far);
             case WORK_UP -> {
                 double after = pulse(time, charge, 0.12, end(), 0.3);
                 aura(brush, style.tint, Math.max(0.5 * shown, after), time);
@@ -358,6 +369,43 @@ final class MindAttack extends Attack {
         for (int i = 0; i < 3 && after > 0; i++) {
             double rise = (time * 1.7 + i / 3.0) % 1;
             brush.color(colors[i], 0.9 * after * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * tall * 1.3, 0), far, far, 0.14 * breath, 5, time);
+        }
+    }
+
+    /** Affilage : des anneaux rouges se resserrent sur lui, une mire se pose sur sa tête, puis ses yeux brillent. */
+    private void focus(Brush brush, float time, double shown, Vec3 feet, double far) {
+        double tight = ease((time - 0.3) / (charge - 0.3));
+        for (int i = 0; i < 3 && time < charge + 0.1F; i++) {
+            double done = ((time - 0.3) * 1.4 + i / 3.0) % 1;
+            if (done < 0) {
+                continue;
+            }
+            double radius = far * (2.6 - 2.0 * done);
+            brush.bright().color(style.tint, 0.8 * shown * done).band(Ink.BEAM, feet.add(0, attacker.getBbHeight() * (0.15 + 0.3 * i), 0), radius, radius, 0.05 * breath, 6, time);
+        }
+        // La mire : un cercle et quatre traits
+        Vec3 head = brush.closer(shown(attacker, 0.85, brush), 0.5 * breath);
+        Vec3 right = brush.slide(head, 1, 0).subtract(head);
+        Vec3 up = brush.slide(head, 0, 1).subtract(head);
+        double size = (1.5 - 0.8 * tight) * breath;
+        double aim = pulse(time, 0.3, 0.2, charge + 0.4, 0.2);
+        if (aim > 0) {
+            brush.bright().color(style.tint, 0.9 * aim).hoop(Ink.BEAM, head, right, up, size * 0.6, 0.03 * breath, 1, time * 2);
+            for (int k = 0; k < 4; k++) {
+                Vec3 way = k % 2 == 0 ? right.scale(k == 0 ? 1 : -1) : up.scale(k == 1 ? 1 : -1);
+                brush.color(style.tint, 0.95 * aim).streak(Ink.BEAM, head.add(way.scale(size * 0.4)), head.add(way.scale(size)), 0.05 * breath);
+            }
+        }
+        // Ses yeux brillent
+        double glint = pulse(time, charge - 0.1, 0.05, charge + 0.4, 0.15);
+        if (glint > 0) {
+            brush.color(0xFFFFFF, glint).sprite(Ink.FLASH, 0, head, 1.1 * breath * glint, time * 4);
+            brush.color(style.tint, 0.6 * glint).sprite(Ink.GLOW, 0, head, 1.6 * breath, 0);
+        }
+        double after = pulse(time, charge, 0.15, end(), 0.3);
+        for (int i = 0; i < 2 && after > 0; i++) {
+            double rise = (time * 1.6 + i / 2.0) % 1;
+            brush.color(style.tint, 0.85 * after * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.2, 0), far, far, 0.12 * breath, 5, time);
         }
     }
 

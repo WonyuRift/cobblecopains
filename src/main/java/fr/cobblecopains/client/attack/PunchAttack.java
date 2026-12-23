@@ -66,7 +66,13 @@ final class PunchAttack extends RushAttack {
         /** Représailles : un coup de poing sombre, plus fort quand il frappe en second. */
         PAYBACK(Look.DARK, 0x6A48A0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.2, 1.5),
         /** Poing Ombre : un poing entouré de flammes de spectre. */
-        SHADOW_PUNCH(Look.GHOST, 0x8070E0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.15, 1.4);
+        SHADOW_PUNCH(Look.GHOST, 0x8070E0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.15, 1.4),
+        /** Forte-Paume : une paume chargée d'aura, l'onde traverse la cible et la paralyse. */
+        FORCE_PALM(Look.AURA, 0xB8DCFF, Limb.HAND, Move.STRAIGHT, 1, 0, 1.25, 1.5),
+        /** Poing Météore : un poing d'acier qui tombe comme une comète. */
+        METEOR_MASH(Look.STEEL, 0xC8DCF0, Limb.FIST, Move.DROP, 1, 0, 1.3, 1.7),
+        /** Charge Os : un os d'aura, plusieurs coups de suite. */
+        BONE_RUSH(Look.AURA, 0x9CCBFF, Limb.BONE, Move.STRAIGHT, 4, 0.16F, 1.1, 1.1);
 
         private final Look look;
         private final int tint;
@@ -276,6 +282,19 @@ final class PunchAttack extends RushAttack {
                     add(smoke(Look.WIND, at.add(anywhere(-0.5).scale(0.4 * power)), 14).speed(new Vec3(0, between(0.12, 0.25), 0)).size(0.3 * power, 0.7 * power));
                 }
             }
+            case FORCE_PALM -> {
+                Shake.at(at, 1.1);
+                burst(at, 0x80C0FF, 1.3 * power);
+            }
+            case METEOR_MASH -> {
+                Shake.at(at, 1.3);
+                burst(at, 0xFFE8A0, 1.1 * power);
+                add(Bit.sprite(Ink.RING, at, 9, random).color(0xE8F0FF, 1).size(0.5 * power, 3 * power));
+                for (int k = 0; k < 8; k++) {
+                    add(Bit.sprite(Ink.STAR, at, random.nextInt(14, 22), random).speed(anywhere(0.2).scale(between(0.08, 0.16) * power)).fall(0.004, 0.9).color(k % 2 == 0 ? 0xFFFFFF : 0xFFE070, 1).size(0.32 * power, 0.08));
+                }
+            }
+            case BONE_RUSH -> add(Bit.sprite(Ink.RING, at, 7, random).color(0xB8DCFF, 1).size(0.3 * power, 1.6 * power));
             default -> { }
         }
         if (style == Style.CLOSE_COMBAT && end) {
@@ -306,6 +325,8 @@ final class PunchAttack extends RushAttack {
             case DRAGON -> add(puff(Look.DRAGON, at.add(anywhere(-1).scale(width * 0.4)), 9).speed(new Vec3(0, 0.04, 0)).size(0.5 * width, 0.15));
             case GHOST -> add(smoke(Look.GHOST, at.add(anywhere(-1).scale(width * 0.4)), 14).size(0.5 * width, 1.1 * width));
             case DARK -> add(smoke(Look.DARK, at.add(anywhere(-1).scale(width * 0.4)), 14).size(0.5 * width, 1.1 * width));
+            case AURA -> add(Bit.sprite(Ink.SPARK, at.add(anywhere(-1).scale(width * 0.5)), 8, random).speed(anywhere(-1).scale(0.03)).color(0x80C0FF, 1).size(0.25 * width, 0.05));
+            case STEEL -> add(Bit.sprite(Ink.STAR, at.add(anywhere(-1).scale(width * 0.4)), 10, random).speed(new Vec3(0, 0.02, 0)).color(0xFFF0B0, 1).size(0.3 * width, 0.05));
             case ELECTRIC -> add(Bit.sprite(Ink.SPARK, at.add(anywhere(-1).scale(width * 0.5)), 7, random).speed(anywhere(-1).scale(0.05)).color(Zap.YELLOW, 1).size(0.3 * width, 0.05));
             default -> { }
         }
@@ -397,7 +418,7 @@ final class PunchAttack extends RushAttack {
         if (hit) {
             after(brush, time);
         }
-        if (hit && style.look == Look.ELECTRIC) {
+        if (hit && (style.look == Look.ELECTRIC || style == Style.FORCE_PALM)) {
             // La cible est électrocutée un instant
             double zap = pulse(time, hitAt(0), 0.03, hitAt(0) + 0.45, 0.1);
             if (zap > 0) {
@@ -440,6 +461,15 @@ final class PunchAttack extends RushAttack {
             brush.color(0x3A1E5A, 0.7 * shown).sprite(Ink.PUFF, 2, middle, size * 2.4, time);
         } else if (style.look == Look.ELECTRIC) {
             Zap.crackle(brush, middle, size * 0.9, 3, 0.05 * size, shown, Zap.YELLOW, Zap.flicker(time, i));
+        }
+        if (style == Style.METEOR_MASH) {
+            // Une comète : une longue traîne dorée et des étoiles
+            brush.bright().color(0xFFD870, 0.6 * shown).streak(Ink.HALO, middle, middle.subtract(way.scale(reach * 2.2)), size * 1.9);
+            for (int k = 0; k < 3; k++) {
+                double back = (time * 3 + k / 3.0) % 1;
+                Vec3 star = middle.subtract(way.scale(reach * 1.8 * back)).add(Brush.across(way).scale((k - 1) * 0.3 * size));
+                brush.color(0xFFF4C0, shown * (1 - back)).sprite(Ink.STAR, 0, star, size * 0.6 * (1 - back), time * 5 + k);
+            }
         }
         brush.bright().color(style.look.glow, 0.45 * shown).sprite(Ink.GLOW, 0, middle, size * 2.6, 0);
         int tint = style == Style.CLOSE_COMBAT && i % 2 == 1 ? 0xFFC070 : style.tint;
@@ -485,7 +515,7 @@ final class PunchAttack extends RushAttack {
                     }
                 }
             }
-            case REVERSAL -> {
+            case REVERSAL, FORCE_PALM -> {
                 // L'onde traverse la cible
                 for (int k = 0; k < 3; k++) {
                     double done = (since - k * 0.07) / 0.35;

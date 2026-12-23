@@ -12,7 +12,9 @@ enum Limb {
     /** Une épée, la lame vers le haut. */
     SWORD,
     /** Une branche, la pointe en avant, avec deux feuilles. */
-    STICK;
+    STICK,
+    /** Un os, tenu par le milieu : on frappe avec un bout. */
+    BONE;
 
     /**
      * {@code center} : son milieu. {@code front} : vers où il frappe. {@code up} : à peu près son haut.
@@ -72,6 +74,14 @@ enum Limb {
                 frame.box(rgb, 0, 0, 0.32, 0.04, 0.14, 0.76);
                 frame.box(light, 0.012, 0, 0.32, 0.04, 0.045, 0.72);
                 frame.spike(rgb, 1.08, 1.42, 0.14);
+            }
+            case BONE -> {
+                frame.box(rgb, -0.66, 0, 0, 0.72, 0.085, 0.085);
+                for (int end = 0; end < 2; end++) {
+                    double x = end == 0 ? 0.1 : -1.42;
+                    frame.box(light, x, -0.11, 0, 0.13, 0.12, 0.12);
+                    frame.box(light, x, 0.11, 0, 0.13, 0.12, 0.12);
+                }
             }
             case STICK -> {
                 brush.state(Blocks.OAK_LOG.defaultBlockState(), frame.at(-0.6, 0, 0), b.scale(0.09 * size), a.scale(0.75 * size), c.scale(0.09 * size));

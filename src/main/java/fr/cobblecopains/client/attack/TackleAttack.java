@@ -65,7 +65,11 @@ final class TackleAttack extends RushAttack {
         /** Étincelle : il fonce couvert d'éclairs. */
         SPARK(Look.ELECTRIC, Ink.BEAM, 0xFFE860, 1.3),
         /** Frotte-Frimousse : il se jette sur la cible et frotte ses joues électriques contre elle. */
-        NUZZLE(Look.ELECTRIC, Ink.WIND, 0xFFF4B0, 0.8);
+        NUZZLE(Look.ELECTRIC, Ink.WIND, 0xFFF4B0, 0.8),
+        /** Vitesse Extrême : plus vite que Vive-Attaque, en zigzag, cinq traits de lumière derrière lui. */
+        EXTREME_SPEED(Look.NORMAL, Ink.WIND, 0xFFF4D0, 1.4),
+        /** Tout ou Rien : il brûle toutes ses forces dans une aura rouge et fonce. */
+        FINAL_GAMBIT(Look.RAGE, Ink.WIND, 0xFF7058, 2.1);
 
         private final Look look;
         /** Ce qui enveloppe l'attaquant. */
@@ -248,6 +252,9 @@ final class TackleAttack extends RushAttack {
         if (style == Style.BRAVE_BIRD) {
             return straight.add(0, 1.5 * breath * Math.sin(Math.PI * Math.min(1, done * 1.3)), 0);
         }
+        if (style == Style.EXTREME_SPEED) {
+            return straight.add(side.scale(Math.sin(done * Math.PI * 4) * (1 - done * 0.8) * (0.7 + 0.6 * bulk)));
+        }
         return style != Style.QUICK_ATTACK ? straight
                 : straight.add(side.scale(Math.sin(done * Math.PI * 3) * (1 - done * 0.7) * (0.5 + 0.5 * bulk)));
     }
@@ -376,6 +383,20 @@ final class TackleAttack extends RushAttack {
                 add(Bit.cube(Ink.ROCK_CUBE, at, random.nextInt(18, 32), random).speed(anywhere(0.1).add(forward.scale(0.4)).scale(between(0.1, 0.24) * power)).fall(0.035, 0.97).floor(ground.y + 0.06).lit().size(between(0.14, 0.3) * power, 0.08));
             }
         }
+        if (style == Style.EXTREME_SPEED) {
+            Shake.at(at, 0.9);
+            burst(at, 0xFFE0A0, 1.1 * power);
+            add(Bit.sprite(Ink.RING, at, 8, random).color(0xFFFFFF, 1).size(0.4 * power, 2.8 * power));
+        }
+        if (style == Style.FINAL_GAMBIT) {
+            Shake.at(at, 1.6);
+            burst(at, 0xFF5040, 2 * power);
+            dust(ground, 1.1 * power, 14);
+            // Il a tout donné : ses forces le quittent
+            for (int i = 0; i < 12; i++) {
+                add(Bit.sprite(Ink.SPARK, middle().add(anywhere(-1).scale(girth(attacker) * 0.7)), random.nextInt(14, 22), random).speed(new Vec3(0, -0.05, 0)).color(0xFF8060, 1).size(0.32 * breath, 0.08));
+            }
+        }
         if (style == Style.DOUBLE_EDGE || style == Style.BRAVE_BIRD || style == Style.HEAD_SMASH) {
             // Il se blesse aussi
             for (int i = 0; i < 10; i++) {
@@ -404,6 +425,9 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.GIGA_IMPACT) {
             aura(brush, 0x8040D0, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
+        }
+        if (style == Style.FINAL_GAMBIT) {
+            aura(brush, 0xFF3828, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
         }
         if (style == Style.HEAD_SMASH) {
             helmet(brush, time);
@@ -439,7 +463,7 @@ final class TackleAttack extends RushAttack {
         } else if ((style == Style.DOUBLE_EDGE || style == Style.RETALIATE || style == Style.GIGA_IMPACT) && hit) {
             edges(brush, time);
         }
-        if (style == Style.QUICK_ATTACK) {
+        if (style == Style.QUICK_ATTACK || style == Style.EXTREME_SPEED) {
             trail(brush, time);
             return;
         }
@@ -615,17 +639,21 @@ final class TackleAttack extends RushAttack {
         }
         int steps = 18;
         Vec3 center = body(attacker, 0.5);
-        for (int line = -1; line <= 1; line++) {
+        int lines = style == Style.EXTREME_SPEED ? 2 : 1;
+        double gap = style == Style.EXTREME_SPEED ? 0.2 : 0.28;
+        int glow = style == Style.EXTREME_SPEED ? 0xFFC860 : 0x9CDCFF;
+        double outer = style == Style.EXTREME_SPEED ? 0.3 : 0.6;
+        for (int line = -lines; line <= lines; line++) {
             Vec3[] path = new Vec3[steps + 1];
             double[] thin = new double[steps + 1];
             double[] wide = new double[steps + 1];
             for (int i = 0; i <= steps; i++) {
                 double part = (double) i / steps;
-                path[i] = center.add(offset((float) (tail + (head - tail) * part))).add(0, line * 0.28 * attacker.getBbHeight(), 0);
+                path[i] = center.add(offset((float) (tail + (head - tail) * part))).add(0, line * gap * attacker.getBbHeight(), 0);
                 thin[i] = 0.09 * breath * part;
                 wide[i] = (line == 0 ? 0.5 * bulk : 0.22 * breath) * Math.sqrt(part);
             }
-            brush.bright().color(0x9CDCFF, line == 0 ? 0.35 : 0.6).tube(Ink.HALO, path, wide, 8, 2, -time * 8);
+            brush.bright().color(glow, line == 0 ? 0.35 : outer).tube(Ink.HALO, path, wide, 8, 2, -time * 8);
             brush.color(0xFFFFFF, 1).tube(Ink.BEAM, path, thin, 5, 2, -time * 8);
             if (line == 0) {
                 brush.color(style.tint, 0.9).tube(Ink.WIND, path, wide, 10, 1.6, -time * 6, 2, time);
