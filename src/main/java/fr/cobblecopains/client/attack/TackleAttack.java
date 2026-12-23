@@ -20,8 +20,6 @@ final class TackleAttack extends RushAttack {
         FLAME_CHARGE(Look.FIRE, Ink.FIRE_STREAM, 0xFFFFFF, 1.3),
         /** Une ombre qui fond sur la cible. */
         PURSUIT(Look.DARK, Ink.DARK_STREAM, 0xFFFFFF, 1.3),
-        /** Il monte, puis pique sur la cible, enveloppé d'un oiseau de flammes bleues. */
-        BRAVE_BIRD(Look.WIND, Ink.BEAM, 0x8CD0FF, 2.1),
         /** Il serre les dents et fonce, rouge de colère. */
         FACADE(Look.NORMAL, Ink.WIND, 0xFFC890, 1.7),
         /** Il fonce tête baissée, la terre vole sous ses pas. Sa défense baisse ensuite. */
@@ -38,10 +36,6 @@ final class TackleAttack extends RushAttack {
         HEAD_SMASH(Look.ROCK, Ink.WIND, 0xE8D8B8, 2.2),
         /** Il venge un allié : une aura de colère, puis deux grands coups croisés. */
         RETALIATE(Look.NORMAL, Ink.WIND, 0xFFD8B8, 1.8),
-        /** Il charge, une immense corne en avant. */
-        MEGAHORN(Look.BUG, Ink.WIND, 0xD8FF90, 2),
-        /** Toute sa force d'un coup, dans une aura sombre. Il doit ensuite se reposer. */
-        GIGA_IMPACT(Look.DARK, Ink.WIND, 0xD8B8FF, 1.9),
         /** Feinte : il disparaît dans l'ombre et frappe de près sans qu'on le voie venir. */
         FEINT_ATTACK(Look.DARK, Ink.WIND, 0x9080B0, 1.4),
         /** Ombre Portée : il se glisse au ras du sol comme une ombre, et l'ombre frappe. */
@@ -179,7 +173,7 @@ final class TackleAttack extends RushAttack {
                     Nudge.tilt(attacker, side, 360 * flip);
                 }
             }
-            case HEAD_SMASH, MEGAHORN, IRON_HEAD -> {
+            case HEAD_SMASH, IRON_HEAD -> {
                 // La tête en avant
                 double down = pulse(time, charge - 0.15, 0.15, strike() + 0.1, 0.15);
                 Nudge.tilt(attacker, side, (style == Style.HEAD_SMASH ? -20 : -12) * down);
@@ -295,9 +289,6 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.SKY_ATTACK) {
             return straight.add(0, 2.4 * breath * Math.sin(Math.PI * Math.min(1, done * 1.25)), 0);
-        }
-        if (style == Style.BRAVE_BIRD) {
-            return straight.add(0, 1.5 * breath * Math.sin(Math.PI * Math.min(1, done * 1.3)), 0);
         }
         if (style == Style.EXTREME_SPEED) {
             return straight.add(side.scale(Math.sin(done * Math.PI * 4) * (1 - done * 0.8) * (0.7 + 0.6 * bulk)));
@@ -422,15 +413,6 @@ final class TackleAttack extends RushAttack {
                 add(smoke(Look.DARK, at, random.nextInt(10, 18)).speed(anywhere(0).scale(0.08)).size(0.4 * power, 0.9 * power));
             }
         }
-        if (style == Style.GIGA_IMPACT) {
-            burst(at, 0xA060F0, 2.2 * power);
-            Shake.at(at, 1.5);
-            dust(ground, 1.2 * power, 16);
-        }
-        if (style == Style.MEGAHORN) {
-            burst(at, 0xC8F060, 1.6 * power);
-            add(Bit.sprite(Ink.SLASH, at, 7, random).turn(1.57).color(0xF0FFD0, 1).size(1.6 * power, 2.6 * power));
-        }
         if (style == Style.HEAD_SMASH) {
             Shake.at(at, 1.4);
             for (int i = 0; i < 12; i++) {
@@ -484,7 +466,7 @@ final class TackleAttack extends RushAttack {
                 add(Bit.sprite(Ink.SPARK, middle().add(anywhere(-1).scale(girth(attacker) * 0.7)), random.nextInt(14, 22), random).speed(new Vec3(0, -0.05, 0)).color(0xFF8060, 1).size(0.32 * breath, 0.08));
             }
         }
-        if (style == Style.DOUBLE_EDGE || style == Style.BRAVE_BIRD || style == Style.HEAD_SMASH) {
+        if (style == Style.DOUBLE_EDGE || style == Style.HEAD_SMASH) {
             // Il se blesse aussi
             for (int i = 0; i < 10; i++) {
                 add(Bit.sprite(Ink.SPARK, middle(), 12, random).speed(anywhere(-0.2).scale(between(0.1, 0.22) * breath)).fall(0.01, 0.9).color(0xFFD870, 1).size(0.4 * breath, 0.1));
@@ -509,9 +491,6 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.RETALIATE) {
             aura(brush, 0xFF8A50, pulse(time, 0.2, 0.3, strike() + 0.1, 0.15), time);
-        }
-        if (style == Style.GIGA_IMPACT) {
-            aura(brush, 0x8040D0, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
         }
         if (style == Style.DRAGON_RUSH) {
             aura(brush, 0x9A6CFF, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
@@ -543,9 +522,6 @@ final class TackleAttack extends RushAttack {
         if (style == Style.HEAD_SMASH || style == Style.IRON_HEAD) {
             helmet(brush, time);
         }
-        if (style == Style.MEGAHORN) {
-            horn(brush, center, time);
-        }
         if (style == Style.FACADE) {
             facade(brush, time);
         }
@@ -571,7 +547,7 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.FLAME_CHARGE) {
             rings(brush, time);
-        } else if ((style == Style.DOUBLE_EDGE || style == Style.RETALIATE || style == Style.GIGA_IMPACT) && hit) {
+        } else if ((style == Style.DOUBLE_EDGE || style == Style.RETALIATE) && hit) {
             edges(brush, time);
         }
         if (style == Style.QUICK_ATTACK || style == Style.EXTREME_SPEED) {
@@ -599,7 +575,7 @@ final class TackleAttack extends RushAttack {
             brush.bright().color(style.look.glow, 0.3 * shown).sprite(Ink.GLOW, 0, center, bulk * 3.2, 0);
             brush.color(style.tint, 0.5 * shown).tube(style.jacket, path, inside, 12, 2, time * 6, 2, time);
             brush.color(style.tint, 0.7 * shown).tube(style.jacket, path, outside, 12, 3, time * 8, 2, -time);
-            if (style == Style.BRAVE_BIRD || style == Style.SKY_ATTACK) {
+            if (style == Style.SKY_ATTACK) {
                 wings(brush, center, shown, time);
             }
         } else {
@@ -645,28 +621,6 @@ final class TackleAttack extends RushAttack {
             brush.litAt(spot).color(0xFFFFFF, 1).cube(iron ? Ink.STEEL_CUBE : Ink.ROCK_CUBE, spot, 0.16 * breath * shown, new org.joml.Quaternionf().rotationXYZ(time * 5 + i, time * 3, 0));
         }
         brush.bright();
-    }
-
-    /** Mégacorne : une corne de lumière verte pousse devant lui. */
-    private void horn(Brush brush, Vec3 center, float time) {
-        double shown = pulse(time, 0.3, 0.3, strike() + 0.12, 0.12);
-        if (shown <= 0) {
-            return;
-        }
-        int steps = 6;
-        Vec3[] path = new Vec3[steps + 1];
-        double[] radius = new double[steps + 1];
-        for (int i = 0; i <= steps; i++) {
-            double part = (double) i / steps;
-            path[i] = center.add(forward.scale(bulk * (0.3 + 1.5 * part * shown))).add(0, 0.25 * bulk * part * part + 0.1 * bulk, 0);
-            radius[i] = (bulk * 0.32 + 0.1) * (1 - part) * shown + 0.01;
-        }
-        brush.bright().color(0xE8FFB0, 0.95 * shown).tube(Ink.BEAM_CORE, path, radius, 8, 1, -time * 3);
-        for (int i = 0; i <= steps; i++) {
-            radius[i] *= 1.6;
-        }
-        brush.color(0xB8F060, 0.5 * shown).tube(Ink.HALO, path, radius, 8, 2, time * 4);
-        brush.color(0xFFFFFF, 0.9 * shown).sprite(Ink.FLASH, 0, path[steps], 0.6 * breath, time * 6);
     }
 
     /** Façade : il enrage, une veine gonfle sur sa tête. */

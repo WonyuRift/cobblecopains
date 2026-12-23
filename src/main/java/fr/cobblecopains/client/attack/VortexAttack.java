@@ -102,7 +102,7 @@ final class VortexAttack extends Attack {
                     add(puff(Look.WATER, at.add(0, 0.1, 0), random.nextInt(10, 16)).speed(new Vec3(0, 0.06, 0)).size(0.5 * power, 0.2 * power));
                     add(Bit.sprite(Ink.BUBBLE, at.add(0, 0.2, 0), 14, random).speed(new Vec3(0, 0.04, 0)).size(0.2 * power, 0.08));
                 } else if (wind) {
-                    add(smoke(Look.WIND, at.add(0, 0.1, 0), 10).color(windCore(), 0.6).size(0.3 * power, 0.7 * power));
+                    add(smoke(Look.WIND, at.add(0, 0.1, 0), 10).color(windCore(), style == Style.GUST ? 0.3 : 0.6).size(0.3 * power, 0.7 * power));
                     if (style == Style.TWISTER && random.nextInt(2) == 0) {
                         add(Bit.fire(Ink.DRAGON_FLAME, at, random.nextInt(10, 16), random).size(0.5 * power, 0.15 * power));
                     }
@@ -147,18 +147,21 @@ final class VortexAttack extends Attack {
             }
         }
         Shake.at(feet, pillar ? 0.8 : 0.3);
-        for (int i = 0; i < (pillar ? 6 : 4); i++) {
+        // Tornade : peu de nuages et bleutés, sinon ils font un mur blanc
+        boolean gust = style == Style.GUST;
+        for (int i = 0; i < (pillar ? 6 : gust ? 1 : 4); i++) {
             double angle = between(0, Math.PI * 2);
             double far = radius() * (pillar ? between(0.3, 1) : between(0.9, 1.15));
             Vec3 spot = feet.add(Math.cos(angle) * far, between(0, pillar ? 0.4 : 1) * height(), Math.sin(angle) * far);
-            add(puff(look, spot, random.nextInt(9, 16)).speed(new Vec3(0, pillar ? 0.22 : 0.05, 0)).whirl(feet, water ? 0.5 : 0.35).size(0.8 * power, 0.2 * power));
+            Bit cloud = puff(look, spot, random.nextInt(9, 16)).speed(new Vec3(0, pillar ? 0.22 : 0.05, 0)).whirl(feet, water ? 0.5 : 0.35).size((gust ? 0.55 : 0.8) * power, 0.2 * power);
+            add(gust ? cloud.color(windTint(), 0.4) : cloud);
         }
         for (int i = 0; style == Style.TWISTER && i < 2; i++) {
             double angle = between(0, Math.PI * 2);
             Vec3 spot = feet.add(Math.cos(angle) * radius(), between(0, 0.8) * height(), Math.sin(angle) * radius());
             add(Bit.fire(Ink.DRAGON_FLAME, spot, random.nextInt(10, 16), random).speed(new Vec3(0, 0.06, 0)).whirl(feet, 0.5).size(0.5 * power, 0.15 * power));
         }
-        if (style == Style.GUST && random.nextInt(2) == 0) {
+        if (style == Style.GUST) {
             double angle = between(0, Math.PI * 2);
             add(Bit.flat(Ink.FEATHER, feet.add(Math.cos(angle) * radius(), between(0, 1) * height(), Math.sin(angle) * radius()), random.nextInt(14, 22), random).speed(new Vec3(0, 0.05, 0)).whirl(feet, 0.5).lit().size(0.3 * power, 0.2 * power));
         }
@@ -171,7 +174,9 @@ final class VortexAttack extends Attack {
         Vec3 top = feet.add(0, height(), 0);
         if (leaf || wind) {
             // Du vent clair, pas de fumée
-            add(smoke(Look.WIND, top.add(anywhere(-0.2).scale(radius() * 0.5)), 16).speed(new Vec3(0, 0.05, 0)).whirl(feet, 0.1).color(wind ? windCore() : 0xF0FFE8, 0.6).size(0.4 * power, 0.9 * power));
+            if (style != Style.GUST || random.nextInt(3) == 0) {
+                add(smoke(Look.WIND, top.add(anywhere(-0.2).scale(radius() * 0.5)), 16).speed(new Vec3(0, 0.05, 0)).whirl(feet, 0.1).color(wind ? windCore() : 0xF0FFE8, style == Style.GUST ? 0.35 : 0.6).size(0.4 * power, 0.9 * power));
+            }
             return;
         }
         add(smoke(look, top.add(anywhere(-0.2).scale(radius() * 0.6)), 24).speed(new Vec3(0, 0.06, 0)).whirl(feet, 0.1).size(0.6 * power, 1.4 * power));

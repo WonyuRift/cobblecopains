@@ -1,8 +1,8 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "close_combat", "charge": 1.05, "travel": 0.22 },
-    { "type": "animation", "animation": ["closecombat", "punch", "physical"], "delay": 1.05 },
+    { "type": "cobblecopains:attack", "attack": "close_combat", "charge": 1.1, "travel": 0.22 },
+    { "type": "animation", "animation": ["closecombat", "punch", "physical"], "delay": 1.1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.closecombat.actor_1');"] },
     { "type": "pause", "pause": 0.22 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.closecombat.target');"] },
@@ -11,7 +11,9 @@
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.closecombat.target');"] },
     { "type": "pause", "pause": 0.25 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.closecombat.target');"] },
-    { "type": "pause", "pause": 0.4 },
+    { "type": "pause", "pause": 0.25 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.closecombat.target');"] },
+    { "type": "pause", "pause": 1 },
     { "type": "remove_holds", "holds": ["effects"] },
     { "type": "pause", "pause": 1.6 }
   ]

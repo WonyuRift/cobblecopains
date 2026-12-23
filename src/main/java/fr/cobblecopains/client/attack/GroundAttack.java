@@ -42,6 +42,8 @@ final class GroundAttack extends Attack {
     private boolean stomped;
     private boolean reached;
     private int cracks;
+    /** Abîme : les fissures qui partent de la faille. */
+    private List<Vec3[]> branches = List.of();
 
     GroundAttack(Setup setup, Style style) {
         super(setup);
@@ -154,8 +156,12 @@ final class GroundAttack extends Attack {
                 Nudge.move(target, new Vec3(0, -(target.getBbHeight() * 0.85 + 0.1) * fallen, 0));
                 Nudge.tilt(target, forward, 14 * Math.sin(time * 14) * fallen);
             }
-            if (lead && random.nextInt(2) == 0) {
-                clod(path(between(0.2, 1) * length), 1, 0.1);
+            if (lead) {
+                // Des pierres et de la poussière jaillissent de la faille
+                clod(path(between(0.1, 1) * length), 2, 0.16);
+                if (random.nextInt(2) == 0) {
+                    add(smoke(Look.MUD, path(between(0, 1) * length).add(0, 0.2, 0), 18).speed(new Vec3(0, 0.07, 0)).size(0.5 * power, 1.1 * power));
+                }
             }
             return;
         }
@@ -181,6 +187,13 @@ final class GroundAttack extends Attack {
         if (style == Style.FISSURE) {
             if (hit) {
                 burst(body(target, 0.2), Look.ROCK.glow, power);
+            }
+            if (lead) {
+                debris(to, 18, 0.38 * power);
+                branches = new ArrayList<>(cracks(to, 7, 2.4 * power));
+                for (int i = 1; i <= 3; i++) {
+                    branches.addAll(cracks(path(length * i / 4), 2, 1.4 * power));
+                }
             }
             return;
         }
@@ -254,13 +267,23 @@ final class GroundAttack extends Attack {
         }
         double front = (length + 1.6) * (time - charge) / travel;
         double shut = ease((end() - time) / 0.3);
+        // Le ciel s'assombrit, la terre gronde
+        dim(brush, 0x1A0C04, 0.32 * pulse(time, charge - 0.2, 0.3, end(), 0.4));
+        double since = time - arrive();
+        if (since > 0) {
+            shockwave(brush, to, since / 0.55, 4 * power, 0xC89058);
+            glowCracks(brush, branches, since / 0.3, shut, 0xFF7A28, 0.16 * power);
+        }
         int pieces = (int) Math.ceil((length + 1) * 2);
         for (int i = 0; i <= pieces; i++) {
             double far = i * 0.5;
             double open = ease((front - far) / 1.2) * shut * Math.min(1, (length + 1.4 - far) / 1.2);
             if (open > 0.03) {
                 Vec3 at = path(far).add(side.scale(0.18 * (i % 2 == 0 ? 1 : -1)));
-                brush.bright().color(0x0C0608, 1).plate(Ink.KNUCKLE, at.add(0, 0.03 + 0.002 * (i % 3), 0), new Vec3(0, 1, 0), (0.6 + 0.5 * Math.min(1, far / length)) * open * Math.max(1, girth(target)));
+                double wide = (0.6 + 0.5 * Math.min(1, far / length)) * open * Math.max(1, girth(target));
+                brush.bright().color(0x0C0608, 1).plate(Ink.KNUCKLE, at.add(0, 0.03 + 0.002 * (i % 3), 0), new Vec3(0, 1, 0), wide);
+                // Tout au fond, la lave rougeoie
+                brush.color(0xFF6A20, 0.55 * open).sprite(Ink.GLOW, 0, path(far).add(0, 0.12, 0), 0.9 * wide, 0);
             }
         }
         for (Cell cell : cells) {

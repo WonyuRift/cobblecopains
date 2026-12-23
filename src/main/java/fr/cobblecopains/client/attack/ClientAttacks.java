@@ -75,7 +75,7 @@ public final class ClientAttacks {
         KINDS.put("night_slash", setup -> new SlashAttack(setup, SlashAttack.Style.NIGHT_SLASH));
         KINDS.put("aerial_ace", setup -> new SlashAttack(setup, SlashAttack.Style.AERIAL_ACE));
         KINDS.put("pursuit", setup -> new TackleAttack(setup, TackleAttack.Style.PURSUIT));
-        KINDS.put("brave_bird", setup -> new TackleAttack(setup, TackleAttack.Style.BRAVE_BIRD));
+        KINDS.put("brave_bird", setup -> new BraveBirdAttack(setup));
         KINDS.put("endeavor", setup -> new FuryAttack(setup, FuryAttack.Style.ENDEAVOR));
         KINDS.put("bounce", setup -> new SlamAttack(setup, SlamAttack.Style.BOUNCE));
         // Les projectiles
@@ -202,13 +202,13 @@ public final class ClientAttacks {
         KINDS.put("razor_shell", setup -> new SlashAttack(setup, SlashAttack.Style.RAZOR_SHELL));
         KINDS.put("encore", setup -> new TeaseAttack(setup, TeaseAttack.Style.ENCORE));
         KINDS.put("retaliate", setup -> new TackleAttack(setup, TackleAttack.Style.RETALIATE));
-        KINDS.put("megahorn", setup -> new TackleAttack(setup, TackleAttack.Style.MEGAHORN));
+        KINDS.put("megahorn", setup -> new MegahornAttack(setup));
         KINDS.put("pin_missile", setup -> new BladeAttack(setup, BladeAttack.Style.PIN_MISSILE));
         KINDS.put("pain_split", setup -> new DrainAttack(setup, DrainAttack.Style.PAIN_SPLIT));
         KINDS.put("needle_arm", setup -> new PunchAttack(setup, PunchAttack.Style.NEEDLE_ARM));
         KINDS.put("belly_drum", setup -> new MindAttack(setup, MindAttack.Style.BELLY_DRUM));
         KINDS.put("spiky_shield", setup -> new GuardAttack(setup, GuardAttack.Style.SPIKY_SHIELD));
-        KINDS.put("giga_impact", setup -> new TackleAttack(setup, TackleAttack.Style.GIGA_IMPACT));
+        KINDS.put("giga_impact", setup -> new GigaImpactAttack(setup));
         KINDS.put("howl", setup -> new MindAttack(setup, MindAttack.Style.HOWL));
         KINDS.put("psybeam", setup -> new StreamAttack(setup, StreamAttack.Style.PSYBEAM));
         KINDS.put("lucky_chant", setup -> new GuardAttack(setup, GuardAttack.Style.LUCKY_CHANT));
@@ -335,13 +335,13 @@ public final class ClientAttacks {
         KINDS.put("waterfall", setup -> new TackleAttack(setup, TackleAttack.Style.WATERFALL));
         KINDS.put("dragon_dance", setup -> new MindAttack(setup, MindAttack.Style.DRAGON_DANCE));
         KINDS.put("splash", setup -> new MindAttack(setup, MindAttack.Style.SPLASH));
-        KINDS.put("hyper_beam", setup -> new StreamAttack(setup, StreamAttack.Style.HYPER_BEAM));
+        KINDS.put("hyper_beam", setup -> new HyperBeamAttack(setup));
         KINDS.put("roost", setup -> new CareAttack(setup, CareAttack.Style.ROOST));
         KINDS.put("dragon_tail", setup -> new SlashAttack(setup, SlashAttack.Style.DRAGON_TAIL));
         // Les familles de Mewtwo et de Mew
         KINDS.put("confusion", setup -> new PsyAttack(setup, PsyAttack.Style.CONFUSION));
         KINDS.put("psywave", setup -> new PsyAttack(setup, PsyAttack.Style.PSYWAVE));
-        KINDS.put("psystrike", setup -> new PsyAttack(setup, PsyAttack.Style.PSYSTRIKE));
+        KINDS.put("psystrike", setup -> new PsystrikeAttack(setup));
         KINDS.put("power_swap", setup -> new PsyAttack(setup, PsyAttack.Style.POWER_SWAP));
         KINDS.put("guard_swap", setup -> new PsyAttack(setup, PsyAttack.Style.GUARD_SWAP));
         KINDS.put("disable", setup -> new PsyAttack(setup, PsyAttack.Style.DISABLE));
