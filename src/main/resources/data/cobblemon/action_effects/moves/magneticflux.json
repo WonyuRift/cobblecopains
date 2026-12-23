@@ -1,0 +1,11 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "magnetic_flux", "charge": 0.9, "travel": 0 },
+    { "type": "animation", "animation": ["magneticflux", "status"], "delay": 0.9 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.thundershock.actor');"] },
+    { "type": "pause", "pause": 1.1 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

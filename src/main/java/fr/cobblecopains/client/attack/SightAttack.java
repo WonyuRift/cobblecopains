@@ -13,7 +13,9 @@ final class SightAttack extends Attack {
         /** Flair : il renifle, l'odeur de la cible vient à lui, puis il la passe au crible. */
         ODOR_SLEUTH,
         /** Œil Miracle : comme Clairvoyance, en rose. */
-        MIRACLE_EYE
+        MIRACLE_EYE,
+        /** Lire-Esprit : il lit les gestes de la cible, une mire se pose sur elle. */
+        MIND_READER
     }
 
     private final Style style;
@@ -35,7 +37,7 @@ final class SightAttack extends Attack {
     }
 
     private int tint() {
-        return style == Style.MIRACLE_EYE ? 0xFF80D0 : TINT;
+        return style == Style.MIRACLE_EYE ? 0xFF80D0 : style == Style.MIND_READER ? 0x50E8C0 : TINT;
     }
 
     /** L'œil de Clairvoyance, au-dessus de sa tête. */
@@ -97,6 +99,10 @@ final class SightAttack extends Attack {
         switch (style) {
             case DETECT -> detect(brush, time);
             case FORESIGHT, MIRACLE_EYE -> foresight(brush, time);
+            case MIND_READER -> {
+                foresight(brush, time);
+                lock(brush, time);
+            }
             case ODOR_SLEUTH -> sleuth(brush, time);
         }
     }
@@ -154,6 +160,22 @@ final class SightAttack extends Attack {
             brush.color(0xFFFFFF, 0.5).tube(Ink.BEAM, path, radius, 12, 2, -time * 6, 2, time);
         }
         scan(brush, time, tint());
+    }
+
+    /** Lire-Esprit : quatre traits se referment sur la cible, il ne la ratera plus. */
+    private void lock(Brush brush, float time) {
+        double shown = hit ? pulse(time, arrival() + 0.15, 0.2, end(), 0.2) : 0;
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 middle = brush.closer(shown(target, 0.5, brush), girth(target) + 0.2);
+        double size = girth(target) * (2.2 - 1.1 * shown);
+        for (int i = 0; i < 4; i++) {
+            double angle = Math.PI / 2 * i;
+            Vec3 out = brush.slide(middle, Math.cos(angle) * size, Math.sin(angle) * size);
+            Vec3 in = brush.slide(middle, Math.cos(angle) * size * 0.55, Math.sin(angle) * size * 0.55);
+            brush.bright().color(0x30D8A8, 1).tube(Ink.BEAM_CORE, new Vec3[]{out, in}, new double[]{0.05 * power * shown, 0.05 * power * shown}, 6, 1, 0);
+        }
     }
 
     /** Il passe la cible au crible, de haut en bas. */

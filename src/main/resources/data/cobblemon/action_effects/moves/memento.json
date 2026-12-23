@@ -1,0 +1,12 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "memento", "charge": 0.9, "travel": 0.4 },
+    { "type": "animation", "animation": ["memento", "status"], "delay": 0.9 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.shadowball.actor');"] },
+    { "type": "pause", "pause": 0.4 },
+    { "type": "pause", "pause": 1 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

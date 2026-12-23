@@ -3,19 +3,16 @@ package fr.cobblecopains.client.attack;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
 
-/** La foudre : des éclairs de ses joues vers la cible, du ciel sur elle, ou tout autour de lui. */
+/** L'électricité : des éclairs de ses joues vers la cible, ou tout autour de lui. */
 final class BoltAttack extends Attack {
     /** Cage Éclair : combien de temps la cible reste prise. */
     private static final float STUCK = 1F;
-    private static final int CLOUD = 0x3A3A48;
 
     enum Style {
         /** Éclair : un petit éclair part de ses joues. */
         THUNDER_SHOCK(1, 0.35F, 0.12, 1.1),
         /** Tonnerre : trois éclairs à la fois, plus gros et plus longs. */
         THUNDERBOLT(3, 0.5F, 0.2, 1.6),
-        /** Fatal-Foudre : il envoie l'électricité au ciel, un nuage noir se forme, la foudre tombe sur la cible. */
-        THUNDER(2, 0.45F, 0.34, 2.2),
         /** Coup d'Jus : des éclairs partent dans tous les sens autour de lui. */
         DISCHARGE(2, 0.55F, 0.15, 1.4),
         /** Cage Éclair : un éclair faible, puis des anneaux électriques l'enferment. */
@@ -57,17 +54,6 @@ final class BoltAttack extends Attack {
         return mouth().subtract(forward.scale(0.1 * breath)).add(side.scale(which * 0.16 * breath));
     }
 
-    /** Où l'éclair frappe : la cible, ou le sol à côté. */
-    private Vec3 point() {
-        return style == Style.THUNDER && hit ? body(target, 0.6) : aim();
-    }
-
-    /** Fatal-Foudre : le nuage, au-dessus de la cible. */
-    private Vec3 sky() {
-        Vec3 top = hit ? body(target, 1) : aim();
-        return top.add(0, 0.55 * power + 0.45, 0);
-    }
-
     @Override
     protected void tick(float time) {
         if (lead && time > 0.2F && time < charge && random.nextInt(2) == 0) {
@@ -81,7 +67,7 @@ final class BoltAttack extends Attack {
         }
         if (!struck && time >= arrive()) {
             struck = true;
-            Vec3 at = point();
+            Vec3 at = aim();
             if (hit && style == Style.THUNDER_WAVE) {
                 burst(at, Zap.YELLOW, 0.9 * power);
                 knock(0.05);
@@ -89,12 +75,6 @@ final class BoltAttack extends Attack {
                 impact(Look.ELECTRIC, at, style.force);
             } else {
                 burst(at, Zap.YELLOW, 0.8 * power);
-            }
-            if (style == Style.THUNDER) {
-                // La foudre éclaire tout et brûle le sol
-                Shake.at(at, hit ? 1.4 : 0.8);
-                add(Bit.sprite(Ink.FLASH, at, 6, random).color(0xFFFFFF, 1).size(3 * power, 0.5));
-                add(new Mark(level, Ink.SCORCH, null, ground(at), (hit ? target.getBbWidth() * 0.6 : 0.3) + 0.6 * power, 3, 90));
             }
             for (int i = 0; i < (style == Style.THUNDER_WAVE ? 6 : 12); i++) {
                 add(Bit.sprite(Ink.SPARK, at, random.nextInt(8, 16), random).speed(anywhere(-0.3).scale(between(0.1, 0.25) * power)).fall(0.02, 0.9).color(i % 3 == 0 ? 0xFFFFFF : Zap.YELLOW, 1).size(0.3 * power, 0.06));
@@ -127,10 +107,6 @@ final class BoltAttack extends Attack {
                 Zap.crackle(brush, cheek, 0.22 * breath, 2, 0.04 * breath, charging, Zap.YELLOW, Zap.flicker(time, which + 5));
             }
         }
-        if (style == Style.THUNDER) {
-            thunder(brush, time);
-            return;
-        }
         if (style == Style.DISCHARGE) {
             radiate(brush, time, charging);
         }
@@ -138,47 +114,16 @@ final class BoltAttack extends Attack {
         if (shown > 0) {
             // L'éclair file vers la cible, puis reste en crépitant
             Vec3 from = style == Style.DISCHARGE ? shown(attacker, 0.5, brush) : mouth();
-            Vec3 to = from.lerp(point(), ease((time - charge) / Math.max(travel, 0.05)));
+            Vec3 to = from.lerp(aim(), ease((time - charge) / Math.max(travel, 0.05)));
             for (int k = 0; k < style.strands; k++) {
                 Zap.bolt(brush, from, to, style.width * power * 0.7, shown, Zap.YELLOW, Zap.flicker(time, k));
             }
             if (time > arrive()) {
-                brush.bright().color(Zap.YELLOW, 0.5 * shown).sprite(Ink.GLOW, 0, brush.closer(point(), 0.3), 1.6 * power, 0);
+                brush.bright().color(Zap.YELLOW, 0.5 * shown).sprite(Ink.GLOW, 0, brush.closer(aim(), 0.3), 1.6 * power, 0);
             }
         }
         if (style == Style.THUNDER_WAVE && hit) {
             cage(brush, time);
-        }
-    }
-
-    /** Fatal-Foudre : un éclair monte de lui vers le ciel, un nuage noir se forme au-dessus d'elle, et la foudre tombe. */
-    private void thunder(Brush brush, float time) {
-        double rising = pulse(time, charge - 0.3, 0.06, charge, 0.08);
-        if (lead && rising > 0) {
-            Vec3 head = shown(attacker, 1, brush);
-            Zap.bolt(brush, head, head.add(0, 3 * power, 0), 0.16 * power, rising, Zap.YELLOW, Zap.flicker(time, 9));
-        }
-        Vec3 sky = sky();
-        double cloud = pulse(time, charge - 0.15, 0.25, end(), 0.25);
-        if (cloud > 0) {
-            for (int i = 0; i < 7; i++) {
-                double angle = i * 2.4 + time * 0.8;
-                double far = (i == 0 ? 0 : 0.75) * power * cloud;
-                Vec3 at = sky.add(Math.cos(angle) * far, 0.15 * Math.sin(i * 1.7) * power, Math.sin(angle) * far);
-                brush.bright().color(CLOUD, 0.9 * cloud).sprite(Ink.PUFF, i, at, (1.1 + 0.2 * (i % 3)) * power * cloud, (float) (i + time * 0.3));
-            }
-            if ((int) (time * 20) % 5 == 0) {
-                // L'orage gronde : le nuage s'éclaire
-                brush.color(Zap.PALE, 0.4 * cloud).sprite(Ink.GLOW, 0, sky, 2.4 * power, 0);
-            }
-        }
-        double shown = pulse(time, arrive() - 0.03, 0.03, arrive() + style.last, 0.12);
-        if (shown > 0) {
-            Vec3 down = point();
-            for (int k = 0; k < style.strands; k++) {
-                Zap.bolt(brush, sky, down, style.width * power * 0.7, shown, Zap.YELLOW, Zap.flicker(time, k));
-            }
-            brush.bright().color(Zap.PALE, 0.5 * shown).sprite(Ink.GLOW, 0, brush.closer(down, 0.3), 3 * power, 0);
         }
     }
 

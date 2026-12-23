@@ -12,7 +12,9 @@ final class WaveAttack extends Attack {
         /** Blizzard : le vent le plus froid, chargé de neige, qui gèle le sol. */
         BLIZZARD,
         /** Vent Féérique : un vent rose plein d'étincelles. */
-        FAIRY_WIND
+        FAIRY_WIND,
+        /** Poudreuse : un souffle doux, plein de flocons. */
+        POWDER_SNOW
     }
 
     private final Style style;
@@ -32,7 +34,7 @@ final class WaveAttack extends Attack {
     }
 
     private boolean icy() {
-        return style == Style.ICY_WIND || style == Style.BLIZZARD;
+        return style == Style.ICY_WIND || style == Style.BLIZZARD || style == Style.POWDER_SNOW;
     }
 
     private boolean fairy() {
@@ -74,7 +76,7 @@ final class WaveAttack extends Attack {
                 if (fairy() && i < 3) {
                     add(Bit.sprite(Ink.SPARK, spot, random.nextInt(12, 20), random).speed(way.scale(0.16).add(0, 0.03, 0)).color(i == 0 ? 0xFFFFFF : 0xFF90D8, 1).size(0.32 * power, 0.08));
                 }
-                if (style == Style.BLIZZARD) {
+                if (style == Style.BLIZZARD || style == Style.POWDER_SNOW) {
                     // De la neige à l'horizontale
                     add(Bit.sprite(Ink.SPARK, spot.add(0, between(0, 1.2) * power, 0), random.nextInt(10, 16), random).speed(way.scale(between(0.35, 0.5)).add(0, -0.02, 0)).color(0xFFFFFF, 1).size(0.3 * power, 0.14 * power));
                 }
@@ -101,7 +103,7 @@ final class WaveAttack extends Attack {
                 }
                 if (struck == 1 && icy()) {
                     // Le givre prend sur le sol
-                    for (int i = 0; i < (style == Style.BLIZZARD ? 14 : 8); i++) {
+                    for (int i = 0; i < (style == Style.BLIZZARD ? 14 : style == Style.POWDER_SNOW ? 3 : 8); i++) {
                         Vec3 spot = ground(aim()).add(anywhere(-1).multiply(1, 0, 1).scale(target.getBbWidth() * 0.6 + 0.5 * power));
                         Vec3 way = anywhere(0).multiply(0.4, 0, 0.4).add(0, 1, 0).scale(between(0.3, 0.6) * power);
                         add(Bit.spike(Ink.CRYSTAL, new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)) - 0.02, spot.z), way, random.nextInt(30, 45), random).color(0xC8ECFF, 1).lit());
@@ -141,7 +143,7 @@ final class WaveAttack extends Attack {
             }
             double radius = attacker.getBbWidth() * 0.5 + done * reach * 1.15;
             double fade = Math.min(1, done * 5) * Math.min(1, (1 - done) * 3);
-            double height = (1 + 0.8 * done) * power * (style == Style.BLIZZARD ? 1.5 : 1);
+            double height = (1 + 0.8 * done) * power * (style == Style.BLIZZARD ? 1.5 : style == Style.POWDER_SNOW ? 0.6 : 1);
             brush.color(icy ? 0xD8F4FF : fairy ? 0xFF9CDC : 0xFFFFFF, 0.8 * fade).wall(icy || fairy ? Ink.WIND : Ink.FIRE_STREAM, feet, forward, radius, 0.85, height, -time * 3);
             brush.color(icy ? 0x9CDCFF : fairy ? 0xFF80D0 : 0xFFC070, 0.5 * fade).wall(Ink.HALO, feet, forward, radius * 0.96, 0.8, height * 1.25, -time * 2);
         }

@@ -41,7 +41,15 @@ final class StreamAttack extends Attack {
         /** Rayon Gemme : trois gemmes brillent devant lui, un rayon sort de chacune. */
         POWER_GEM(Look.ROCK, Ink.BEAM_CORE, Ink.BEAM, 0xFF70B8, 0.1, 0.4, 0, 0.9F, 1.4),
         /** Onde Boréale : un rayon froid, entouré d'anneaux aux couleurs de l'arc-en-ciel. */
-        AURORA_BEAM(Look.ICE, Ink.BEAM_CORE, Ink.BEAM, 0x70D8FF, 0.18, 0.4, 0, 0.9F, 1.3);
+        AURORA_BEAM(Look.ICE, Ink.BEAM_CORE, Ink.BEAM, 0x70D8FF, 0.18, 0.4, 0, 0.9F, 1.3),
+        /** Laser Glace : un rayon bleu, et la glace prend où il touche. */
+        ICE_BEAM(Look.ICE, Ink.BEAM_CORE, Ink.BEAM, 0x50C0FF, 0.2, 0.3, 0, 1F, 1.5),
+        /** Regard Glaçant : deux rayons fins sortent de ses yeux. */
+        FREEZING_GLARE(Look.ICE, Ink.BEAM_CORE, Ink.BEAM, 0xD070FF, 0.09, 0.4, 0, 0.9F, 1.5),
+        /** Onde Originelle : six rayons bleus partent d'un cercle au-dessus de lui. */
+        ORIGIN_PULSE(Look.WATER, Ink.BEAM_CORE, Ink.BEAM, 0x3088FF, 0.13, 0.4, 0, 1.1F, 2),
+        /** Flamme Ultime : il brûle tout son feu d'un coup, il ne lui en reste plus. */
+        BURN_UP(Look.FIRE, Ink.FIRE_CORE, Ink.FIRE_STREAM, 0xFFFFFF, 0.42, 1.8, 0, 1.3F, 2.6);
 
         private final Look look;
         private final Ink core;
@@ -72,6 +80,16 @@ final class StreamAttack extends Attack {
         private boolean beam() {
             return jacket == Ink.BEAM;
         }
+
+        /** Un feu si fort qu'il fume encore après. */
+        private boolean hot() {
+            return this == OVERHEAT || this == BURN_UP;
+        }
+
+        /** La glace prend où il touche. */
+        private boolean freezes() {
+            return this == ICE_BEAM || this == FREEZING_GLARE;
+        }
     }
 
     private final Style style;
@@ -96,6 +114,19 @@ final class StreamAttack extends Attack {
             Vec3 front = body(attacker, 0.6).add(forward.scale(girth(attacker) + 0.35 * breath));
             double far = 0.45 * breath;
             return List.of(front.add(0, far, 0), front.add(side.scale(far)).add(0, -0.5 * far, 0), front.add(side.scale(-far)).add(0, -0.5 * far, 0));
+        }
+        if (style == Style.FREEZING_GLARE) {
+            Vec3 face = mouth().add(0, 0.16 * breath, 0);
+            return List.of(face.add(side.scale(0.13 * breath)), face.add(side.scale(-0.13 * breath)));
+        }
+        if (style == Style.ORIGIN_PULSE) {
+            Vec3 middle = body(attacker, 1).add(0, 0.5 * breath, 0);
+            List<Vec3> ring = new ArrayList<>();
+            for (int i = 0; i < 6; i++) {
+                double angle = i * Math.PI / 3 + 0.5;
+                ring.add(middle.add(side.scale(Math.cos(angle) * 0.9 * breath)).add(0, Math.sin(angle) * 0.6 * breath, 0));
+            }
+            return ring;
         }
         if (style == Style.SOLAR_BEAM) {
             return List.of(top().add(0, 0.1 * breath, 0));
@@ -143,7 +174,7 @@ final class StreamAttack extends Attack {
                 }
             }
         }
-        if (style == Style.OVERHEAT) {
+        if (style.hot()) {
             Vec3 feet = body(attacker, 0);
             double angle = between(0, Math.PI * 2);
             double far = girth(attacker) * 0.9;
@@ -213,6 +244,18 @@ final class StreamAttack extends Attack {
             }
             if (style == Style.SOLAR_BEAM) {
                 impact(Look.GRASS, to, 1.8);
+            }
+            if (style == Style.ORIGIN_PULSE) {
+                impact(Look.WATER, to, 1.9);
+            }
+            if (style.freezes()) {
+                // Le givre et des cristaux prennent au sol
+                add(new Mark(level, Ink.FROST, null, ground, (hit ? target.getBbWidth() * 0.6 : 0.3) + power, 10, 90));
+                for (int i = 0; i < 9; i++) {
+                    Vec3 spot = ground.add(anywhere(-1).multiply(1, 0, 1).scale(target.getBbWidth() * 0.6 + 0.4 * power));
+                    Vec3 way = anywhere(0).multiply(0.4, 0, 0.4).add(0, 1, 0).scale(between(0.35, 0.8) * power);
+                    add(Bit.spike(Ink.CRYSTAL, new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)) - 0.02, spot.z), way, random.nextInt(30, 45), random).color(style == Style.ICE_BEAM ? 0xC8ECFF : 0xE8C8FF, 1).lit());
+                }
             }
             if (style == Style.INCINERATE && hit) {
                 // Ce qu'elle tient part en braises
@@ -373,7 +416,7 @@ final class StreamAttack extends Attack {
             }
         } else if (style.look.shines()) {
             brush.bright().color(style.look.glow, 0.35).tube(Ink.HALO, path, spray, 8, 3, -time * 6);
-            if (style == Style.OVERHEAT) {
+            if (style.hot()) {
                 // Le cœur est chauffé à blanc
                 brush.color(0xFFF6C8, 1).tube(Ink.BEAM_CORE, path, core, 8, 2.4, -time * 8);
                 brush.color(0xFFFFFF, 0.9).tube(Ink.FIRE_STREAM, path, spray, 10, 2.6, -time * 5, 1, -time);

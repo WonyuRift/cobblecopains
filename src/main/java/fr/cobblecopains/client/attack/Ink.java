@@ -13,6 +13,8 @@ import java.util.SequencedMap;
 
 /** Les images des attaques. Elles sont dessinées dans cet ordre : les pleines, les transparentes, puis les lumineuses. */
 enum Ink {
+    /** Un voile sur tout l'écran : le premier, pour ne pas cacher les attaques. */
+    VEIL("veil", 1, Paint.SOFT),
     VINE("vine", 1, Paint.SOLID),
     LEAF("leaf", 1, Paint.SOLID),
     MAGIC_LEAF("magic_leaf", 1, Paint.SOLID),

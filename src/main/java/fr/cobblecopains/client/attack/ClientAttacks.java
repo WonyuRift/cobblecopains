@@ -89,7 +89,7 @@ public final class ClientAttacks {
         KINDS.put("swift", setup -> new BladeAttack(setup, BladeAttack.Style.SWIFT));
         KINDS.put("air_slash", setup -> new BladeAttack(setup, BladeAttack.Style.AIR_SLASH));
         KINDS.put("infernal_parade", setup -> new ParadeAttack(setup, ParadeAttack.Style.INFERNAL_PARADE));
-        KINDS.put("eruption", EruptionAttack::new);
+        KINDS.put("eruption", setup -> new EruptionAttack(setup, false));
         KINDS.put("bubble", setup -> new BubbleAttack(setup, BubbleAttack.Style.BUBBLE));
         KINDS.put("seed_bomb", setup -> new SeedAttack(setup, SeedAttack.Style.SEED_BOMB));
         KINDS.put("leech_seed", setup -> new SeedAttack(setup, SeedAttack.Style.LEECH_SEED));
@@ -289,7 +289,7 @@ public final class ClientAttacks {
         // Les attaques célèbres : la famille de Pikachu
         KINDS.put("thunder_shock", setup -> new BoltAttack(setup, BoltAttack.Style.THUNDER_SHOCK));
         KINDS.put("thunderbolt", setup -> new BoltAttack(setup, BoltAttack.Style.THUNDERBOLT));
-        KINDS.put("thunder", setup -> new BoltAttack(setup, BoltAttack.Style.THUNDER));
+        KINDS.put("thunder", setup -> new ThunderAttack(setup));
         KINDS.put("discharge", setup -> new BoltAttack(setup, BoltAttack.Style.DISCHARGE));
         KINDS.put("thunder_wave", setup -> new BoltAttack(setup, BoltAttack.Style.THUNDER_WAVE));
         KINDS.put("electro_ball", setup -> new OrbAttack(setup, OrbAttack.Style.ELECTRO_BALL));
@@ -395,11 +395,41 @@ public final class ClientAttacks {
         KINDS.put("grass_whistle", setup -> new TauntAttack(setup, TauntAttack.Style.GRASS_WHISTLE));
         KINDS.put("ice_shard", setup -> new BladeAttack(setup, BladeAttack.Style.ICE_SHARD));
         KINDS.put("snowscape", setup -> new StormAttack(setup, StormAttack.Style.SNOWSCAPE));
-        KINDS.put("freeze_dry", FreezeAttack::new);
+        KINDS.put("freeze_dry", setup -> new FreezeAttack(setup, false));
         KINDS.put("mirror_coat", setup -> new MirrorAttack(setup, MirrorAttack.Style.MIRROR_COAT));
         KINDS.put("blizzard", setup -> new WaveAttack(setup, WaveAttack.Style.BLIZZARD));
         KINDS.put("fairy_wind", setup -> new WaveAttack(setup, WaveAttack.Style.FAIRY_WIND));
         KINDS.put("draining_kiss", setup -> new DrainAttack(setup, DrainAttack.Style.DRAINING_KISS));
+        // Artikodin, Électhor et Sulfura
+        KINDS.put("gust", setup -> new VortexAttack(setup, VortexAttack.Style.GUST));
+        KINDS.put("powder_snow", setup -> new WaveAttack(setup, WaveAttack.Style.POWDER_SNOW));
+        KINDS.put("tailwind", TailwindAttack::new);
+        KINDS.put("ice_beam", setup -> new StreamAttack(setup, StreamAttack.Style.ICE_BEAM));
+        KINDS.put("mind_reader", setup -> new SightAttack(setup, SightAttack.Style.MIND_READER));
+        KINDS.put("sheer_cold", setup -> new FreezeAttack(setup, true));
+        KINDS.put("psycho_shift", setup -> new PsyAttack(setup, PsyAttack.Style.PSYCHO_SHIFT));
+        KINDS.put("freezing_glare", setup -> new StreamAttack(setup, StreamAttack.Style.FREEZING_GLARE));
+        KINDS.put("trick_room", setup -> new PsyAttack(setup, PsyAttack.Style.TRICK_ROOM));
+        KINDS.put("charge", setup -> new BoostAttack(setup, BoostAttack.Style.CHARGE));
+        KINDS.put("magnetic_flux", setup -> new BoostAttack(setup, BoostAttack.Style.MAGNETIC_FLUX));
+        KINDS.put("zap_cannon", setup -> new OrbAttack(setup, OrbAttack.Style.ZAP_CANNON));
+        KINDS.put("brick_break", setup -> new PunchAttack(setup, PunchAttack.Style.BRICK_BREAK));
+        KINDS.put("thunderous_kick", setup -> new PunchAttack(setup, PunchAttack.Style.THUNDEROUS_KICK));
+        KINDS.put("burn_up", setup -> new StreamAttack(setup, StreamAttack.Style.BURN_UP));
+        KINDS.put("sky_attack", setup -> new TackleAttack(setup, TackleAttack.Style.SKY_ATTACK));
+        KINDS.put("sky_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKY_CHARGE));
+        KINDS.put("after_you", setup -> new TeaseAttack(setup, TeaseAttack.Style.AFTER_YOU));
+        KINDS.put("fiery_wrath", setup -> new VortexAttack(setup, VortexAttack.Style.FIERY_WRATH));
+        KINDS.put("memento", MementoAttack::new);
+        // Rayquaza, Kyogre et Groudon
+        KINDS.put("dragon_ascent", setup -> new SlamAttack(setup, SlamAttack.Style.DRAGON_ASCENT));
+        KINDS.put("fly", setup -> new SlamAttack(setup, SlamAttack.Style.FLY));
+        KINDS.put("fly_charge", setup -> new BoostAttack(setup, BoostAttack.Style.FLY_CHARGE));
+        KINDS.put("origin_pulse", setup -> new StreamAttack(setup, StreamAttack.Style.ORIGIN_PULSE));
+        KINDS.put("water_spout", setup -> new EruptionAttack(setup, true));
+        KINDS.put("precipice_blades", setup -> new GroundAttack(setup, GroundAttack.Style.PRECIPICE_BLADES));
+        KINDS.put("earth_power", setup -> new GroundAttack(setup, GroundAttack.Style.EARTH_POWER));
+        KINDS.put("fissure", setup -> new GroundAttack(setup, GroundAttack.Style.FISSURE));
         // Le premier tour des attaques qui en prennent deux
         KINDS.put("solar_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SOLAR_CHARGE));
         KINDS.put("skull_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKULL_CHARGE));

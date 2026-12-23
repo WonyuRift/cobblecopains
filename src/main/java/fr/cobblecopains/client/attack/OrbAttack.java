@@ -40,7 +40,9 @@ final class OrbAttack extends VolleyAttack {
         /** Aurasphère : une boule d'aura bleue, formée entre ses mains. */
         AURA_SPHERE(Look.AURA, 0.36),
         /** Onde Vide : il fait tourner ses poings, un anneau d'air vide file vers la cible. */
-        VACUUM_WAVE(Look.WIND, 0.36);
+        VACUUM_WAVE(Look.WIND, 0.36),
+        /** Élecanon : une énorme boule de foudre, tirée comme un boulet. */
+        ZAP_CANNON(Look.ELECTRIC, 0.56);
 
         private final Look look;
         private final double radius;
@@ -267,8 +269,14 @@ final class OrbAttack extends VolleyAttack {
                     add(Bit.flat(Ink.PETAL, burst, random.nextInt(20, 34), random).speed(anywhere(0.2).scale(between(0.1, 0.24) * power)).fall(0.01, 0.95).floor(ground.y + 0.03).lit().size(0.24 * power, 0.18 * power));
                 }
             }
-            case ELECTRO_BALL -> {
-                impact(Look.ELECTRIC, burst, 1.6);
+            case ELECTRO_BALL, ZAP_CANNON -> {
+                if (style == Style.ZAP_CANNON) {
+                    // Le sol est brûlé, une seconde onde s'élargit
+                    Shake.at(burst, 1.3);
+                    add(new Mark(level, Ink.SCORCH, null, ground, target.getBbWidth() * 0.6 + power, 6, 80));
+                    add(Bit.sprite(Ink.RING, burst, 13, random).color(0xFFFFFF, 1).size(0.5 * power, 4.2 * power));
+                }
+                impact(Look.ELECTRIC, burst, style == Style.ZAP_CANNON ? 2.1 : 1.6);
                 Shake.at(burst, 0.7);
                 add(Bit.sprite(Ink.RING, burst, 9, random).color(Zap.YELLOW, 1).size(0.5 * power, 2.8 * power));
                 for (int i = 0; i < 12; i++) {
@@ -356,7 +364,7 @@ final class OrbAttack extends VolleyAttack {
             brush.color(0x9A50C8, 0.5).bubble(Ink.HALO, at, radius * 1.3, radius * 1.4, 1, 3, -time * 3);
             return;
         }
-        if (style == Style.ELECTRO_BALL) {
+        if (style.look == Look.ELECTRIC) {
             // Une boule jaune qui crépite d'éclairs
             brush.bright().color(Zap.YELLOW, 0.7).sprite(Ink.GLOW, 0, at, radius * (4.4 + 0.6 * Mth.sin(time * 40)), 0);
             brush.color(0xFFF4A0, 1).bubble(Ink.BEAM_CORE, at, radius, radius, 1, 2, time * 3);
