@@ -20,6 +20,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import net.neoforged.neoforge.client.RenderTypeHelper;
 import net.neoforged.neoforge.client.model.data.ModelData;
@@ -224,6 +225,35 @@ final class Brush {
         pose.translate(-0.5F, -0.5F, -0.5F);
         int lit = LevelRenderer.getLightColor(level, pos.above());
         for (RenderType type : model.getRenderTypes(state, RandomSource.create(pos.asLong()), ModelData.EMPTY)) {
+            minecraft.getBlockRenderer().getModelRenderer().renderModel(pose.last(), models().getBuffer(RenderTypeHelper.getEntityRenderType(type, false)), state, model,
+                    red, green, blue, lit, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, type);
+        }
+    }
+
+    /**
+     * Un bloc qui n'est pas dans le monde, étiré en pavé : son milieu en {@code center}, ses demi-côtés {@code x}, {@code y} et {@code z},
+     * à angle droit. Le {@code y} du bloc suit {@code y} : c'est l'axe d'une bûche.
+     */
+    void state(BlockState state, Vec3 center, Vec3 x, Vec3 y, Vec3 z) {
+        Minecraft minecraft = Minecraft.getInstance();
+        BakedModel model = minecraft.getBlockRenderer().getBlockModel(state);
+        BlockPos pos = BlockPos.containing(center);
+        int tint = minecraft.getBlockColors().getColor(state, level, pos, 0);
+        float red = tint == -1 ? 1 : (tint >> 16 & 255) / 255F;
+        float green = tint == -1 ? 1 : (tint >> 8 & 255) / 255F;
+        float blue = tint == -1 ? 1 : (tint & 255) / 255F;
+        Vec3 a = x.normalize();
+        Vec3 b = y.normalize();
+        Vec3 c = a.cross(b);
+        Quaternionf rotation = new Quaternionf().setFromNormalized(new Matrix3f((float) a.x, (float) a.y, (float) a.z, (float) b.x, (float) b.y, (float) b.z, (float) c.x, (float) c.y, (float) c.z));
+        Vec3 at = center.subtract(camera);
+        PoseStack pose = new PoseStack();
+        pose.translate(at.x, at.y, at.z);
+        pose.mulPose(rotation);
+        pose.scale((float) (2 * x.length()), (float) (2 * y.length()), (float) (2 * z.length()));
+        pose.translate(-0.5F, -0.5F, -0.5F);
+        int lit = LevelRenderer.getLightColor(level, pos);
+        for (RenderType type : model.getRenderTypes(state, RandomSource.create(42), ModelData.EMPTY)) {
             minecraft.getBlockRenderer().getModelRenderer().renderModel(pose.last(), models().getBuffer(RenderTypeHelper.getEntityRenderType(type, false)), state, model,
                     red, green, blue, lit, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, type);
         }

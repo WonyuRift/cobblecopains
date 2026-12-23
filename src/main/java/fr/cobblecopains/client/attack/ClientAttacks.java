@@ -90,7 +90,7 @@ public final class ClientAttacks {
         KINDS.put("air_slash", setup -> new BladeAttack(setup, BladeAttack.Style.AIR_SLASH));
         KINDS.put("infernal_parade", ParadeAttack::new);
         KINDS.put("eruption", EruptionAttack::new);
-        KINDS.put("bubble", BubbleAttack::new);
+        KINDS.put("bubble", setup -> new BubbleAttack(setup, false));
         KINDS.put("seed_bomb", setup -> new SeedAttack(setup, SeedAttack.Style.SEED_BOMB));
         KINDS.put("leech_seed", setup -> new SeedAttack(setup, SeedAttack.Style.LEECH_SEED));
         KINDS.put("worry_seed", setup -> new SeedAttack(setup, SeedAttack.Style.WORRY_SEED));
@@ -113,8 +113,8 @@ public final class ClientAttacks {
         KINDS.put("solar_beam", setup -> new StreamAttack(setup, StreamAttack.Style.SOLAR_BEAM));
         KINDS.put("leaf_storm", LeafStormAttack::new);
         // Les zones
-        KINDS.put("fire_spin", setup -> new VortexAttack(setup, false));
-        KINDS.put("inferno", setup -> new VortexAttack(setup, true));
+        KINDS.put("fire_spin", setup -> new VortexAttack(setup, VortexAttack.Style.FIRE_SPIN));
+        KINDS.put("inferno", setup -> new VortexAttack(setup, VortexAttack.Style.INFERNO));
         KINDS.put("heat_wave", setup -> new WaveAttack(setup, WaveAttack.Style.HEAT_WAVE));
         KINDS.put("lava_plume", setup -> new WaveAttack(setup, WaveAttack.Style.LAVA_PLUME));
         KINDS.put("petal_blizzard", setup -> new WaveAttack(setup, WaveAttack.Style.PETAL_BLIZZARD));
@@ -157,6 +157,35 @@ public final class ClientAttacks {
         KINDS.put("bulk_up", setup -> new BoostAttack(setup, BoostAttack.Style.BULK_UP));
         KINDS.put("amnesia", setup -> new BoostAttack(setup, BoostAttack.Style.AMNESIA));
         KINDS.put("bide", setup -> new BoostAttack(setup, BoostAttack.Style.BIDE));
+        // 4e génération
+        KINDS.put("curse", setup -> new MindAttack(setup, MindAttack.Style.CURSE));
+        KINDS.put("wood_hammer", setup -> new PunchAttack(setup, PunchAttack.Style.WOOD_HAMMER));
+        KINDS.put("headlong_rush", setup -> new TackleAttack(setup, TackleAttack.Style.HEADLONG_RUSH));
+        KINDS.put("taunt", setup -> new TeaseAttack(setup, TeaseAttack.Style.TAUNT));
+        KINDS.put("fury_swipes", setup -> new SlashAttack(setup, SlashAttack.Style.FURY_SWIPES));
+        KINDS.put("nasty_plot", setup -> new MindAttack(setup, MindAttack.Style.NASTY_PLOT));
+        KINDS.put("torment", setup -> new TeaseAttack(setup, TeaseAttack.Style.TORMENT));
+        KINDS.put("facade", setup -> new TackleAttack(setup, TackleAttack.Style.FACADE));
+        KINDS.put("acrobatics", setup -> new TackleAttack(setup, TackleAttack.Style.ACROBATICS));
+        KINDS.put("slack_off", setup -> new MindAttack(setup, MindAttack.Style.SLACK_OFF));
+        KINDS.put("mach_punch", setup -> new PunchAttack(setup, PunchAttack.Style.MACH_PUNCH));
+        KINDS.put("feint", setup -> new TackleAttack(setup, TackleAttack.Style.FEINT));
+        KINDS.put("punishment", setup -> new PunchAttack(setup, PunchAttack.Style.PUNISHMENT));
+        KINDS.put("power_up_punch", setup -> new PunchAttack(setup, PunchAttack.Style.POWER_UP_PUNCH));
+        KINDS.put("calm_mind", setup -> new MindAttack(setup, MindAttack.Style.CALM_MIND));
+        KINDS.put("raging_fury", setup -> new FuryAttack(setup, FuryAttack.Style.RAGING_FURY));
+        KINDS.put("water_sport", setup -> new MistAttack(setup, MistAttack.Style.WATER_SPORT));
+        KINDS.put("charm", setup -> new TeaseAttack(setup, TeaseAttack.Style.CHARM));
+        KINDS.put("bubble_beam", setup -> new BubbleAttack(setup, true));
+        KINDS.put("fury_attack", setup -> new PunchAttack(setup, PunchAttack.Style.FURY_ATTACK));
+        KINDS.put("brine", setup -> new OrbAttack(setup, OrbAttack.Style.BRINE));
+        KINDS.put("whirlpool", setup -> new VortexAttack(setup, VortexAttack.Style.WHIRLPOOL));
+        KINDS.put("mist", setup -> new MistAttack(setup, MistAttack.Style.MIST));
+        KINDS.put("drill_peck", setup -> new TackleAttack(setup, TackleAttack.Style.DRILL_PECK));
+        KINDS.put("metal_claw", setup -> new SlashAttack(setup, SlashAttack.Style.METAL_CLAW));
+        KINDS.put("swagger", setup -> new TeaseAttack(setup, TeaseAttack.Style.SWAGGER));
+        KINDS.put("aqua_jet", setup -> new TackleAttack(setup, TackleAttack.Style.AQUA_JET));
+        KINDS.put("swords_dance", setup -> new MindAttack(setup, MindAttack.Style.SWORDS_DANCE));
         // Le premier tour des attaques qui en prennent deux
         KINDS.put("solar_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SOLAR_CHARGE));
         KINDS.put("skull_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKULL_CHARGE));

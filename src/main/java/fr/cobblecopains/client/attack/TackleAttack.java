@@ -21,7 +21,19 @@ final class TackleAttack extends RushAttack {
         /** Une ombre qui fond sur la cible. */
         PURSUIT(Look.DARK, Ink.DARK_STREAM, 0xFFFFFF, 1.3),
         /** Il monte, puis pique sur la cible, enveloppé d'un oiseau de flammes bleues. */
-        BRAVE_BIRD(Look.WIND, Ink.BEAM, 0x8CD0FF, 2.1);
+        BRAVE_BIRD(Look.WIND, Ink.BEAM, 0x8CD0FF, 2.1),
+        /** Il serre les dents et fonce, rouge de colère. */
+        FACADE(Look.NORMAL, Ink.WIND, 0xFFC890, 1.7),
+        /** Il fonce tête baissée, la terre vole sous ses pas. Sa défense baisse ensuite. */
+        HEADLONG_RUSH(Look.MUD, Ink.MUD_STREAM, 0xFFFFFF, 2),
+        /** Un jet d'eau le propulse. */
+        AQUA_JET(Look.WATER, Ink.STREAM, 0xFFFFFF, 1.3),
+        /** Il tourne sur lui-même comme une vrille. */
+        DRILL_PECK(Look.WIND, Ink.WIND, 0xFFFFFF, 1.5),
+        /** Il fait mine d'attaquer d'un côté, son double y reste, et il frappe de l'autre. */
+        FEINT(Look.NORMAL, Ink.WIND, 0xEEE4FF, 1.1),
+        /** Deux bonds, une pirouette, puis il retombe sur la cible. */
+        ACROBATICS(Look.WIND, Ink.WIND, 0xE8F6FF, 1.3);
 
         private final Look look;
         /** Ce qui enveloppe l'attaquant. */
@@ -48,9 +60,70 @@ final class TackleAttack extends RushAttack {
         return style.look != Look.NORMAL;
     }
 
+    /** Où en est la course, de 0 à 1. */
+    private double done(float time) {
+        return Math.max(0, Math.min(1, (time - charge) / travel));
+    }
+
+    @Override
+    protected void tick(float time) {
+        super.tick(time);
+        double done = done(time);
+        boolean running = time > charge && time < strike();
+        switch (style) {
+            case DRILL_PECK -> {
+                if (running) {
+                    Nudge.tilt(attacker, forward, 1080 * done);
+                }
+            }
+            case ACROBATICS -> {
+                // La pirouette, pendant le second bond
+                double flip = ease((done - 0.45) / 0.5);
+                if (running && flip > 0) {
+                    Nudge.tilt(attacker, side, -360 * flip);
+                }
+            }
+            case HEADLONG_RUSH -> {
+                if (running) {
+                    Nudge.tilt(attacker, side, -14);
+                    Vec3 feet = placed(time, 0).add(0, 0.1, 0);
+                    for (int i = 0; i < 2; i++) {
+                        Vec3 way = forward.scale(-between(0.05, 0.15)).add(side.scale(between(-0.1, 0.1))).add(0, between(0.12, 0.25), 0);
+                        add(Bit.cube(Ink.MUD_CUBE, feet, random.nextInt(18, 28), random).speed(way.scale(breath)).fall(0.035, 0.97).floor(feet.y - 0.04).lit().size(between(0.12, 0.24) * breath, 0.06));
+                    }
+                }
+                if (hit && time > strike() + 0.15F && time < end() - 0.1F) {
+                    // Sa défense tombe
+                    double angle = between(0, Math.PI * 2);
+                    Vec3 spot = placed(time, between(0.6, 1.1)).add(Math.cos(angle) * girth(attacker) * 0.8, 0, Math.sin(angle) * girth(attacker) * 0.8);
+                    add(Bit.sprite(Ink.SPARK, spot, 14, random).speed(new Vec3(0, -0.06, 0)).color(0x80B0FF, 1).size(0.3 * breath, 0.1));
+                }
+            }
+            case AQUA_JET -> {
+                if (running) {
+                    Vec3 back = placed(time, 0.5).subtract(forward.scale(bulk * 0.6));
+                    for (int i = 0; i < 2; i++) {
+                        add(Bit.sprite(Ink.BUBBLE, back.add(anywhere(-1).scale(0.3 * bulk)), 14, random).speed(forward.scale(-0.05).add(0, 0.02, 0)).size(0.25 * breath, 0.1));
+                    }
+                }
+            }
+            default -> { }
+        }
+    }
+
     @Override
     protected Vec3 path(Vec3 from, Vec3 to, double done) {
+        if (style == Style.ACROBATICS) {
+            // Deux bonds, le second plus haut, en passant d'un côté puis de l'autre
+            Vec3 flat = from.lerp(to, done);
+            double hop = done < 0.45 ? 0.9 * Math.sin(Math.PI * done / 0.45) : 1.8 * Math.sin(Math.PI * (done - 0.45) / 0.55);
+            return flat.add(side.scale(Math.sin(done * Math.PI * 2) * 0.7 * bulk)).add(0, hop * breath, 0);
+        }
         Vec3 straight = super.path(from, to, done);
+        if (style == Style.FEINT) {
+            // D'abord vers un côté, puis il revient de l'autre
+            return straight.add(side.scale(-Math.sin(done * Math.PI * 2) * (1 - 0.3 * done) * (0.9 * bulk + 0.5)));
+        }
         if (style == Style.BRAVE_BIRD) {
             return straight.add(0, 1.5 * breath * Math.sin(Math.PI * Math.min(1, done * 1.3)), 0);
         }
@@ -75,7 +148,7 @@ final class TackleAttack extends RushAttack {
     @Override
     protected void rush(Vec3 center) {
         super.rush(center);
-        for (int i = 0; i < (element() ? 5 : 1); i++) {
+        for (int i = 0; i < (style == Style.ACROBATICS || style == Style.DRILL_PECK ? 2 : element() ? 5 : 1); i++) {
             Vec3 at = center.add(anywhere(-1).scale(bulk * 0.45));
             add(puff(style.look, at, random.nextInt(9, 16)).speed(forward.scale(-0.05).add(anywhere(0).scale(0.03))).size(0.55 * breath, (style.look.shines() ? 0.15 : 0.8) * breath));
             add(shard(style.look, at, 16).speed(anywhere(0).scale(0.1)).fall(0.03, 0.96).size(0.12 * breath, 0.04));
@@ -104,6 +177,17 @@ final class TackleAttack extends RushAttack {
         if (style == Style.FLARE_BLITZ) {
             fires(Ink.FLAME, ground, target.getBbWidth() * 0.6 + 0.5 * power, 12);
         }
+        if (style == Style.HEADLONG_RUSH) {
+            Shake.at(at, 1.2);
+            dust(ground, 1.1 * power, 16);
+            add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + 0.7 * power, 4, 80));
+            for (int i = 0; i < 12; i++) {
+                add(Bit.cube(Ink.MUD_CUBE, at, random.nextInt(18, 32), random).speed(anywhere(0.1).add(forward.scale(0.5)).scale(between(0.1, 0.22) * power)).fall(0.035, 0.97).floor(ground.y + 0.06).lit().size(between(0.14, 0.3) * power, 0.08));
+            }
+        }
+        if (style == Style.FACADE) {
+            burst(at, 0xFFB060, 1.6 * power);
+        }
         if (style == Style.DOUBLE_EDGE || style == Style.BRAVE_BIRD) {
             // Il se blesse aussi
             for (int i = 0; i < 10; i++) {
@@ -113,7 +197,7 @@ final class TackleAttack extends RushAttack {
     }
 
     private Vec3 middle() {
-        return attacker.position().add(0, attacker.getBbHeight() * 0.5, 0);
+        return placed(strike(), 0.5);
     }
 
     @Override
@@ -126,6 +210,19 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.DOUBLE_EDGE) {
             aura(brush, 0xFFD870, pulse(time, 0.2, 0.3, strike() + 0.1, 0.15), time);
+        }
+        if (style == Style.FACADE) {
+            facade(brush, time);
+        }
+        if (style == Style.FEINT) {
+            feint(brush, time);
+        }
+        if (style == Style.AQUA_JET) {
+            jet(brush, time);
+        }
+        if (style == Style.ACROBATICS) {
+            trail(brush, time);
+            return;
         }
         if (style == Style.FLAME_CHARGE) {
             rings(brush, time);
@@ -166,9 +263,73 @@ final class TackleAttack extends RushAttack {
         if (style == Style.DOUBLE_EDGE) {
             brush.color(0xFFC850, 0.4 * shown).tube(Ink.HALO, path, inside, 12, 3, time * 8, 2, -time);
         }
+        if (style == Style.DRILL_PECK) {
+            drill(brush, center, shown, time);
+        }
         if (style == Style.SKULL_BASH || style == Style.DOUBLE_EDGE) {
             brush.bright().color(style == Style.SKULL_BASH ? 0xE8F6FF : 0xFFF0C0, 0.9 * shown).sprite(Ink.FLASH, 0, nose, 1.1 * breath, time * 6);
         }
+    }
+
+    /** Façade : il enrage, une veine gonfle sur sa tête. */
+    private void facade(Brush brush, float time) {
+        double shown = pulse(time, 0.2, 0.25, strike() + 0.1, 0.15);
+        if (shown <= 0) {
+            return;
+        }
+        aura(brush, 0xFF9450, shown, time);
+        Vec3 head = brush.closer(brush.slide(shown(attacker, 1.02, brush), 0.4 * bulk, 0.35 * breath), 0.5 * bulk);
+        brush.bright().color(0xFFFFFF, 1).sprite(Ink.ANGER, 0, head, (0.6 + 0.12 * Math.sin(time * 22)) * breath * shown, 0.15F);
+    }
+
+    /** Ruse : son double reste là où il a fait mine d'attaquer, puis s'efface en clignotant. */
+    private void feint(Brush brush, float time) {
+        float fake = charge + travel * 0.25F;
+        if (time < fake || time > strike() + 0.12F || (time > strike() - 0.1F && (int) (time * 40) % 2 == 0)) {
+            return;
+        }
+        Vec3 feet = shown(attacker, 0, brush).subtract(offset(time)).add(offset(fake));
+        brush.copy(attacker, feet);
+        brush.bright().color(style.tint, 0.35).sprite(Ink.GLOW, 0, feet.add(0, attacker.getBbHeight() * 0.5, 0), bulk * 2.2, 0);
+    }
+
+    /** Aqua-Jet : un jet d'eau le suit depuis sa place. */
+    private void jet(Brush brush, float time) {
+        double head = Math.min(time, strike());
+        double tail = Math.max(charge, time - 0.25);
+        double fade = 1 - ease((time - strike()) / 0.2);
+        if (time < charge || head - tail < 0.01 || fade <= 0) {
+            return;
+        }
+        int steps = 16;
+        Vec3 center = body(attacker, 0.45);
+        Vec3[] path = new Vec3[steps + 1];
+        double[] wide = new double[steps + 1];
+        double[] thin = new double[steps + 1];
+        for (int i = 0; i <= steps; i++) {
+            double part = (double) i / steps;
+            path[i] = center.add(offset((float) (tail + (head - tail) * part)));
+            wide[i] = (0.15 + 0.4 * part) * bulk * fade;
+            thin[i] = wide[i] * 0.6;
+        }
+        brush.color(0xFFFFFF, 0.9).tube(Ink.STREAM_CORE, path, thin, 10, 1.4, -time * 9);
+        brush.color(0xFFFFFF, 0.8).tube(Ink.STREAM, path, wide, 10, 1.6, -time * 7, 2, time * 2);
+        brush.bright().color(Look.WATER.glow, 0.4 * fade).tube(Ink.HALO, path, wide, 10, 2, -time * 8);
+    }
+
+    /** Bec Vrille : une vrille de vent devant lui. */
+    private void drill(Brush brush, Vec3 center, double shown, float time) {
+        int steps = 6;
+        Vec3[] path = new Vec3[steps + 1];
+        double[] radius = new double[steps + 1];
+        for (int i = 0; i <= steps; i++) {
+            double part = (double) i / steps;
+            path[i] = center.add(forward.scale(bulk * (0.2 + 1.3 * part)));
+            radius[i] = (bulk * 0.55 + 0.12) * (1 - part) * shown + 0.01;
+        }
+        brush.bright().color(0xFFFFFF, 0.9 * shown).tube(Ink.WIND, path, radius, 8, 1, -time * 10, 3, time * 25);
+        brush.color(0xFFE6A0, 0.7 * shown).tube(Ink.BEAM, path, radius, 6, 0.8, -time * 12, 2, -time * 30);
+        brush.color(0xC8ECFF, 0.4 * shown).tube(Ink.HALO, path, radius, 8, 2, time * 6);
     }
 
     /** Rapace : deux ailes de flammes bleues, rabattues en arrière. */

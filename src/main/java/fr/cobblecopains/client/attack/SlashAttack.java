@@ -22,7 +22,11 @@ final class SlashAttack extends RushAttack {
         /** La nuit tombe sur la cible le temps du coup. */
         NIGHT_SLASH(Look.DARK, Ink.DARK_STREAM, 0xFFFFFF, 1, 1, 0.18F, 0.85, 2.5, 1.5),
         /** Il file si vite qu'on ne voit que deux traits de vent. */
-        AERIAL_ACE(Look.WIND, Ink.BEAM, 0xE8F8FF, 2, 1, 0.07F, 0.45, 2.1, 1.1);
+        AERIAL_ACE(Look.WIND, Ink.BEAM, 0xE8F8FF, 2, 1, 0.07F, 0.45, 2.1, 1.1),
+        /** Trois coups de griffes, de plus en plus vite. */
+        FURY_SWIPES(Look.NORMAL, Ink.BEAM, 0xFFFFFF, 3, 3, 0.14F, 0.16, 1.3, 0.8),
+        /** Des griffes d'acier : des étincelles jaillissent. */
+        METAL_CLAW(Look.STEEL, Ink.BEAM, 0xC8DCFF, 1, 3, 0.18F, 0.24, 1.6, 1.2);
 
         private final Look look;
         private final Ink ink;
@@ -74,6 +78,7 @@ final class SlashAttack extends RushAttack {
             case LEAF_BLADE -> 1.15;
             case NIGHT_SLASH -> Math.PI - 0.55;
             case FURY_CUTTER -> new double[]{0.8, Math.PI - 0.8, 0.1}[stroke];
+            case FURY_SWIPES -> new double[]{0.7, Math.PI - 0.7, 0.2}[stroke];
             default -> stroke % 2 == 0 ? 0.8 : Math.PI - 0.8;
         };
     }
@@ -109,6 +114,11 @@ final class SlashAttack extends RushAttack {
                 impact(style.look, aim().add(0, struck == 2 ? 0.2 * target.getBbHeight() : 0, 0), force);
                 if (style == Style.SLAM) {
                     dust(ground(aim()), 0.9 * power, 14);
+                }
+                if (style == Style.METAL_CLAW) {
+                    for (int i = 0; i < 14; i++) {
+                        add(Bit.sprite(Ink.SPARK, aim(), random.nextInt(8, 16), random).speed(anywhere(-0.3).add(forward.scale(0.4)).scale(between(0.12, 0.28) * power)).fall(0.02, 0.92).color(i % 3 == 0 ? 0xFFFFFF : 0xFFC860, 1).size(0.3 * power, 0.06));
+                    }
                 }
             } else if (style.look != Look.NORMAL) {
                 scatter(style.look, attacker.position().add(0, attacker.getBbHeight() * 0.5, 0).add(forward.scale(bulk)), 8, 0.16 * power, 0.12 * power);

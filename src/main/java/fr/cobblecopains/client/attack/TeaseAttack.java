@@ -1,0 +1,225 @@
+package fr.cobblecopains.client.attack;
+
+import net.minecraft.world.phys.Vec3;
+
+/** Les taquineries : provoquer, tourmenter, charmer, se vanter. La cible s'énerve, se trouble ou fond. */
+final class TeaseAttack extends Attack {
+    private static final float SHOW = 1.1F;
+    private static final int HEARTS = 5;
+    private static final int SPIRITS = 4;
+
+    enum Style {
+        /** Provoc : il sautille et la nargue, la cible enrage. */
+        TAUNT,
+        /** Tourmente : des esprits violets tournent autour de la tête de la cible. */
+        TORMENT,
+        /** Charme : un clin d'œil, des cœurs volent vers la cible. */
+        CHARM,
+        /** Vantardise : il se pavane, la cible rougit de colère puis voit des étoiles. */
+        SWAGGER
+    }
+
+    private final Style style;
+    private boolean reached;
+
+    TeaseAttack(Setup setup, Style style) {
+        super(setup);
+        this.style = style;
+    }
+
+    /** Quand la cible réagit. */
+    private float reach() {
+        return charge + travel;
+    }
+
+    @Override
+    protected float end() {
+        return reach() + SHOW;
+    }
+
+    /** Ce qu'il fait avant, pendant l'élan. */
+    private double acting(float time) {
+        return pulse(time, 0.2, 0.15, reach() + 0.1, 0.15);
+    }
+
+    @Override
+    protected void tick(float time) {
+        double acting = acting(time);
+        if (lead && acting > 0) {
+            switch (style) {
+                case TAUNT -> {
+                    // Deux petits bonds, et il se dandine
+                    Nudge.move(attacker, new Vec3(0, 0.25 * breath * Math.abs(Math.sin((time - 0.2) * 9)) * acting, 0));
+                    Nudge.turn(attacker, 25 * Math.sin((time - 0.2) * 9) * acting);
+                }
+                case CHARM -> Nudge.tilt(attacker, forward, 14 * Math.sin((time - 0.2) * 6) * acting);
+                case SWAGGER -> {
+                    // Il bombe le torse et se pavane d'un côté à l'autre
+                    Nudge.swell(attacker, 0.14 * acting, 0.08 * acting);
+                    Nudge.move(attacker, side.scale(0.35 * breath * Math.sin((time - 0.2) * 5) * acting).add(0, 0.08 * breath * Math.abs(Math.sin((time - 0.2) * 10)) * acting, 0));
+                    Nudge.turn(attacker, 30 * Math.sin((time - 0.2) * 5) * acting);
+                    if (random.nextInt(3) == 0) {
+                        add(Bit.sprite(Ink.FLASH, body(attacker, between(0.3, 1)).add(anywhere(-1).scale(girth(attacker) * 0.8)), 8, random).color(0xFFE070, 1).size(0.5 * breath, 0.05));
+                    }
+                }
+                default -> { }
+            }
+        }
+        if (time < reach() || time >= end() - 0.15F) {
+            return;
+        }
+        if (!reached) {
+            reached = true;
+            if (hit) {
+                knock(0.12);
+                burst(body(target, 0.7), switch (style) {
+                    case TAUNT, SWAGGER -> 0xFF5040;
+                    case TORMENT -> 0xA060E0;
+                    case CHARM -> 0xFF90C8;
+                }, 1.1 * power);
+            }
+        }
+        if (!hit) {
+            return;
+        }
+        shiver(style == Style.CHARM ? 0.01 : 0.03);
+        Vec3 head = body(target, 1).add(0, 0.1, 0);
+        double far = girth(target) * 0.7;
+        double angle = between(0, Math.PI * 2);
+        Vec3 spot = head.add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
+        switch (style) {
+            case TAUNT, SWAGGER -> {
+                // La colère lui monte à la tête
+                if (random.nextInt(2) == 0) {
+                    add(smoke(Look.RAGE, spot, 16).speed(new Vec3(0, 0.07, 0)).size(0.3 * power, 0.8 * power));
+                }
+            }
+            case TORMENT -> add(smoke(Look.DARK, spot.subtract(0, 0.3 * target.getBbHeight(), 0), 18).speed(new Vec3(0, 0.03, 0)).whirl(body(target, 0), 0.1).size(0.4 * power, 0.9 * power));
+            case CHARM -> {
+                // Son attaque fond : des étincelles roses tombent
+                Vec3 low = body(target, between(0.6, 1.1)).add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
+                add(Bit.sprite(Ink.SPARK, low, 12, random).speed(new Vec3(0, -0.07, 0)).color(0xFF90C8, 1).size(0.28 * power, 0.1));
+            }
+        }
+    }
+
+    @Override
+    protected void draw(Brush brush, float time) {
+        switch (style) {
+            case TAUNT -> anger(brush, time, 0xFFFFFF);
+            case TORMENT -> torment(brush, time);
+            case CHARM -> charm(brush, time);
+            case SWAGGER -> {
+                if (hit) {
+                    double red = pulse(time, reach(), 0.1, reach() + 0.5, 0.25);
+                    brush.bright().color(0xFF3020, 0.5 * red).sprite(Ink.GLOW, 0, brush.closer(body(target, 0.5), girth(target) * 0.6), girth(target) * 2.8, 0);
+                    anger(brush, time, 0xFFFFFF);
+                    dizzy(brush, time);
+                }
+            }
+        }
+    }
+
+    /** Des veines de colère qui éclatent autour de sa tête. */
+    private void anger(Brush brush, float time, int rgb) {
+        if (!hit) {
+            return;
+        }
+        Vec3 head = shown(target, 1, brush);
+        // À l'échelle de la cible : sur une petite, les veines ne doivent pas se confondre
+        double scale = Math.min(power, 0.55 + girth(target) * 0.6);
+        for (int i = 0; i < 3; i++) {
+            double since = time - reach() - i * 0.12;
+            double pop = ease(since / 0.1) * ease((end() - 0.1 - time) / 0.25);
+            if (pop <= 0) {
+                continue;
+            }
+            double bump = 1 + 0.35 * Math.max(0, 1 - since * 5) + 0.1 * Math.sin(time * 20 + i);
+            Vec3 at = brush.closer(brush.slide(head, (i - 1) * 0.6 * scale, (0.2 + 0.3 * (i % 2)) * scale), girth(target) * 0.6);
+            brush.bright().color(0xFF3020, 0.3 * pop).sprite(Ink.GLOW, 0, at, 0.7 * scale * pop, 0);
+            brush.color(rgb, 1).sprite(Ink.ANGER, 0, at, (0.4 + 0.06 * i) * scale * pop * bump, 0.3F * (i - 1));
+        }
+    }
+
+    /** Tourmente : des esprits violets filent jusqu'à la cible et tournent autour de sa tête. */
+    private void torment(Brush brush, float time) {
+        Vec3 from = mouth();
+        Vec3 head = hit ? body(target, 1) : aim().add(0, 0.6, 0);
+        double far = girth(target) * 0.75;
+        for (int k = 0; k < SPIRITS; k++) {
+            double done = (time - charge + 0.1 - k * 0.08) / travel;
+            double gone = ease((time - end() + 0.35) / 0.3);
+            if (done <= 0 || gone >= 1) {
+                continue;
+            }
+            double angle = time * 4 + k * Math.PI * 2 / SPIRITS;
+            Vec3 ring = head.add(Math.cos(angle) * far, 0.15 * Math.sin(time * 5 + k), Math.sin(angle) * far);
+            Vec3 at = done < 1 ? from.lerp(ring, ease(done)).add(side.scale(0.3 * Math.sin(done * Math.PI * 2 + k) * power)) : ring;
+            double size = 0.5 * power * (1 - gone) * Math.min(1, done * 3);
+            brush.bright().color(0x8A50E0, 0.5).sprite(Ink.GLOW, 0, at, size * 2, 0);
+            brush.color(0xE0C8FF, 1).crossed(Ink.GHOST_FLAME, (int) (time * 14) + k, at.subtract(0, size * 0.4, 0), at.add(0, size * 0.8, 0), size, angle);
+        }
+        if (hit) {
+            double shown = pulse(time, reach(), 0.2, end(), 0.3);
+            brush.bright().color(0x9A60E0, 0.7 * shown).band(Ink.HALO, body(target, 0.85), far * 1.1, far * 1.3, 0.25 * power, 4, time * 3);
+            anger(brush, time, 0xD8A8FF);
+        }
+    }
+
+    /** Charme : un clin d'œil, puis des cœurs qui flottent jusqu'à la cible. */
+    private void charm(Brush brush, float time) {
+        Vec3 face = brush.closer(shown(attacker, 0.85, brush), 0.5 * breath);
+        double wink = pulse(time, charge - 0.35, 0.06, charge - 0.1, 0.12);
+        if (lead && wink > 0) {
+            brush.bright().color(0xFFD0E8, wink).sprite(Ink.FLASH, 0, brush.slide(face, 0.2 * breath, 0.1 * breath), 1.2 * breath * wink, time * 4);
+        }
+        double pop = pulse(time, 0.3, 0.12, charge, 0.15);
+        if (lead && pop > 0) {
+            Vec3 above = brush.closer(shown(attacker, 1, brush).add(0, 0.5 * breath, 0), 0.4 * breath);
+            heart(brush, above, (0.6 + 0.08 * Math.sin(time * 14)) * breath * pop, 0);
+        }
+        Vec3 from = mouth();
+        Vec3 to = aim();
+        for (int k = 0; k < HEARTS && lead; k++) {
+            double done = (time - charge - k * 0.09) / (travel + 0.15);
+            if (done <= 0 || done >= 1) {
+                continue;
+            }
+            Vec3 at = from.lerp(to, done).add(side.scale(0.35 * Math.sin(done * Math.PI * 3 + k * 1.3) * power)).add(0, 0.3 * Math.sin(done * Math.PI) * power, 0);
+            heart(brush, brush.closer(at, 0.2), (0.35 + 0.05 * k) * power * Math.min(1, (1 - done) * 4) * Math.min(1, done * 6), 0.3F * (float) Math.sin(time * 6 + k));
+        }
+        if (hit) {
+            // Les cœurs éclatent autour de sa tête
+            Vec3 head = shown(target, 1, brush);
+            for (int k = 0; k < 3; k++) {
+                double since = time - reach() - k * 0.1;
+                double shown = ease(since / 0.12) * ease((end() - 0.1 - time) / 0.3);
+                if (shown <= 0) {
+                    continue;
+                }
+                Vec3 at = brush.closer(brush.slide(head, (k - 1) * 0.55 * girth(target), (0.25 + 0.2 * since) * power), girth(target) * 0.6);
+                heart(brush, at, (0.35 + 0.06 * k) * power * shown, 0.25F * (k - 1));
+            }
+        }
+    }
+
+    private void heart(Brush brush, Vec3 at, double size, float roll) {
+        if (size <= 0.01) {
+            return;
+        }
+        brush.bright().color(0xFF70B0, 0.4).sprite(Ink.GLOW, 0, at, size * 2.4, 0);
+        brush.color(0xFFFFFF, 1).sprite(Ink.HEART, 0, at, size, roll);
+    }
+
+    /** Des étoiles qui tournent au-dessus de sa tête : il est confus. */
+    private void dizzy(Brush brush, float time) {
+        double shown = pulse(time, reach() + 0.35, 0.15, end(), 0.2);
+        Vec3 head = shown(target, 1, brush).add(0, 0.25, 0);
+        double far = Math.max(0.35, target.getBbWidth() * 0.5);
+        for (int i = 0; i < 4 && shown > 0; i++) {
+            double angle = time * 6 + i * Math.PI / 2;
+            Vec3 at = head.add(Math.cos(angle) * far, 0.08 * Math.sin(angle * 2), Math.sin(angle) * far);
+            brush.bright().color(0xFFFFFF, shown).sprite(Ink.STAR, 0, at, 0.35 * power * shown, (float) angle);
+        }
+    }
+}

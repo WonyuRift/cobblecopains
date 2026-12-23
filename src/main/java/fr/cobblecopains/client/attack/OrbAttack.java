@@ -15,7 +15,9 @@ final class OrbAttack extends VolleyAttack {
         WATER_PULSE(Look.WATER, 0.45),
         SMOKESCREEN(Look.DARK, 0.34),
         ENERGY_BALL(Look.GRASS, 0.48),
-        MUD_BOMB(Look.MUD, 0.46);
+        MUD_BOMB(Look.MUD, 0.46),
+        /** Saumure : une boule d'eau salée retombe sur la cible, le sel brille. */
+        BRINE(Look.WATER, 0.5);
 
         private final Look look;
         private final double radius;
@@ -40,7 +42,7 @@ final class OrbAttack extends VolleyAttack {
 
     @Override
     protected float end() {
-        return super.end() + (style == Style.WATER_PULSE || style == Style.SMOKESCREEN || style == Style.MUD_BOMB && hit ? AFTER : 0);
+        return super.end() + (style == Style.WATER_PULSE || style == Style.SMOKESCREEN || (style == Style.MUD_BOMB || style == Style.BRINE) && hit ? AFTER : 0);
     }
 
     @Override
@@ -71,7 +73,7 @@ final class OrbAttack extends VolleyAttack {
         for (int i = 0; i < 6; i++) {
             add(puff(style.look, from, 9).speed(forward.scale(between(0.05, 0.2)).add(anywhere(-0.5).scale(0.1))).size(0.35 * power, 0.5 * power));
         }
-        return shot(index, from, aim(), 0, style == Style.SMOKESCREEN || style == Style.MUD_BOMB ? 0.22 : 0.06);
+        return shot(index, from, aim(), 0, style == Style.SMOKESCREEN || style == Style.MUD_BOMB ? 0.22 : style == Style.BRINE ? 0.45 : 0.06);
     }
 
     @Override
@@ -108,6 +110,13 @@ final class OrbAttack extends VolleyAttack {
                 fires(Ink.DRAGON_FLAME, ground, target.getBbWidth() * 0.6 + 0.5 * power, 11);
             }
             case WATER_PULSE -> impact(Look.WATER, burst, 1.4);
+            case BRINE -> {
+                impact(Look.WATER, burst, 1.7);
+                // Des grains de sel rebondissent
+                for (int i = 0; i < 16; i++) {
+                    add(Bit.cube(Ink.ICE_CUBE, burst, random.nextInt(18, 32), random).speed(anywhere(0.1).scale(between(0.1, 0.24) * power)).fall(0.035, 0.97).floor(ground.y + 0.06).color(0xFFFFFF, 1).lit().size(between(0.08, 0.16) * power, 0.05));
+                }
+            }
             case ENERGY_BALL -> {
                 impact(Look.GRASS, burst, 1.5);
                 add(Bit.sprite(Ink.RING, burst, 10, random).color(0xB8FF80, 1).size(0.5 * power, 3 * power));
@@ -177,6 +186,16 @@ final class OrbAttack extends VolleyAttack {
                 brush.litAt(spot).color(0xFFFFFF, shown).sprite(Ink.MUD, 0, brush.closer(spot, girth(target) * 0.9), (0.6 + 0.15 * i) * power, i * 2.1F);
             }
         }
+        if (burst != null && style == Style.BRINE && hit) {
+            // Le sel scintille sur la cible
+            double since = time - burstTime;
+            double shown = Math.min(1, (AFTER - since) * 3);
+            for (int i = 0; i < 6 && shown > 0; i++) {
+                double twinkle = Math.max(0, Math.sin(time * 9 + i * 2.3));
+                Vec3 spot = body(target, 0.2 + 0.14 * i).add(side.scale(((i * 5) % 6 / 2.5 - 1) * 0.45 * target.getBbWidth()));
+                brush.bright().color(0xFFFFFF, shown * twinkle).sprite(Ink.FLASH, 0, brush.closer(spot, girth(target) * 0.9), 0.5 * power * twinkle, i);
+            }
+        }
         if (burst != null && style == Style.WATER_PULSE) {
             // L'onde qui donne son nom à l'attaque
             Vec3 ground = ground(burst).add(0, 0.12, 0);
@@ -196,6 +215,14 @@ final class OrbAttack extends VolleyAttack {
         if (style.look.shines()) {
             Ink flame = style.look.cloud;
             brush.bright().color(0xFFFFFF, 1).crossed(flame, (int) (time * 20), at.add(way.scale(0.45 * power)), at.subtract(way.scale(2 * power)), 1.15 * power, time * 6);
+        } else if (style == Style.BRINE) {
+            // Des grains de sel tournent autour de la boule
+            for (int i = 0; i < 5; i++) {
+                double angle = time * 8 + i * Math.PI * 2 / 5;
+                Vec3 spot = at.add(side.scale(Math.cos(angle) * style.radius * power * 1.5)).add(0, Math.sin(angle) * style.radius * power * 1.5, 0);
+                brush.litAt(spot).color(0xFFFFFF, 1).cube(Ink.ICE_CUBE, spot, 0.07 * power, new Quaternionf().rotationXYZ(time * 6 + i, time * 4, 0));
+            }
+            brush.bright();
         } else if (style == Style.WATER_PULSE) {
             for (int i = 0; i < 2; i++) {
                 Vec3 half = way.scale(0.06 * power);

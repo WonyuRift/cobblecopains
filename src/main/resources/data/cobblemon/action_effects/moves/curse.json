@@ -1,0 +1,11 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "curse", "charge": 1, "travel": 0 },
+    { "type": "animation", "animation": ["curse", "status", "cry"], "delay": 1 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.scaryface.actor');"] },
+    { "type": "pause", "pause": 1.2 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

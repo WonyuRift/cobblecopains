@@ -1,11 +1,16 @@
 package fr.cobblecopains.client.attack;
 
 import net.minecraft.util.FastColor;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
-/** Les membres des coups au corps à corps : poing, main ouverte, pied et bec, faits de pavés à teinter. */
+/** Les membres des coups au corps à corps : poing, main ouverte, pied et bec, faits de pavés à teinter. Et ce qu'on tient : marteau, épée. */
 enum Limb {
-    FIST, HAND, FOOT, BEAK;
+    FIST, HAND, FOOT, BEAK,
+    /** Un marteau de vraies bûches de chêne : on frappe avec le bout, où se voient les cernes. */
+    HAMMER,
+    /** Une épée, la lame vers le haut. */
+    SWORD;
 
     /**
      * {@code center} : son milieu. {@code front} : vers où il frappe. {@code up} : à peu près son haut.
@@ -52,6 +57,20 @@ enum Limb {
                 frame.cone(rgb, -0.8, 0.45, 0.05, new double[]{0.34, 0.27, 0.18, 0.08, 0.01});
                 frame.cone(dark, -0.75, 0.1, -0.17, new double[]{0.24, 0.17, 0.09, 0.01});
             }
+            case HAMMER -> {
+                // La tête, bûche couchée dans le sens du coup, puis le manche qui repart vers l'attaquant
+                brush.state(Blocks.OAK_LOG.defaultBlockState(), frame.at(-0.15, 0, 0), b.scale(0.5 * size), a.scale(0.75 * size), c.scale(0.5 * size));
+                brush.state(Blocks.STRIPPED_OAK_LOG.defaultBlockState(), frame.at(-0.15, 0, -1.45), b.scale(0.13 * size), c.scale(0.95 * size), a.scale(0.13 * size));
+            }
+            case SWORD -> {
+                int gold = 0xE8B848;
+                frame.box(0x6A4630, 0, 0, -0.74, 0.07, 0.07, 0.2);
+                frame.box(gold, 0, 0, -0.99, 0.1, 0.1, 0.06);
+                frame.box(gold, 0, 0, -0.5, 0.1, 0.36, 0.06);
+                frame.box(rgb, 0, 0, 0.32, 0.04, 0.14, 0.76);
+                frame.box(light, 0.012, 0, 0.32, 0.04, 0.045, 0.72);
+                frame.spike(rgb, 1.08, 1.42, 0.14);
+            }
         }
     }
 
@@ -64,12 +83,23 @@ enum Limb {
 
     /** Le repère du membre : {@code a} vers l'avant, {@code b} en travers, {@code c} vers le haut. */
     private record Frame(Brush brush, Vec3 center, Vec3 a, Vec3 b, Vec3 c, double size) {
-        private Vec3 at(double x, double y, double z) {
+        Vec3 at(double x, double y, double z) {
             return center.add(a.scale(x * size)).add(b.scale(y * size)).add(c.scale(z * size));
         }
 
         void box(int rgb, double x, double y, double z, double halfA, double halfB, double halfC) {
             brush.color(rgb, 1).box(Ink.KNUCKLE, at(x, y, z), a.scale(halfA * size), b.scale(halfB * size), c.scale(halfC * size));
+        }
+
+        /** Une pointe plate vers le haut, de {@code from} à {@code to}, large de {@code half} au pied. */
+        void spike(int rgb, double from, double to, double half) {
+            int steps = 4;
+            for (int i = 0; i < steps; i++) {
+                double low = from + (to - from) * i / steps;
+                double high = from + (to - from) * (i + 1) / steps;
+                double wide = half * (1 - (i + 0.5) / steps);
+                box(rgb, 0, 0, (low + high) / 2, 0.04, wide, (high - low) / 2);
+            }
         }
 
         /** Une pointe à quatre faces, de {@code from} à {@code to} le long de l'avant. */

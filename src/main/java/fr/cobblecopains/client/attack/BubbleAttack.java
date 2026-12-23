@@ -2,12 +2,14 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Écume : un nuage de bulles flotte jusqu'à la cible et éclate. */
+/** Écume : un nuage de bulles flotte jusqu'à la cible et éclate. Bulles d'O : un flot serré de bulles, plus vite. */
 final class BubbleAttack extends VolleyAttack {
-    private static final int SHOTS = 18;
+    /** Bulles d'O plutôt qu'Écume. */
+    private final boolean beam;
 
-    BubbleAttack(Setup setup) {
-        super(setup, SHOTS, 0.045F);
+    BubbleAttack(Setup setup, boolean beam) {
+        super(setup, beam ? 30 : 18, beam ? 0.028F : 0.045F);
+        this.beam = beam;
     }
 
     @Override
@@ -22,7 +24,7 @@ final class BubbleAttack extends VolleyAttack {
     protected Shot launch(int index) {
         Vec3 from = mouth();
         add(puff(Look.WATER, from, 8).speed(forward.scale(0.12).add(anywhere(-1).scale(0.05))).size(0.25 * power, 0.5 * power));
-        return shot(index, from, between(0.02, 0.2), between(-0.02, 0.2));
+        return beam ? shot(index, from, between(0, 0.06), between(-0.02, 0.05)) : shot(index, from, between(0.02, 0.2), between(-0.02, 0.2));
     }
 
     @Override
@@ -45,7 +47,7 @@ final class BubbleAttack extends VolleyAttack {
 
     @Override
     protected void draw(Brush brush, Shot shot, Vec3 at, Vec3 way, float time) {
-        double wobble = 0.12 * power;
+        double wobble = (beam ? 0.06 : 0.12) * power;
         Vec3 place = at.add(side.scale(Math.sin(time * 9 + shot.index) * wobble)).add(0, Math.cos(time * 7 + shot.index * 2) * wobble, 0);
         double size = (0.4 + 0.28 * (shot.index * 7 % 5) / 4) * power;
         brush.bright().color(0x58B8FF, 0.35).sprite(Ink.GLOW, 0, place, size * 1.5, 0);

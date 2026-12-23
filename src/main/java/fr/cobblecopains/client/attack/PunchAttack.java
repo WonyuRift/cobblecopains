@@ -26,7 +26,15 @@ final class PunchAttack extends RushAttack {
         BLAZE_KICK(Look.FIRE, 0xFF7A30, Limb.FOOT, Move.SWING, 1, 0, 1.2, 1.5),
         HIGH_JUMP_KICK(Look.FIGHT, 0xFF8C40, Limb.FOOT, Move.DROP, 1, 0, 1.25, 1.7),
         /** Une pluie de coups, poings et pieds mêlés. */
-        CLOSE_COMBAT(Look.FIGHT, 0xFF7040, Limb.FIST, Move.STRAIGHT, 9, 0.085F, 0.8, 0.8);
+        CLOSE_COMBAT(Look.FIGHT, 0xFF7040, Limb.FIST, Move.STRAIGHT, 9, 0.085F, 0.8, 0.8),
+        /** Si vite qu'on ne voit que des traits. */
+        MACH_PUNCH(Look.FIGHT, 0xFFD070, Limb.FIST, Move.STRAIGHT, 1, 0, 1, 1.2),
+        /** Après le coup, sa force monte. */
+        POWER_UP_PUNCH(Look.FIGHT, 0xFF7048, Limb.FIST, Move.STRAIGHT, 1, 0, 1.1, 1.3),
+        PUNISHMENT(Look.DARK, 0x6A48A0, Limb.HAND, Move.SIDE, 1, 0, 1.25, 1.4),
+        FURY_ATTACK(Look.NORMAL, 0xFFD890, Limb.BEAK, Move.STRAIGHT, 3, 0.15F, 0.8, 0.8),
+        /** Un marteau de bûches qui s'abat sur la cible. L'attaquant se blesse aussi. */
+        WOOD_HAMMER(Look.GRASS, 0xFFFFFF, Limb.HAMMER, Move.DROP, 1, 0, 1.5, 1.9);
 
         private final Look look;
         private final int tint;
@@ -74,7 +82,7 @@ final class PunchAttack extends RushAttack {
 
     @Override
     protected float end() {
-        return Math.max(super.end(), last() + HOLD + FADE + (crash > 0 ? 0.7F : style == Style.SKY_UPPERCUT || style == Style.REVERSAL ? 0.45F : 0.15F));
+        return Math.max(super.end(), last() + HOLD + FADE + (crash > 0 ? 0.7F : style == Style.POWER_UP_PUNCH ? 0.8F : style == Style.SKY_UPPERCUT || style == Style.REVERSAL || style == Style.WOOD_HAMMER ? 0.45F : 0.15F));
     }
 
     @Override
@@ -132,7 +140,7 @@ final class PunchAttack extends RushAttack {
                     Nudge.move(target, new Vec3(0, (0.5 + 0.3 * power) * pulse(time, strike(), 0.1, strike() + 0.55, 0.3), 0));
                 }
             }
-            case HAMMER_ARM -> {
+            case HAMMER_ARM, WOOD_HAMMER -> {
                 if (hit) {
                     double squash = pulse(time, strike() - 0.02, 0.05, strike() + 0.3, 0.2);
                     Nudge.swell(target, 0.25 * squash, -0.3 * squash);
@@ -172,6 +180,20 @@ final class PunchAttack extends RushAttack {
                 dust(ground, 1.2 * power, 16);
                 add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + 0.9 * power, 4, 90));
             }
+            case WOOD_HAMMER -> {
+                Shake.at(at, 1.6);
+                dust(ground, 1.3 * power, 16);
+                add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + 0.9 * power, 4, 90));
+                // Des copeaux et des feuilles volent
+                for (int k = 0; k < 14; k++) {
+                    Vec3 way = anywhere(0.1);
+                    add(shard(Look.GRASS, at, random.nextInt(20, 34)).speed(way.scale(between(0.1, 0.22) * power)).fall(0.02, 0.95).size(0.3 * power, 0.2 * power));
+                }
+                // Le choc lui revient aussi
+                for (int k = 0; k < 10; k++) {
+                    add(Bit.sprite(Ink.SPARK, placed(hitAt(i), 0.6), 12, random).speed(anywhere(-0.2).scale(between(0.1, 0.22) * breath)).fall(0.01, 0.9).color(0xFFD870, 1).size(0.4 * breath, 0.1));
+                }
+            }
             case REVERSAL -> Shake.at(at, 1.1);
             case SKY_UPPERCUT -> {
                 for (int k = 0; k < 10; k++) {
@@ -184,7 +206,7 @@ final class PunchAttack extends RushAttack {
             // Il baisse sa garde : sa défense tombe
             for (int k = 0; k < 10; k++) {
                 double angle = between(0, Math.PI * 2);
-                Vec3 spot = body(attacker, between(0.6, 1.1)).add(Math.cos(angle) * girth(attacker) * 0.8, 0, Math.sin(angle) * girth(attacker) * 0.8);
+                Vec3 spot = placed(hitAt(i), between(0.6, 1.1)).add(Math.cos(angle) * girth(attacker) * 0.8, 0, Math.sin(angle) * girth(attacker) * 0.8);
                 add(Bit.sprite(Ink.SPARK, spot, random.nextInt(12, 20), random).speed(new Vec3(0, -0.06, 0)).color(0x80B0FF, 1).size(0.3 * breath, 0.1));
             }
         }
@@ -193,11 +215,11 @@ final class PunchAttack extends RushAttack {
     /** Pied Voltige raté : il s'écrase au sol. */
     private void crash(float time) {
         crash = time;
-        Vec3 feet = attacker.position();
+        Vec3 feet = placed(time, 0);
         Shake.at(feet, 1);
         dust(new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), bulk * 0.8, 14);
         for (int k = 0; k < 10; k++) {
-            add(Bit.sprite(Ink.SPARK, body(attacker, 0.5), 12, random).speed(anywhere(-0.2).scale(between(0.1, 0.22) * breath)).fall(0.01, 0.9).color(0xFFD870, 1).size(0.4 * breath, 0.1));
+            add(Bit.sprite(Ink.SPARK, placed(time, 0.5), 12, random).speed(anywhere(-0.2).scale(between(0.1, 0.22) * breath)).fall(0.01, 0.9).color(0xFFD870, 1).size(0.4 * breath, 0.1));
         }
     }
 
@@ -239,7 +261,7 @@ final class PunchAttack extends RushAttack {
             case STRAIGHT, SWING -> forward.add(side.scale(0.25 * turn)).normalize();
             case SIDE -> forward.scale(0.45).add(side.scale(turn)).normalize();
             case RISE -> forward.scale(0.45).add(0, 1, 0).normalize();
-            case DROP -> forward.scale(0.55).add(side.scale(style.hits > 1 ? 0.3 * turn : 0)).add(0, -1, 0).normalize();
+            case DROP -> forward.scale(style.limb == Limb.HAMMER ? 0.15 : 0.55).add(side.scale(style.hits > 1 ? 0.3 * turn : 0)).add(0, -1, 0).normalize();
         };
     }
 
@@ -281,6 +303,14 @@ final class PunchAttack extends RushAttack {
         }
         if (style.move == Move.SWING) {
             ribbon(brush, time);
+        }
+        if (style == Style.MACH_PUNCH && time > charge && time < strike() + 0.08F) {
+            // Des traits de vitesse derrière lui
+            Vec3 center = shown(attacker, 0.5, brush);
+            for (int i = 0; i < 6; i++) {
+                Vec3 start = center.add(side.scale((i - 2.5) * 0.2 * bulk)).add(0, ((i * 3) % 5 - 2) * 0.13 * attacker.getBbHeight(), 0);
+                brush.bright().color(i % 2 == 0 ? 0xFFFFFF : style.tint, 0.85).streak(Ink.BEAM, start, start.subtract(forward.scale((1.4 + 0.4 * (i % 3)) * breath)), 0.08 * breath);
+            }
         }
         if (hit) {
             after(brush, time);
@@ -373,6 +403,27 @@ final class PunchAttack extends RushAttack {
                         Vec3 half = forward.scale(0.1 * power);
                         double radius = (0.4 + 0.3 * k + 0.9 * ease(done)) * power;
                         brush.bright().color(k % 2 == 0 ? 0xFFFFFF : style.tint, 1 - done).tube(Ink.BEAM, new Vec3[]{ring.subtract(half), ring.add(half)}, new double[]{radius, radius * 1.1}, 16, 0.5, 0, 5, time);
+                    }
+                }
+            }
+            case POWER_UP_PUNCH -> {
+                // Sa force monte, en anneaux rouges
+                double shown = pulse(time, last() + 0.05, 0.15, end(), 0.25);
+                aura(brush, style.tint, shown, time);
+                Vec3 feet = shown(attacker, 0, brush);
+                double far = girth(attacker);
+                for (int k = 0; k < 3 && shown > 0; k++) {
+                    double rise = (time * 1.6 + k / 3.0) % 1;
+                    brush.bright().color(style.tint, 0.9 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.3, 0), far, far, 0.14 * breath, 5, time);
+                }
+            }
+            case WOOD_HAMMER -> {
+                Vec3 ground = ground(at).add(0, 0.06, 0);
+                for (int k = 0; k < 2; k++) {
+                    double done = (since - k * 0.1) / 0.45;
+                    if (done > 0 && done < 1) {
+                        double radius = target.getBbWidth() * 0.5 + (0.4 + 2.3 * ease(done)) * power;
+                        brush.bright().color(0xD8FFA8, 1 - done).band(Ink.BEAM, ground, radius, radius * 1.08, 0.3 * power * (1 - done), 8, 0);
                     }
                 }
             }

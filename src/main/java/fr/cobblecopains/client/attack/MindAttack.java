@@ -1,0 +1,241 @@
+package fr.cobblecopains.client.attack;
+
+import net.minecraft.world.phys.Vec3;
+
+/** Ce qu'il fait au calme, pour lui-même : méditer, comploter, se maudire, paresser ou danser avec des épées. */
+final class MindAttack extends Attack {
+    private static final float SHOW = 1.3F;
+    private static final int SWORDS = 6;
+
+    enum Style {
+        /** Plénitude : il flotte, l'esprit clair, des ondes roses et bleues. */
+        CALM_MIND(0xE0A8FF, 0x9CD8FF),
+        /** Machination : un nuage de pensées sombres au-dessus de lui, un regard rouge. */
+        NASTY_PLOT(0x9A58D8, 0xFF3048),
+        /** Malédiction : des flammes violettes, il ralentit puis se renforce. */
+        CURSE(0x8A48C8, 0xFF7048),
+        /** Paresse : il se couche et récupère. */
+        SLACK_OFF(0x9CF0A0, 0xFFF4C0),
+        /** Danse Lames : des épées tournent autour de lui, puis se croisent au-dessus de sa tête. */
+        SWORDS_DANCE(0xDCEAFF, 0xFF6048);
+
+        private final int tint;
+        private final int second;
+
+        Style(int tint, int second) {
+            this.tint = tint;
+            this.second = second;
+        }
+    }
+
+    private final Style style;
+    private boolean done;
+
+    MindAttack(Setup setup, Style style) {
+        super(setup);
+        this.style = style;
+    }
+
+    @Override
+    protected float end() {
+        return charge + SHOW;
+    }
+
+    private double shown(float time) {
+        return pulse(time, 0.3, 0.3, end(), 0.35);
+    }
+
+    /** Paresse : combien il est couché, de 0 à 1. */
+    private double lying(float time) {
+        return pulse(time, 0.3, 0.35, end() - 0.2, 0.3);
+    }
+
+    /** Danse Lames : quand les épées se rejoignent. */
+    private float meet() {
+        return charge + 0.55F;
+    }
+
+    @Override
+    protected void tick(float time) {
+        double shown = shown(time);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 feet = body(attacker, 0);
+        double far = girth(attacker);
+        double angle = between(0, Math.PI * 2);
+        Vec3 around = feet.add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
+        switch (style) {
+            case CALM_MIND -> {
+                Nudge.move(attacker, new Vec3(0, 0.25 * breath * shown * (1 + 0.15 * Math.sin(time * 3)), 0));
+                Vec3 head = body(attacker, 0.9);
+                Vec3 away = anywhere(-0.5).scale(between(1.2, 2) * breath);
+                add(Bit.sprite(Ink.SPARK, head.add(away), 14, random).speed(away.scale(-1 / 14.5)).color(random.nextBoolean() ? style.tint : style.second, 1).size(0.3 * breath, 0.1));
+            }
+            case NASTY_PLOT -> {
+                Nudge.tilt(attacker, side, -10 * shown);
+                if (random.nextInt(2) == 0) {
+                    add(smoke(Look.DARK, top().add(anywhere(-0.2).scale(0.3 * breath)), 18).speed(new Vec3(0, 0.05, 0)).size(0.3 * breath, 0.8 * breath));
+                }
+            }
+            case CURSE -> {
+                Nudge.swell(attacker, 0.06 * shown, -0.08 * shown);
+                if (random.nextInt(3) == 0) {
+                    add(Bit.fire(Ink.GHOST_FLAME, around, random.nextInt(14, 22), random).color(0xD0A0FF, 1).size(between(0.4, 0.7) * breath, 0.15 * breath));
+                }
+                // D'abord sa vitesse tombe, puis son attaque et sa défense montent
+                boolean falling = time < charge + 0.3F;
+                Vec3 spot = around.add(0, (falling ? between(0.7, 1.1) : between(0, 0.3)) * attacker.getBbHeight(), 0);
+                add(Bit.sprite(Ink.SPARK, spot, 14, random).speed(new Vec3(0, falling ? -0.06 : 0.07, 0)).color(falling ? 0x80B0FF : style.second, 1).size(0.32 * breath, 0.1));
+                if (!done && !falling) {
+                    done = true;
+                    Shake.at(feet, 0.5);
+                    burst(body(attacker, 0.6), style.tint, 1.2 * breath);
+                }
+            }
+            case SLACK_OFF -> {
+                double lie = lying(time);
+                Nudge.tilt(attacker, forward, 75 * lie);
+                Nudge.move(attacker, new Vec3(0, -Math.max(0, attacker.getBbHeight() - attacker.getBbWidth()) * 0.4 * lie, 0));
+                Nudge.swell(attacker, 0.04 * Math.sin(time * 4) * lie, 0.04 * Math.sin(time * 4) * lie);
+                if (time > charge - 0.2F) {
+                    add(Bit.sprite(Ink.SPARK, around.add(0, between(0, 0.5) * attacker.getBbHeight(), 0), 18, random).speed(new Vec3(0, 0.05, 0)).color(random.nextBoolean() ? style.tint : style.second, 1).size(0.38 * breath, 0.12));
+                }
+            }
+            case SWORDS_DANCE -> {
+                // Il danse : deux tours sur lui-même
+                Nudge.turn(attacker, 720 * ease((time - 0.3) / (meet() - 0.3)));
+                if (!done && time >= meet()) {
+                    done = true;
+                    Shake.at(feet, 0.6);
+                    burst(top().add(0, 1.2 * breath, 0), 0xFFFFFF, 0.8 * breath);
+                }
+            }
+        }
+    }
+
+    @Override
+    protected void draw(Brush brush, float time) {
+        double shown = shown(time);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 feet = shown(attacker, 0, brush);
+        double far = girth(attacker);
+        switch (style) {
+            case CALM_MIND -> calm(brush, time, shown, feet, far);
+            case NASTY_PLOT -> plot(brush, time, shown, feet, far);
+            case CURSE -> {
+                aura(brush, style.tint, shown, time);
+                for (int i = 0; i < 4; i++) {
+                    double angle = time * 2 + i * Math.PI / 2;
+                    Vec3 base = feet.add(Math.cos(angle) * far * 1.1, 0.05, Math.sin(angle) * far * 1.1);
+                    double size = (0.7 + 0.1 * Math.sin(time * 9 + i)) * breath * shown;
+                    brush.bright().color(0xE0C0FF, 0.9).crossed(Ink.GHOST_FLAME, (int) (time * 14) + i, base, base.add(0, size * 1.3, 0), size, angle);
+                }
+                boolean falling = time < charge + 0.3F;
+                for (int i = 0; i < 3; i++) {
+                    double rise = (time * 1.4 + i / 3.0) % 1;
+                    double at = falling ? 1 - rise : rise;
+                    brush.bright().color(falling ? 0x80B0FF : style.second, 0.85 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, at * attacker.getBbHeight() * 1.2, 0), far, far, 0.14 * breath, 5, time);
+                }
+            }
+            case SLACK_OFF -> {
+                double lie = lying(time);
+                Vec3 middle = shown(attacker, 0.5, brush);
+                brush.bright().color(style.tint, 0.45 * lie).sprite(Ink.GLOW, 0, middle, far * 3, 0);
+                for (int i = 0; i < 3 && time > charge - 0.2F; i++) {
+                    double rise = (time * 1.2 + i / 3.0) % 1;
+                    brush.color(i == 1 ? style.second : style.tint, 0.85 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.1, 0), far * 1.1, far * 1.1, 0.14 * breath, 5, time);
+                }
+                // Il bâille : de petites bulles de sommeil montent
+                Vec3 mouth = mouth();
+                for (int i = 0; i < 3; i++) {
+                    double rise = (time * 0.8 + i / 3.0) % 1;
+                    Vec3 at = brush.closer(mouth.add(0, rise * 1.2 * breath, 0).add(side.scale(0.3 * rise * breath)), 0.2);
+                    brush.color(0xFFFFFF, lie * (1 - rise)).sprite(Ink.BUBBLE, 0, at, (0.15 + 0.3 * rise) * breath, 0);
+                }
+            }
+            case SWORDS_DANCE -> swords(brush, time, shown, feet, far);
+        }
+    }
+
+    /** Plénitude : des ondes calmes partent de sa tête, roses puis bleues. */
+    private void calm(Brush brush, float time, double shown, Vec3 feet, double far) {
+        Vec3 head = shown(attacker, 0.9, brush);
+        brush.bright().color(style.tint, 0.35 * shown).sprite(Ink.GLOW, 0, shown(attacker, 0.5, brush), far * 3.2, 0);
+        brush.color(0xFFFFFF, 0.6 * shown).sprite(Ink.GLOW, 0, brush.closer(head, 0.3 * breath), 1.1 * breath, 0);
+        for (int i = 0; i < 4; i++) {
+            double done = (time * 0.9 + i / 4.0) % 1;
+            double radius = far * (0.4 + 1.9 * done);
+            brush.color(i % 2 == 0 ? style.tint : style.second, 0.9 * shown * (1 - done)).band(Ink.BEAM, head.add(0, -0.03, 0), radius, radius * 1.05, 0.07 * breath, 6, time * 0.5);
+        }
+        for (int i = 0; i < 3; i++) {
+            double rise = (time * 1.1 + i / 3.0) % 1;
+            brush.color(i % 2 == 0 ? style.tint : style.second, 0.8 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.3, 0), far, far, 0.12 * breath, 5, time);
+        }
+    }
+
+    /** Machination : il pense à un mauvais coup. Un nuage noir au-dessus de lui, et ses yeux luisent. */
+    private void plot(Brush brush, float time, double shown, Vec3 feet, double far) {
+        Vec3 head = shown(attacker, 1, brush);
+        Vec3 cloud = head.add(0, 0.9 * breath, 0);
+        // Les petites bulles de pensée, puis le nuage
+        for (int i = 0; i < 2; i++) {
+            Vec3 at = brush.closer(head.lerp(cloud, 0.3 + 0.3 * i), 0.2);
+            brush.color(0x3A2458, 0.9 * shown).sprite(Ink.PUFF, 0, at, (0.18 + 0.12 * i) * breath * shown, 0);
+        }
+        for (int i = 0; i < 4; i++) {
+            Vec3 at = brush.slide(cloud, (i - 1.5) * 0.32 * breath, (i % 2) * 0.15 * breath + 0.04 * Math.sin(time * 3 + i) * breath);
+            brush.color(0x2A1840, 0.92 * shown).sprite(Ink.PUFF, i % 3, brush.closer(at, 0.1 * i), 0.75 * breath * shown, (float) (time * 0.4 + i));
+        }
+        double twinkle = Math.max(0, Math.sin(time * 7));
+        brush.bright().color(style.second, 0.9 * shown * twinkle).sprite(Ink.FLASH, 0, brush.closer(cloud, 0.6), 0.7 * breath * twinkle, time * 2);
+        // Un regard rouge, deux fois
+        double glint = pulse(time, charge - 0.25, 0.06, charge, 0.12) + pulse(time, charge + 0.35, 0.06, charge + 0.6, 0.12);
+        Vec3 face = brush.closer(shown(attacker, 0.85, brush), 0.5 * breath);
+        brush.color(style.second, glint).sprite(Ink.FLASH, 0, face, 1.3 * breath * glint, time * 4);
+        // Son attaque spéciale monte beaucoup : deux vagues d'anneaux
+        for (int i = 0; i < 4 && time > charge; i++) {
+            double rise = (time * 1.6 + i / 4.0) % 1;
+            brush.color(style.tint, 0.85 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.3, 0), far, far, 0.14 * breath, 5, time);
+        }
+    }
+
+    /** Danse Lames : six épées tournent autour de lui, montent et se croisent au-dessus de sa tête, puis éclatent. */
+    private void swords(Brush brush, float time, double shown, Vec3 feet, double far) {
+        double size = 0.42 * breath;
+        double radius = far * 1.3 + 0.4;
+        double rise = ease((time - charge - 0.1) / (meet() - charge - 0.1));
+        double gone = ease((time - meet()) / 0.2);
+        double tall = attacker.getBbHeight();
+        for (int k = 0; k < SWORDS && gone < 1; k++) {
+            double come = ease((time - 0.3 - k * 0.07) / 0.15);
+            if (come <= 0) {
+                continue;
+            }
+            double angle = time * 5 + k * Math.PI * 2 / SWORDS;
+            Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+            double far2 = radius * (1 - 0.75 * rise);
+            Vec3 center = feet.add(out.scale(far2)).add(0, tall * 0.55 + (tall * 0.6 + 1.2 * breath) * rise, 0);
+            // En montant, les pointes se penchent vers le milieu
+            double lean = 0.9 * rise;
+            Vec3 up = new Vec3(0, Math.cos(lean), 0).subtract(out.scale(Math.sin(lean)));
+            Vec3 front = out.scale(Math.cos(lean)).add(0, Math.sin(lean), 0);
+            double scale = size * come * (1 - gone) * (1 + 0.2 * rise);
+            brush.bright().color(style.tint, 0.35 * come).sprite(Ink.GLOW, 0, center, scale * 3, 0);
+            Limb.SWORD.draw(brush.bright(), style.tint, center, front, up, scale);
+        }
+        double flash = pulse(time, meet() - 0.05, 0.06, meet() + 0.3, 0.15);
+        Vec3 top = shown(attacker, 1, brush).add(0, 1.2 * breath, 0);
+        if (flash > 0) {
+            brush.bright().color(0xFFFFFF, flash).sprite(Ink.FLASH, 0, brush.closer(top, 0.4), 1.1 * breath * flash, (float) time * 3);
+        }
+        // Son attaque monte beaucoup
+        double after = pulse(time, meet(), 0.15, end(), 0.3);
+        for (int i = 0; i < 4 && after > 0; i++) {
+            double ring = (time * 1.8 + i / 4.0) % 1;
+            brush.bright().color(style.second, 0.9 * after * (1 - ring)).band(Ink.BEAM, feet.add(0, ring * tall * 1.3, 0), far, far, 0.15 * breath, 5, time);
+        }
+    }
+}

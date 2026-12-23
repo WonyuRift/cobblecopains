@@ -76,6 +76,11 @@ abstract class RushAttack extends Attack {
         }
     }
 
+    /** Où est vraiment l'attaquant à {@code time}, à {@code part} de sa hauteur : sa place plus son déplacement. Sa position du moment peut être en retard. */
+    protected final Vec3 placed(float time, double part) {
+        return Nudge.home(attacker, 1).add(offset(time)).add(0, attacker.getBbHeight() * part, 0);
+    }
+
     /** Pendant l'élan. */
     protected void windup(float time) {
         if (time > charge - WINDUP) {

@@ -12,7 +12,9 @@ final class FuryAttack extends RushAttack {
         CHIP_AWAY(Look.STEEL, 0, 3, 0.22F, 0.9),
         SUPERPOWER(Look.ROCK, 0xFF9440, 1, 0.2F, 1.6),
         /** Effort : il donne tout ce qui lui reste, en suant à grosses gouttes. */
-        ENDEAVOR(Look.NORMAL, 0xFFF4C8, 3, 0.22F, 0.9);
+        ENDEAVOR(Look.NORMAL, 0xFFF4C8, 3, 0.22F, 0.9),
+        /** Grand Courroux : il se déchaîne, couvert de flammes. */
+        RAGING_FURY(Look.FIRE, 0xFF7030, 4, 0.2F, 1.2);
 
         private final Look look;
         /** La couleur de ce qui brûle autour de lui, ou 0. */
@@ -62,7 +64,7 @@ final class FuryAttack extends RushAttack {
             // Entre deux coups, il recule et change de côté
             double part = (time - strike()) / style.gap;
             double away = Math.sin(Math.PI * (part % 1));
-            double across = (part % 2 < 1 ? 1 : -1) * away * bulk * (style == Style.THRASH ? 0.9 : 0.35);
+            double across = (part % 2 < 1 ? 1 : -1) * away * bulk * (style == Style.THRASH || style == Style.RAGING_FURY ? 0.9 : 0.35);
             Nudge.move(attacker, forward.scale(-0.6 * breath * away).add(side.scale(across)));
         }
         double acting = pulse(time, charge, 0.1, last() + 0.15, 0.15);
@@ -73,7 +75,7 @@ final class FuryAttack extends RushAttack {
                 }
                 Nudge.tilt(attacker, side.reverse(), 18 * acting);
             }
-            case THRASH -> Nudge.turn(attacker, 38 * Math.sin((time - charge) * Math.PI / style.gap) * acting);
+            case THRASH, RAGING_FURY -> Nudge.turn(attacker, 38 * Math.sin((time - charge) * Math.PI / style.gap) * acting);
             case FLAIL -> {
                 double wriggle = pulse(time, 0.15, 0.2, last() + 0.3, 0.2);
                 Nudge.tilt(attacker, forward, 24 * Math.sin(time * 24) * wriggle);
@@ -113,6 +115,8 @@ final class FuryAttack extends RushAttack {
         } else if (style == Style.SUPERPOWER) {
             Shake.at(at, 1.4);
             dust(ground(at), 1.2 * power, 14);
+        } else if (style == Style.RAGING_FURY) {
+            fires(Ink.FLAME, ground(at), target.getBbWidth() * 0.6 + 0.4 * power, end ? 10 : 4);
         }
     }
 
@@ -128,7 +132,7 @@ final class FuryAttack extends RushAttack {
         if (style.aura != 0) {
             aura(brush, style.aura, pulse(time, 0.15, 0.25, last() + 0.35, 0.25), time);
         }
-        if (style == Style.RAGE || style == Style.THRASH) {
+        if (style == Style.RAGE || style == Style.THRASH || style == Style.RAGING_FURY) {
             // La veine qui gonfle au coin de la tête
             double shown = pulse(time, 0.2, 0.12, last() + 0.3, 0.15);
             Vec3 head = brush.closer(brush.slide(shown(attacker, 1.02, brush), 0.4 * bulk, 0.35 * breath), 0.5 * bulk);
