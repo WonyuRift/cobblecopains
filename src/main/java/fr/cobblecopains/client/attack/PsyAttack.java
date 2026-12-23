@@ -7,8 +7,6 @@ import net.minecraft.world.phys.Vec3;
 final class PsyAttack extends Attack {
     private static final int PINK = 0xFF70C8;
     private static final int VIOLET = 0xB080FF;
-    /** Frappe Psy : quand les éclats s'écrasent sur la cible, après leur arrivée. */
-    private static final float STRIKE = 0.4F;
 
     enum Style {
         /** Psyko : la cible est soulevée et secouée dans des anneaux roses. */
@@ -35,8 +33,6 @@ final class PsyAttack extends Attack {
         CONFUSION(0.6F),
         /** Vague Psy : des anneaux roses et bleus ondulent jusqu'à la cible. */
         PSYWAVE(0.5F),
-        /** Frappe Psy : des éclats d'esprit apparaissent autour de la cible, tournent, puis s'écrasent sur elle. */
-        PSYSTRIKE(0.9F),
         /** Permuforce : deux boules rouges se croisent, l'attaque s'échange. */
         POWER_SWAP(0.7F),
         /** Permugarde : deux boules bleues se croisent, la défense s'échange. */
@@ -60,7 +56,6 @@ final class PsyAttack extends Attack {
 
     private final Style style;
     private boolean done;
-    private boolean struck;
 
     PsyAttack(Setup setup, Style style) {
         super(setup);
@@ -140,19 +135,6 @@ final class PsyAttack extends Attack {
                     shiver(0.02);
                 }
             }
-            case PSYSTRIKE -> {
-                if (!struck && since >= STRIKE) {
-                    struck = true;
-                    burst(spot(), 0xE8B8FF, (hit ? 1.5 : 0.8) * power);
-                    if (hit) {
-                        knock(0.25);
-                        Shake.at(spot(), 1);
-                    }
-                }
-                if (hit && since > STRIKE && since < STRIKE + 0.3) {
-                    shiver(0.04);
-                }
-            }
             case TRANSFORM -> {
                 if (hit && since < 0.4 && random.nextInt(2) == 0) {
                     Vec3 at = body(attacker, between(0, 1)).add(anywhere(-1).multiply(1, 0, 1).scale(girth(attacker)));
@@ -213,7 +195,6 @@ final class PsyAttack extends Attack {
                 }
             }
             // Les éclats de Frappe Psy apparaissent autour de la cible
-            case PSYSTRIKE -> burst(spot(), VIOLET, 0.7 * power);
             case POWER_SWAP, GUARD_SWAP, SKILL_SWAP -> {
                 burst(body(attacker, 0.5), swapTint(), 0.9 * breath);
                 burst(spot(), swapTint(), 0.9 * power);
@@ -267,7 +248,6 @@ final class PsyAttack extends Attack {
             case PSYCH_UP -> psychUp(brush, time);
             case CONFUSION -> confusion(brush, time);
             case PSYWAVE -> psywave(brush, time);
-            case PSYSTRIKE -> psystrike(brush, time);
             case DISABLE -> disable(brush, time);
             case TRANSFORM -> transform(brush, time);
         }
@@ -520,40 +500,6 @@ final class PsyAttack extends Attack {
             Vec3 middle = hit ? shown(target, 0.5, brush) : spot();
             double far = hit ? girth(target) : 0.5;
             brush.bright().color(0x80A8FF, 0.35 * held).sprite(Ink.GLOW, 0, brush.closer(middle, far * 0.6), far * 2.6, 0);
-        }
-    }
-
-    /** Frappe Psy : des éclats apparaissent autour de la cible, tournent, puis s'écrasent sur elle. */
-    private void psystrike(Brush brush, float time) {
-        waves(brush, time, VIOLET);
-        double since = time - arrive();
-        if (since < 0 || time > end()) {
-            return;
-        }
-        Vec3 middle = hit ? shown(target, 0.5, brush) : spot();
-        double far = (hit ? girth(target) : 0.5) * 1.6 + 0.5 * power;
-        if (since < STRIKE) {
-            double shown = ease(since / 0.15);
-            double closing = ease((since - STRIKE + 0.12) / 0.12);
-            for (int i = 0; i < 8; i++) {
-                double angle = Math.PI * 2 * i / 8 + since * 5;
-                double radius = far * (1 - closing);
-                Vec3 at = middle.add(Math.cos(angle) * radius, (i % 2 == 0 ? 0.4 : -0.3) * power * (1 - closing), Math.sin(angle) * radius);
-                int rgb = i % 2 == 0 ? PINK : 0x8CB0FF;
-                brush.bright().color(rgb, 0.6 * shown).sprite(Ink.GLOW, 0, at, 0.9 * power, 0);
-                brush.color(Limb.mix(rgb, 0xFFFFFF, 0.5), shown).bubble(Ink.BEAM_CORE, at, 0.13 * power, 0.13 * power, 1, 2, time * 3 + i);
-                brush.color(0xFFFFFF, shown).sprite(Ink.FLASH, 0, at, 0.35 * power, time * 8 + i);
-            }
-            return;
-        }
-        // Le choc : des anneaux qui s'ouvrent dans tous les sens
-        double blast = pulse(time, arrive() + STRIKE, 0.04, end(), 0.3);
-        double grown = ease((since - STRIKE) / 0.35);
-        brush.bright().color(VIOLET, 0.35 * blast).sprite(Ink.GLOW, 0, brush.closer(middle, far * 0.4), far * 2.2, 0);
-        for (int k = 0; k < 3; k++) {
-            double tilt = k * 1.05;
-            Vec3 a = new Vec3(Math.cos(tilt), 0, Math.sin(tilt));
-            brush.color(k == 1 ? PINK : 0xB0C8FF, 0.85 * blast * (1 - grown)).hoop(Ink.BEAM, middle, a, new Vec3(0, 1, 0), far * (0.3 + 0.9 * grown), 0.05 * power, 1.5, time * 4);
         }
     }
 

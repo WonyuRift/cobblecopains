@@ -12,6 +12,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.client.Minecraft;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -296,6 +297,74 @@ abstract class Attack {
             double angle = Math.PI * 2 * i / count + between(-0.2, 0.2);
             Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
             add(smoke(Look.NORMAL, ground.add(out.scale(radius * 0.6)).add(0, 0.12, 0), random.nextInt(10, 18)).speed(out.scale(0.09 * radius)).fall(-0.001, 0.85).size(0.3 * power, 0.7 * power));
+        }
+    }
+
+    // Pour les attaques très puissantes et les attaques signature
+
+    /** Le monde prend une teinte, ou s'assombrit. Seule la cible principale le fait. */
+    protected final void dim(Brush brush, int rgb, double alpha) {
+        if (lead) {
+            brush.veil(rgb, alpha);
+        }
+    }
+
+    /** Un éclair sur tout l'écran. Rien si le joueur a demandé à Minecraft de cacher les éclairs. */
+    protected final void flash(Brush brush, int rgb, double alpha) {
+        if (lead && !Minecraft.getInstance().options.hideLightningFlash().get()) {
+            brush.veil(rgb, alpha);
+        }
+    }
+
+    /** Une onde de choc qui balaie le sol. {@code done} va de 0 à 1. */
+    protected final void shockwave(Brush brush, Vec3 ground, double done, double reach, int rgb) {
+        if (done > 0 && done < 1) {
+            double far = reach * ease(0.25 + 0.75 * done);
+            brush.bright().color(rgb, 0.9 * (1 - done)).band(Ink.HALO, ground.add(0, 0.05, 0), far, far * 1.06, 0.5 * power * (1 - 0.5 * done), 10, 0);
+        }
+    }
+
+    /** Des fissures qui partent d'un point du sol en suivant le terrain. Elles se dessinent avec {@link #glowCracks}. */
+    protected final List<Vec3[]> cracks(Vec3 ground, int count, double length) {
+        List<Vec3[]> all = new ArrayList<>();
+        for (int k = 0; k < count; k++) {
+            double angle = Math.PI * 2 * k / count + between(-0.3, 0.3);
+            Vec3 way = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+            Vec3 across = new Vec3(-way.z, 0, way.x);
+            double far = length * between(0.6, 1.1);
+            Vec3[] path = new Vec3[7];
+            for (int i = 0; i < path.length; i++) {
+                Vec3 at = ground.add(way.scale(far * i / (path.length - 1))).add(across.scale(i == 0 ? 0 : between(-0.12, 0.12) * length));
+                path[i] = new Vec3(at.x, groundBelow(level, at.add(0, 1, 0)) + 0.04, at.z);
+            }
+            all.add(path);
+        }
+        return all;
+    }
+
+    /** Les fissures brillent. {@code grown} : jusqu'où elles sont allées, de 0 à 1. */
+    protected static void glowCracks(Brush brush, List<Vec3[]> cracks, double grown, double shown, int rgb, double width) {
+        if (shown <= 0.01) {
+            return;
+        }
+        for (Vec3[] crack : cracks) {
+            Vec3[] path = java.util.Arrays.copyOf(crack, Math.max(2, (int) Math.ceil(crack.length * Math.min(1, grown))));
+            double[] wide = new double[path.length];
+            double[] thin = new double[path.length];
+            for (int i = 0; i < path.length; i++) {
+                wide[i] = width * (1 - 0.6 * i / path.length);
+                thin[i] = wide[i] * 0.35;
+            }
+            brush.bright().color(rgb, 0.55 * shown).tube(Ink.HALO, path, wide, 6, 1, 0);
+            brush.color(0xFFFFFF, 0.9 * shown).tube(Ink.HALO, path, thin, 5, 1, 0);
+        }
+    }
+
+    /** Le sol éclate : des pierres volent puis retombent. */
+    protected final void debris(Vec3 ground, int count, double speed) {
+        for (int i = 0; i < count; i++) {
+            add(Bit.cube(Ink.ROCK_CUBE, ground.add(anywhere(0).scale(0.4)), random.nextInt(22, 38), random).speed(anywhere(0.35).scale(between(0.4, 1) * speed))
+                    .fall(0.035, 0.97).floor(ground.y + 0.05).lit().size(between(0.12, 0.26) * power, 0.08));
         }
     }
 

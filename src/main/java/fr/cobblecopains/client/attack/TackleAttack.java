@@ -40,8 +40,6 @@ final class TackleAttack extends RushAttack {
         RETALIATE(Look.NORMAL, Ink.WIND, 0xFFD8B8, 1.8),
         /** Il charge, une immense corne en avant. */
         MEGAHORN(Look.BUG, Ink.WIND, 0xD8FF90, 2),
-        /** Toute sa force d'un coup, dans une aura sombre. Il doit ensuite se reposer. */
-        GIGA_IMPACT(Look.DARK, Ink.WIND, 0xD8B8FF, 1.9),
         /** Feinte : il disparaît dans l'ombre et frappe de près sans qu'on le voie venir. */
         FEINT_ATTACK(Look.DARK, Ink.WIND, 0x9080B0, 1.4),
         /** Ombre Portée : il se glisse au ras du sol comme une ombre, et l'ombre frappe. */
@@ -422,11 +420,6 @@ final class TackleAttack extends RushAttack {
                 add(smoke(Look.DARK, at, random.nextInt(10, 18)).speed(anywhere(0).scale(0.08)).size(0.4 * power, 0.9 * power));
             }
         }
-        if (style == Style.GIGA_IMPACT) {
-            burst(at, 0xA060F0, 2.2 * power);
-            Shake.at(at, 1.5);
-            dust(ground, 1.2 * power, 16);
-        }
         if (style == Style.MEGAHORN) {
             burst(at, 0xC8F060, 1.6 * power);
             add(Bit.sprite(Ink.SLASH, at, 7, random).turn(1.57).color(0xF0FFD0, 1).size(1.6 * power, 2.6 * power));
@@ -510,9 +503,6 @@ final class TackleAttack extends RushAttack {
         if (style == Style.RETALIATE) {
             aura(brush, 0xFF8A50, pulse(time, 0.2, 0.3, strike() + 0.1, 0.15), time);
         }
-        if (style == Style.GIGA_IMPACT) {
-            aura(brush, 0x8040D0, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
-        }
         if (style == Style.DRAGON_RUSH) {
             aura(brush, 0x9A6CFF, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
         }
@@ -571,7 +561,7 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.FLAME_CHARGE) {
             rings(brush, time);
-        } else if ((style == Style.DOUBLE_EDGE || style == Style.RETALIATE || style == Style.GIGA_IMPACT) && hit) {
+        } else if ((style == Style.DOUBLE_EDGE || style == Style.RETALIATE) && hit) {
             edges(brush, time);
         }
         if (style == Style.QUICK_ATTACK || style == Style.EXTREME_SPEED) {

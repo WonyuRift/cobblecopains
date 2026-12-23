@@ -208,7 +208,7 @@ public final class ClientAttacks {
         KINDS.put("needle_arm", setup -> new PunchAttack(setup, PunchAttack.Style.NEEDLE_ARM));
         KINDS.put("belly_drum", setup -> new MindAttack(setup, MindAttack.Style.BELLY_DRUM));
         KINDS.put("spiky_shield", setup -> new GuardAttack(setup, GuardAttack.Style.SPIKY_SHIELD));
-        KINDS.put("giga_impact", setup -> new TackleAttack(setup, TackleAttack.Style.GIGA_IMPACT));
+        KINDS.put("giga_impact", setup -> new GigaImpactAttack(setup));
         KINDS.put("howl", setup -> new MindAttack(setup, MindAttack.Style.HOWL));
         KINDS.put("psybeam", setup -> new StreamAttack(setup, StreamAttack.Style.PSYBEAM));
         KINDS.put("lucky_chant", setup -> new GuardAttack(setup, GuardAttack.Style.LUCKY_CHANT));
@@ -335,13 +335,13 @@ public final class ClientAttacks {
         KINDS.put("waterfall", setup -> new TackleAttack(setup, TackleAttack.Style.WATERFALL));
         KINDS.put("dragon_dance", setup -> new MindAttack(setup, MindAttack.Style.DRAGON_DANCE));
         KINDS.put("splash", setup -> new MindAttack(setup, MindAttack.Style.SPLASH));
-        KINDS.put("hyper_beam", setup -> new StreamAttack(setup, StreamAttack.Style.HYPER_BEAM));
+        KINDS.put("hyper_beam", setup -> new HyperBeamAttack(setup));
         KINDS.put("roost", setup -> new CareAttack(setup, CareAttack.Style.ROOST));
         KINDS.put("dragon_tail", setup -> new SlashAttack(setup, SlashAttack.Style.DRAGON_TAIL));
         // Les familles de Mewtwo et de Mew
         KINDS.put("confusion", setup -> new PsyAttack(setup, PsyAttack.Style.CONFUSION));
         KINDS.put("psywave", setup -> new PsyAttack(setup, PsyAttack.Style.PSYWAVE));
-        KINDS.put("psystrike", setup -> new PsyAttack(setup, PsyAttack.Style.PSYSTRIKE));
+        KINDS.put("psystrike", setup -> new PsystrikeAttack(setup));
         KINDS.put("power_swap", setup -> new PsyAttack(setup, PsyAttack.Style.POWER_SWAP));
         KINDS.put("guard_swap", setup -> new PsyAttack(setup, PsyAttack.Style.GUARD_SWAP));
         KINDS.put("disable", setup -> new PsyAttack(setup, PsyAttack.Style.DISABLE));
