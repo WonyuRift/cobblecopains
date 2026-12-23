@@ -2,7 +2,7 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Les taquineries : provoquer, tourmenter, charmer, se vanter. La cible s'énerve, se trouble ou fond. */
+/** Les taquineries : provoquer, tourmenter, charmer, se vanter, applaudir. La cible s'énerve, se trouble, fond ou recommence. */
 final class TeaseAttack extends Attack {
     private static final float SHOW = 1.1F;
     private static final int HEARTS = 5;
@@ -16,7 +16,9 @@ final class TeaseAttack extends Attack {
         /** Charme : un clin d'œil, des cœurs volent vers la cible. */
         CHARM,
         /** Vantardise : il se pavane, la cible rougit de colère puis voit des étoiles. */
-        SWAGGER
+        SWAGGER,
+        /** Encore : il applaudit, un projecteur s'allume sur la cible, qui doit recommencer. */
+        ENCORE
     }
 
     private final Style style;
@@ -62,6 +64,15 @@ final class TeaseAttack extends Attack {
                         add(Bit.sprite(Ink.FLASH, body(attacker, between(0.3, 1)).add(anywhere(-1).scale(girth(attacker) * 0.8)), 8, random).color(0xFFE070, 1).size(0.5 * breath, 0.05));
                     }
                 }
+                case ENCORE -> {
+                    // Il sautille en applaudissant
+                    Nudge.move(attacker, new Vec3(0, 0.12 * breath * Math.abs(Math.sin((time - 0.2) * 12)) * acting, 0));
+                    if ((int) (time * 20) % 4 == 0 && time < reach()) {
+                        Vec3 hands = body(attacker, 0.6).add(forward.scale(attacker.getBbWidth() * 0.5 + 0.15 * breath));
+                        add(Bit.sprite(Ink.FLASH, hands, 4, random).color(0xFFF0A0, 1).size(0.5 * breath, 0.1));
+                        add(Bit.sprite(Ink.STAR, hands, 14, random).speed(anywhere(0.2).scale(0.06)).fall(0.004, 0.92).color(0xFFE070, 1).size(0.22 * breath, 0.08));
+                    }
+                }
                 default -> { }
             }
         }
@@ -76,6 +87,7 @@ final class TeaseAttack extends Attack {
                     case TAUNT, SWAGGER -> 0xFF5040;
                     case TORMENT -> 0xA060E0;
                     case CHARM -> 0xFF90C8;
+                    case ENCORE -> 0xFFE070;
                 }, 1.1 * power);
             }
         }
@@ -95,6 +107,12 @@ final class TeaseAttack extends Attack {
                 }
             }
             case TORMENT -> add(smoke(Look.DARK, spot.subtract(0, 0.3 * target.getBbHeight(), 0), 18).speed(new Vec3(0, 0.03, 0)).whirl(body(target, 0), 0.1).size(0.4 * power, 0.9 * power));
+            case ENCORE -> {
+                // Des étoiles dorées tournent autour d'elle : elle va recommencer
+                if (random.nextInt(2) == 0) {
+                    add(Bit.sprite(Ink.STAR, spot, 16, random).speed(new Vec3(0, 0.03, 0)).whirl(body(target, 0), 0.25).color(0xFFE070, 1).size(0.28 * power, 0.1));
+                }
+            }
             case CHARM -> {
                 // Son attaque fond : des étincelles roses tombent
                 Vec3 low = body(target, between(0.6, 1.1)).add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
@@ -109,6 +127,7 @@ final class TeaseAttack extends Attack {
             case TAUNT -> anger(brush, time, 0xFFFFFF);
             case TORMENT -> torment(brush, time);
             case CHARM -> charm(brush, time);
+            case ENCORE -> encore(brush, time);
             case SWAGGER -> {
                 if (hit) {
                     double red = pulse(time, reach(), 0.1, reach() + 0.5, 0.25);
@@ -199,6 +218,34 @@ final class TeaseAttack extends Attack {
                 }
                 Vec3 at = brush.closer(brush.slide(head, (k - 1) * 0.55 * girth(target), (0.25 + 0.2 * since) * power), girth(target) * 0.6);
                 heart(brush, at, (0.35 + 0.06 * k) * power * shown, 0.25F * (k - 1));
+            }
+        }
+    }
+
+    /** Encore : un projecteur tombe sur la cible, et une boucle dorée tourne autour d'elle. */
+    private void encore(Brush brush, float time) {
+        double light = pulse(time, reach() - 0.1, 0.12, end(), 0.25);
+        if (light <= 0) {
+            return;
+        }
+        Vec3 feet = hit ? shown(target, 0, brush) : ground(aim());
+        double far = hit ? girth(target) : 0.5 * power;
+        double tall = (hit ? target.getBbHeight() : 0.5) + 2.2 * power;
+        int steps = 6;
+        Vec3[] path = new Vec3[steps + 1];
+        double[] radius = new double[steps + 1];
+        for (int i = 0; i <= steps; i++) {
+            double part = (double) i / steps;
+            path[i] = feet.add(0, tall * (1 - part), 0);
+            radius[i] = far * (0.25 + 0.95 * part) * light;
+        }
+        brush.bright().color(0xFFF0B0, 0.25 * light).tube(Ink.HALO, path, radius, 12, 3, -time);
+        brush.color(0xFFF6D0, 0.6 * light).band(Ink.BEAM, feet.add(0, 0.04, 0), far * 1.15, far * 1.25, 0.08 * power, 8, time);
+        if (hit) {
+            double size = far * 1.1;
+            for (int i = 0; i < 2; i++) {
+                double level = target.getBbHeight() * (0.35 + 0.4 * i) + 0.08 * Math.sin(time * 6 + i);
+                brush.color(0xFFE070, 0.8 * light).hoop(Ink.BEAM, feet.add(0, level, 0), forward, side, size, 0.05 * power, 1, time * (i == 0 ? 5 : -5));
             }
         }
     }

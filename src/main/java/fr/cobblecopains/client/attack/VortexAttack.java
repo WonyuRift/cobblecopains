@@ -4,7 +4,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Danse Flammes, Feu d'Enfer et Siphon : le feu ou l'eau entoure la cible en tournant, ou le feu jaillit du sol sous elle. */
+/** Danse Flammes, Feu d'Enfer, Siphon et Phytomixeur : le feu, l'eau ou les feuilles entourent la cible en tournant, ou le feu jaillit du sol sous elle. */
 final class VortexAttack extends Attack {
     private static final float DURATION = 1.15F;
 
@@ -13,12 +13,15 @@ final class VortexAttack extends Attack {
         /** Feu d'Enfer : une colonne qui explose, au lieu d'anneaux. */
         INFERNO,
         /** Siphon : un tourbillon d'eau en entonnoir. */
-        WHIRLPOOL
+        WHIRLPOOL,
+        /** Phytomixeur : une tornade de vent et de feuilles. */
+        LEAF_TORNADO
     }
 
     private final Style style;
     private final boolean pillar;
     private final boolean water;
+    private final boolean leaf;
     private final Look look;
     private Vec3 feet;
     private boolean lit;
@@ -29,7 +32,8 @@ final class VortexAttack extends Attack {
         this.style = style;
         this.pillar = style == Style.INFERNO;
         this.water = style == Style.WHIRLPOOL;
-        this.look = water ? Look.WATER : Look.FIRE;
+        this.leaf = style == Style.LEAF_TORNADO;
+        this.look = water ? Look.WATER : leaf ? Look.GRASS : Look.FIRE;
     }
 
     /** Quand le feu se referme sur la cible. */
@@ -47,7 +51,7 @@ final class VortexAttack extends Attack {
     }
 
     private double height() {
-        return pillar ? target.getBbHeight() + 2.4 * power : target.getBbHeight() * (water ? 1.1 : 0.9) + 0.5 * power;
+        return pillar ? target.getBbHeight() + 2.4 * power : leaf ? target.getBbHeight() * 1.2 + 0.7 * power : target.getBbHeight() * (water ? 1.1 : 0.9) + 0.5 * power;
     }
 
     @Override
@@ -73,6 +77,9 @@ final class VortexAttack extends Attack {
                 if (water) {
                     add(puff(Look.WATER, at.add(0, 0.1, 0), random.nextInt(10, 16)).speed(new Vec3(0, 0.06, 0)).size(0.5 * power, 0.2 * power));
                     add(Bit.sprite(Ink.BUBBLE, at.add(0, 0.2, 0), 14, random).speed(new Vec3(0, 0.04, 0)).size(0.2 * power, 0.08));
+                } else if (leaf) {
+                    add(Bit.flat(Ink.LEAF, at.add(0, 0.15, 0), random.nextInt(12, 18), random).speed(new Vec3(0, 0.05, 0)).whirl(at, 0.4).lit().size(0.3 * power, 0.2 * power));
+                    add(smoke(Look.WIND, at.add(0, 0.1, 0), 10).size(0.3 * power, 0.6 * power));
                 } else {
                     add(Bit.fire(Ink.FLAME, at, random.nextInt(12, 20), random).size(between(0.6, 1) * power, 0.2 * power));
                 }
@@ -88,10 +95,12 @@ final class VortexAttack extends Attack {
                 dust(feet, radius() * 1.3, 14);
             } else {
                 knock(0.12);
-                add(water ? new Mark(level, Ink.PUDDLE, null, feet, radius() * 1.5, 10, 80) : new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, feet, radius() * 1.4, 10, 80));
+                if (!leaf) {
+                    add(water ? new Mark(level, Ink.PUDDLE, null, feet, radius() * 1.5, 10, 80) : new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, feet, radius() * 1.4, 10, 80));
+                }
             }
-            if (water) {
-                scatter(Look.WATER, feet.add(0, 0.3, 0), 12, 0.2 * power, 0.2 * power);
+            if (water || leaf) {
+                scatter(look, feet.add(0, 0.3, 0), 12, 0.2 * power, 0.2 * power);
             } else {
                 fires(Ink.FLAME, feet, radius() * 1.15, pillar ? 14 : 9);
             }
@@ -104,7 +113,18 @@ final class VortexAttack extends Attack {
             Vec3 spot = feet.add(Math.cos(angle) * far, between(0, pillar ? 0.4 : 1) * height(), Math.sin(angle) * far);
             add(puff(look, spot, random.nextInt(9, 16)).speed(new Vec3(0, pillar ? 0.22 : 0.05, 0)).whirl(feet, water ? 0.5 : 0.35).size(0.8 * power, 0.2 * power));
         }
+        for (int i = 0; leaf && i < 3; i++) {
+            double angle = between(0, Math.PI * 2);
+            double far = radius() * between(0.7, 1.2);
+            Vec3 spot = feet.add(Math.cos(angle) * far, between(0, 1) * height(), Math.sin(angle) * far);
+            add(Bit.flat(Ink.LEAF, spot, random.nextInt(14, 22), random).speed(new Vec3(0, 0.06, 0)).whirl(feet, 0.5).lit().size(0.32 * power, 0.24 * power));
+        }
         Vec3 top = feet.add(0, height(), 0);
+        if (leaf) {
+            // Du vent clair, pas de fumée
+            add(smoke(Look.WIND, top.add(anywhere(-0.2).scale(radius() * 0.5)), 16).speed(new Vec3(0, 0.05, 0)).whirl(feet, 0.1).color(0xF0FFE8, 0.6).size(0.4 * power, 0.9 * power));
+            return;
+        }
         add(smoke(look, top.add(anywhere(-0.2).scale(radius() * 0.6)), 24).speed(new Vec3(0, 0.06, 0)).whirl(feet, 0.1).size(0.6 * power, 1.4 * power));
     }
 
@@ -115,7 +135,15 @@ final class VortexAttack extends Attack {
             Vec3 mouth = mouth();
             double size = grown * breath;
             brush.bright().color(look.glow, grown * 0.8).sprite(Ink.GLOW, 0, mouth, 1.6 * size, 0);
-            if (water) {
+            if (leaf) {
+                // Des feuilles tournent devant sa bouche
+                for (int i = 0; i < 4; i++) {
+                    double angle = time * 10 + i * Math.PI / 2;
+                    Vec3 spot = mouth.add(side.scale(Math.cos(angle) * 0.4 * size)).add(0, Math.sin(angle) * 0.4 * size, 0);
+                    brush.litAt(spot).color(0xFFFFFF, 1).tumbling(Ink.LEAF, spot, 0.3 * size, new Quaternionf().rotationXYZ(1.3F, 0, (float) angle * 2));
+                }
+                brush.bright().color(0xE8FFD0, 0.8 * grown).band(Ink.WIND, mouth.subtract(0, 0.2 * size, 0), 0.25 * size, 0.45 * size, 0.4 * size, 2, time * 8);
+            } else if (water) {
                 brush.color(0xFFFFFF, 1).cube(Ink.WATER_CUBE, mouth, 0.3 * size, new Quaternionf().rotationXYZ(time * 7, time * 9, 0));
                 brush.color(0xFFFFFF, 0.9).bubble(Ink.STREAM, mouth, 0.4 * size, 0.4 * size, 1, 2, time * 4);
             } else {
@@ -127,7 +155,7 @@ final class VortexAttack extends Attack {
         if (shown <= 0) {
             return;
         }
-        brush.bright().color(look.glow, (water ? 0.3 : 0.45) * shown).sprite(Ink.GLOW, 0, feet.add(0, height() * 0.4, 0), radius() * (pillar ? 3.8 : 3.2), 0);
+        brush.bright().color(look.glow, (water || leaf ? 0.3 : 0.45) * shown).sprite(Ink.GLOW, 0, feet.add(0, height() * 0.4, 0), radius() * (pillar ? 3.8 : 3.2), 0);
         if (pillar) {
             column(brush, time, shown);
         } else {
@@ -138,26 +166,35 @@ final class VortexAttack extends Attack {
     /** Des anneaux qui montent et descendent autour de la cible. L'eau tourne plus vite et s'évase vers le haut. */
     private void rings(Brush brush, float time, double shown) {
         int steps = 20;
-        int count = water ? 4 : 3;
-        Ink core = water ? Ink.STREAM_CORE : Ink.FIRE_CORE;
-        Ink jacket = water ? Ink.STREAM : Ink.FIRE_STREAM;
+        boolean funnel = water || leaf;
+        int count = funnel ? 4 : 3;
+        Ink core = water ? Ink.STREAM_CORE : leaf ? Ink.WIND : Ink.FIRE_CORE;
+        Ink jacket = water ? Ink.STREAM : leaf ? Ink.HALO : Ink.FIRE_STREAM;
         for (int ring = 0; ring < count; ring++) {
             Vec3[] path = new Vec3[steps + 1];
             double[] thick = new double[steps + 1];
-            double level = height() * (water ? 0.08 + 0.3 * ring : 0.15 + 0.35 * ring);
-            double open = water ? 0.8 + 0.22 * ring : 1;
+            double level = height() * (funnel ? 0.08 + 0.3 * ring : 0.15 + 0.35 * ring);
+            double open = funnel ? 0.8 + 0.22 * ring : 1;
             for (int i = 0; i <= steps; i++) {
-                double angle = Math.PI * 2 * i / steps + time * (water ? 10 + 2 * ring : 7 + ring);
+                double angle = Math.PI * 2 * i / steps + time * (funnel ? 10 + 2 * ring : 7 + ring);
                 double far = radius() * open * (1 + 0.12 * Math.sin(angle * 2 + ring));
                 path[i] = feet.add(Math.cos(angle) * far, level + 0.22 * power * Math.sin(angle + ring * 2), Math.sin(angle) * far);
                 // La tête de l'anneau est épaisse, sa queue se referme dessus
                 thick[i] = 0.2 * power * shown * (0.35 + 0.65 * Math.sin(Math.PI * i / steps));
             }
-            brush.color(0xFFFFFF, 1).tube(core, path, thick, 6, 1.6, -time * 4);
+            brush.color(leaf ? 0xF0FFE0 : 0xFFFFFF, leaf ? 0.9 : 1).tube(core, path, thick, 6, 1.6, -time * 4);
             for (int i = 0; i <= steps; i++) {
                 thick[i] *= 1.6;
             }
-            brush.color(0xFFFFFF, 0.8).tube(jacket, path, thick, 6, 1.8, -time * 5);
+            brush.color(leaf ? 0x9CE070 : 0xFFFFFF, leaf ? 0.6 : 0.8).tube(jacket, path, thick, 6, 1.8, -time * 5);
+            for (int i = 2; leaf && i < steps; i += 4) {
+                // Les feuilles emportées par le vent
+                brush.litAt(path[i]).color(0xFFFFFF, 1).tumbling(Ink.LEAF, path[i], 0.3 * power, new Quaternionf().rotationXYZ(time * 6 + i, time * 4 + ring, 0));
+                brush.bright();
+            }
+        }
+        if (leaf) {
+            brush.color(0xE8FFD0, 0.6 * shown).band(Ink.WIND, feet.add(0, 0.02, 0), radius() * 0.7, radius() * 1.1, 0.4 * power, 4, time * 6);
         }
         if (water) {
             // L'écume au pied du tourbillon

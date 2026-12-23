@@ -34,7 +34,9 @@ final class PunchAttack extends RushAttack {
         PUNISHMENT(Look.DARK, 0x6A48A0, Limb.HAND, Move.SIDE, 1, 0, 1.25, 1.4),
         FURY_ATTACK(Look.NORMAL, 0xFFD890, Limb.BEAK, Move.STRAIGHT, 3, 0.15F, 0.8, 0.8),
         /** Un marteau de bûches qui s'abat sur la cible. L'attaquant se blesse aussi. */
-        WOOD_HAMMER(Look.GRASS, 0xFFFFFF, Limb.HAMMER, Move.DROP, 1, 0, 1.5, 1.9);
+        WOOD_HAMMER(Look.GRASS, 0xFFFFFF, Limb.HAMMER, Move.DROP, 1, 0, 1.5, 1.9),
+        /** Des coups de paume, très vite, l'un après l'autre. */
+        ARM_THRUST(Look.FIGHT, 0xFFD8A8, Limb.HAND, Move.STRAIGHT, 4, 0.11F, 0.95, 0.85);
 
         private final Look look;
         private final int tint;

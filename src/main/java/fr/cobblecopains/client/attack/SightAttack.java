@@ -2,12 +2,17 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Clairvoyance et Détection : un grand œil perce la cible à jour, ou le regard de l'attaquant s'aiguise et il esquive. */
+/** Clairvoyance, Détection et Flair : un grand œil perce la cible à jour, le regard de l'attaquant s'aiguise, ou il la flaire. */
 final class SightAttack extends Attack {
     private static final float SHOW = 0.9F;
     private static final int TINT = 0xC890FF;
+    private static final int SCENT = 0xFFE49A;
 
-    enum Style { FORESIGHT, DETECT }
+    enum Style {
+        FORESIGHT, DETECT,
+        /** Flair : il renifle, l'odeur de la cible vient à lui, puis il la passe au crible. */
+        ODOR_SLEUTH
+    }
 
     private final Style style;
     private boolean seen;
@@ -51,14 +56,28 @@ final class SightAttack extends Attack {
             }
             return;
         }
-        if (time > 0.3F && time < charge) {
+        boolean smell = style == Style.ODOR_SLEUTH;
+        if (smell) {
+            // Il renifle, le museau en avant
+            if (lead && time > 0.2F && time < arrival()) {
+                Nudge.tilt(attacker, side.reverse(), 9 + 5 * Math.sin(time * 26) * pulse(time, 0.3, 0.1, arrival(), 0.1));
+            }
+            if (hit && time > 0.3F && time < arrival()) {
+                // L'odeur de la cible file jusqu'à son nez
+                Vec3 from = body(target, between(0.3, 0.9)).add(anywhere(-1).scale(girth(target) * 0.4));
+                add(Bit.sprite(Ink.PUFF, from, 22, random).speed(mouth().subtract(from).scale(1 / 22.0)).fall(0, 1).color(SCENT, 0.5).lit().size(0.25 * power, 0.1 * breath));
+            }
+        } else if (time > 0.3F && time < charge) {
             Vec3 away = anywhere(-0.5).scale(between(0.6, 1.1) * breath);
             add(Bit.sprite(Ink.SPARK, eye().add(away), 9, random).speed(away.scale(-1 / 9.5)).color(TINT, 1).size(0.3 * breath, 0.1));
         }
         if (!seen && time >= arrival()) {
             seen = true;
+            if (smell && lead) {
+                burst(mouth(), SCENT, 0.4 * breath);
+            }
             if (hit) {
-                burst(body(target, 0.5), TINT, 0.9 * power);
+                burst(body(target, 0.5), smell ? SCENT : TINT, 0.9 * power);
                 knock(0.05);
             }
         }
@@ -69,11 +88,37 @@ final class SightAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
-        if (style == Style.DETECT) {
-            detect(brush, time);
-        } else {
-            foresight(brush, time);
+        switch (style) {
+            case DETECT -> detect(brush, time);
+            case FORESIGHT -> foresight(brush, time);
+            case ODOR_SLEUTH -> sleuth(brush, time);
         }
+    }
+
+    /** Flair : une traînée d'odeur ondule de la cible à son nez, puis il la passe au crible. */
+    private void sleuth(Brush brush, float time) {
+        Vec3 nose = mouth();
+        Vec3 from = hit ? body(target, 0.6) : aim();
+        double shown = pulse(time, 0.3, 0.25, arrival() + 0.1, 0.2);
+        if (shown > 0) {
+            int steps = 14;
+            Vec3[] path = new Vec3[steps + 1];
+            double[] radius = new double[steps + 1];
+            for (int i = 0; i <= steps; i++) {
+                double part = (double) i / steps;
+                double wave = Math.sin(part * Math.PI * 3 - time * 9) * Math.sin(Math.PI * part);
+                path[i] = from.lerp(nose, part).add(side.scale(0.3 * power * wave)).add(0, 0.15 * power * Math.cos(part * Math.PI * 2 - time * 7), 0);
+                radius[i] = (0.25 * power * (1 - part) + 0.06 * breath) * shown;
+            }
+            brush.bright().color(SCENT, 0.45 * shown).tube(Ink.WIND, path, radius, 8, 1.2, time * 6, 2, time);
+            brush.color(0xFFF6D8, 0.3 * shown).tube(Ink.HALO, path, radius, 8, 2, time * 4);
+        }
+        // Il a trouvé : un éclair au bout du nez
+        double found = pulse(time, arrival(), 0.06, arrival() + 0.3, 0.15);
+        if (lead && found > 0) {
+            brush.bright().color(0xFFFFFF, found).sprite(Ink.FLASH, 0, brush.closer(nose, 0.3 * breath), 0.9 * breath * found, time * 5);
+        }
+        scan(brush, time, SCENT);
     }
 
     private void foresight(Brush brush, float time) {
@@ -102,17 +147,21 @@ final class SightAttack extends Attack {
             brush.bright().color(TINT, 0.35).tube(Ink.HALO, path, radius, 12, 2, -time * 4);
             brush.color(0xFFFFFF, 0.5).tube(Ink.BEAM, path, radius, 12, 2, -time * 6, 2, time);
         }
-        // Puis il la passe au crible, de haut en bas
+        scan(brush, time, TINT);
+    }
+
+    /** Il passe la cible au crible, de haut en bas. */
+    private void scan(Brush brush, float time, int tint) {
         double scan = hit ? pulse(time, arrival(), 0.12, end(), 0.2) : 0;
         if (scan > 0) {
             Vec3 feet = body(target, 0);
             double far = girth(target) * 1.05;
             double level = target.getBbHeight() * (0.5 + 0.5 * Math.sin((time - arrival()) * 7));
-            brush.bright().color(TINT, 0.9 * scan).band(Ink.BEAM, feet.add(0, level, 0), far, far, 0.12 * power, 8, time);
+            brush.bright().color(tint, 0.9 * scan).band(Ink.BEAM, feet.add(0, level, 0), far, far, 0.12 * power, 8, time);
             brush.color(0xFFFFFF, 0.5 * scan).band(Ink.HALO, feet.add(0, level - 0.1 * power, 0), far * 1.02, far * 1.02, 0.3 * power, 8, 0);
             Vec3 middle = brush.closer(body(target, 0.5), girth(target));
             double size = girth(target) * 2.4 * (1.3 - 0.3 * ease((time - arrival()) / 0.25));
-            brush.color(TINT, 0.8 * scan).sprite(Ink.RING, 0, middle, size, time);
+            brush.color(tint, 0.8 * scan).sprite(Ink.RING, 0, middle, size, time);
             for (int i = 0; i < 4; i++) {
                 double angle = Math.PI / 4 + i * Math.PI / 2 + time * 1.5;
                 brush.color(0xFFFFFF, scan).sprite(Ink.SPARK, 0, brush.slide(middle, Math.cos(angle) * size * 0.45, Math.sin(angle) * size * 0.45), 0.3 * power, 0);

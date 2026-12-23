@@ -40,7 +40,7 @@ public final class ClientAttacks {
         KINDS.put("flame_wheel", setup -> new RollAttack(setup, RollAttack.Style.FLAME_WHEEL));
         KINDS.put("rollout", setup -> new RollAttack(setup, RollAttack.Style.ROLLOUT));
         KINDS.put("gyro_ball", setup -> new RollAttack(setup, RollAttack.Style.GYRO_BALL));
-        KINDS.put("body_slam", setup -> new SlamAttack(setup, false));
+        KINDS.put("body_slam", setup -> new SlamAttack(setup, SlamAttack.Style.BODY_SLAM));
         KINDS.put("rage", setup -> new FuryAttack(setup, FuryAttack.Style.RAGE));
         KINDS.put("thrash", setup -> new FuryAttack(setup, FuryAttack.Style.THRASH));
         KINDS.put("flail", setup -> new FuryAttack(setup, FuryAttack.Style.FLAIL));
@@ -77,7 +77,7 @@ public final class ClientAttacks {
         KINDS.put("pursuit", setup -> new TackleAttack(setup, TackleAttack.Style.PURSUIT));
         KINDS.put("brave_bird", setup -> new TackleAttack(setup, TackleAttack.Style.BRAVE_BIRD));
         KINDS.put("endeavor", setup -> new FuryAttack(setup, FuryAttack.Style.ENDEAVOR));
-        KINDS.put("bounce", setup -> new SlamAttack(setup, true));
+        KINDS.put("bounce", setup -> new SlamAttack(setup, SlamAttack.Style.BOUNCE));
         // Les projectiles
         KINDS.put("ember", EmberAttack::new);
         KINDS.put("flame_burst", setup -> new OrbAttack(setup, OrbAttack.Style.FLAME_BURST));
@@ -186,6 +186,23 @@ public final class ClientAttacks {
         KINDS.put("swagger", setup -> new TeaseAttack(setup, TeaseAttack.Style.SWAGGER));
         KINDS.put("aqua_jet", setup -> new TackleAttack(setup, TackleAttack.Style.AQUA_JET));
         KINDS.put("swords_dance", setup -> new MindAttack(setup, MindAttack.Style.SWORDS_DANCE));
+        KINDS.put("wrap", setup -> new BindAttack(setup, BindAttack.Style.WRAP));
+        KINDS.put("wring_out", setup -> new BindAttack(setup, BindAttack.Style.WRING_OUT));
+        KINDS.put("leaf_tornado", setup -> new VortexAttack(setup, VortexAttack.Style.LEAF_TORNADO));
+        KINDS.put("coil", setup -> new MindAttack(setup, MindAttack.Style.COIL));
+        KINDS.put("gastro_acid", setup -> new OrbAttack(setup, OrbAttack.Style.GASTRO_ACID));
+        KINDS.put("odor_sleuth", setup -> new SightAttack(setup, SightAttack.Style.ODOR_SLEUTH));
+        KINDS.put("endure", setup -> new MindAttack(setup, MindAttack.Style.ENDURE));
+        KINDS.put("smog", setup -> new OrbAttack(setup, OrbAttack.Style.SMOG));
+        KINDS.put("heat_crash", setup -> new SlamAttack(setup, SlamAttack.Style.HEAT_CRASH));
+        KINDS.put("head_smash", setup -> new TackleAttack(setup, TackleAttack.Style.HEAD_SMASH));
+        KINDS.put("roar", setup -> new TauntAttack(setup, TauntAttack.Style.ROAR));
+        KINDS.put("arm_thrust", setup -> new PunchAttack(setup, PunchAttack.Style.ARM_THRUST));
+        KINDS.put("soak", setup -> new StreamAttack(setup, StreamAttack.Style.SOAK));
+        KINDS.put("razor_shell", setup -> new SlashAttack(setup, SlashAttack.Style.RAZOR_SHELL));
+        KINDS.put("encore", setup -> new TeaseAttack(setup, TeaseAttack.Style.ENCORE));
+        KINDS.put("retaliate", setup -> new TackleAttack(setup, TackleAttack.Style.RETALIATE));
+        KINDS.put("megahorn", setup -> new TackleAttack(setup, TackleAttack.Style.MEGAHORN));
         // Le premier tour des attaques qui en prennent deux
         KINDS.put("solar_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SOLAR_CHARGE));
         KINDS.put("skull_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKULL_CHARGE));

@@ -2,19 +2,27 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Plaquage et Rebond : l'attaquant saute très haut et retombe de tout son poids sur la cible. */
+/** Plaquage, Rebond et Tacle Feu : l'attaquant saute très haut et retombe de tout son poids sur la cible. */
 final class SlamAttack extends RushAttack {
     private static final float STAY = 0.22F;
 
-    private final double height;
+    enum Style {
+        BODY_SLAM,
+        /** Rebond : il redescend du ciel, où il a sauté au tour d'avant. */
+        BOUNCE,
+        /** Tacle Feu : il retombe en flammes, et le sol brûle. */
+        HEAT_CRASH
+    }
 
-    /** Rebond : il redescend du ciel, où il a sauté au tour d'avant. */
+    private final double height;
+    private final Style style;
     private final boolean bounce;
 
-    SlamAttack(Setup setup, boolean bounce) {
+    SlamAttack(Setup setup, Style style) {
         super(setup, STAY);
-        this.bounce = bounce;
-        this.height = bounce ? 2.2 * breath + 1.6 + target.getBbHeight() * 0.5 : breath + target.getBbHeight() * 0.4;
+        this.style = style;
+        this.bounce = style == Style.BOUNCE;
+        this.height = bounce ? 2.2 * breath + 1.6 + target.getBbHeight() * 0.5 : (style == Style.HEAT_CRASH ? 1.4 : 1) * (breath + target.getBbHeight() * 0.4);
         if (hit) {
             lift(target.getBbHeight() * 0.6);
         }
@@ -35,11 +43,31 @@ final class SlamAttack extends RushAttack {
             double flat = ease(done * 2 - 1) * (1 - ease((time - strike() - STAY * 0.6) / 0.3));
             Nudge.tilt(attacker, side.reverse(), 35 * flat - 30 * up);
         }
+        if (style == Style.HEAT_CRASH && time > 0.2F && time < strike()) {
+            // Le feu monte autour de lui, puis le suit dans sa chute
+            Vec3 middle = time < charge ? body(attacker, 0.4) : placed(time, 0.5);
+            for (int i = 0; i < 3; i++) {
+                Vec3 spot = middle.add(anywhere(-1).scale(bulk * 0.55));
+                add(puff(Look.FIRE, spot, random.nextInt(8, 14)).speed(new Vec3(0, 0.08, 0)).size(0.55 * breath, 0.15 * breath));
+            }
+        }
     }
 
     @Override
     protected void land(Vec3 at) {
         Vec3 ground = ground(at);
+        if (style == Style.HEAT_CRASH) {
+            if (hit) {
+                impact(Look.FIRE, body(target, 0.8), 2.2);
+            } else {
+                Shake.at(at, 0.9);
+                add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, ground, 0.6 + 0.8 * power, 10, 90));
+            }
+            Shake.at(ground, 1.1);
+            fires(Ink.FLAME, ground, (hit ? target.getBbWidth() * 0.6 : 0.3) + 0.8 * power, 14);
+            dust(ground, 1.3 * power + bulk * 0.3, 12);
+            return;
+        }
         if (hit) {
             impact(Look.NORMAL, body(target, 0.8), 1.8);
         } else {
@@ -52,15 +80,19 @@ final class SlamAttack extends RushAttack {
     @Override
     protected void draw(Brush brush, float time) {
         double falling = pulse(time, charge + travel * 0.45, travel * 0.2, strike() + 0.06, 0.08);
+        boolean hot = style == Style.HEAT_CRASH;
+        if (hot) {
+            aura(brush, 0xFF7A30, pulse(time, 0.25, 0.3, strike() + 0.05, 0.1), time);
+        }
         if (falling > 0) {
             // L'air siffle au-dessus de lui
             Vec3 back = shown(attacker, 0.7, brush);
             for (int i = 0; i < 5; i++) {
                 double angle = Math.PI * 2 * i / 5 + 0.4;
                 Vec3 head = back.add(Math.cos(angle) * bulk * 0.5, 0, Math.sin(angle) * bulk * 0.5);
-                brush.bright().color(0xFFFFFF, 0.9 * falling).streak(Ink.BEAM, head, head.add(0, (1.4 + 0.4 * (i % 2)) * breath * falling, 0), 0.16 * breath);
+                brush.bright().color(hot ? 0xFFC060 : 0xFFFFFF, 0.9 * falling).streak(Ink.BEAM, head, head.add(0, (1.4 + 0.4 * (i % 2)) * breath * falling, 0), 0.16 * breath);
             }
-            brush.color(0xFFFFFF, 0.7 * falling).band(Ink.WIND, back.add(0, -0.3 * attacker.getBbHeight(), 0), bulk * 0.75, bulk * 0.25, 1.5 * breath, 3, time * 3);
+            brush.color(0xFFFFFF, 0.7 * falling).band(hot ? Ink.FIRE_STREAM : Ink.WIND, back.add(0, -0.3 * attacker.getBbHeight(), 0), bulk * 0.75, bulk * 0.25, 1.5 * breath, 3, time * 3);
         }
         if (bounce) {
             // Il prend appui comme sur un ressort
@@ -79,7 +111,7 @@ final class SlamAttack extends RushAttack {
             double done = (time - strike() - i * 0.1) / 0.4;
             if (done > 0 && done < 1) {
                 double radius = bulk * 0.4 + (0.4 + 2 * ease(done)) * power;
-                brush.bright().color(0xFFF4DC, 1 - done).band(Ink.BEAM, ground, radius, radius * 1.08, 0.3 * power * (1 - done), 8, 0);
+                brush.bright().color(hot ? 0xFFA040 : 0xFFF4DC, 1 - done).band(Ink.BEAM, ground, radius, radius * 1.08, 0.3 * power * (1 - done), 8, 0);
             }
         }
     }

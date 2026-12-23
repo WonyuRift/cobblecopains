@@ -10,6 +10,8 @@ import java.util.List;
 /** Les jets, les souffles et les rayons : une boule gonfle, puis un flot continu frappe la cible. */
 final class StreamAttack extends Attack {
     private static final int STEPS = 22;
+    /** Détrempage : combien de temps la cible reste trempée. */
+    private static final float DRENCH = 0.8F;
 
     enum Style {
         WATER_GUN(Look.WATER, Ink.STREAM_CORE, Ink.STREAM, 0xFFFFFF, 0.17, 0.65, 0.05, 0.85F, 1),
@@ -19,7 +21,9 @@ final class StreamAttack extends Attack {
         OVERHEAT(Look.FIRE, Ink.FIRE_CORE, Ink.FIRE_STREAM, 0xFFFFFF, 0.36, 1.7, 0, 1.3F, 2.4),
         DRAGON_BREATH(Look.DRAGON, Ink.DRAGON_CORE, Ink.DRAGON_STREAM, 0xFFFFFF, 0.2, 1.8, 0.01, 1, 1.3),
         FLASH_CANNON(Look.STEEL, Ink.BEAM_CORE, Ink.BEAM, 0x8CB8F4, 0.26, 0.4, 0, 0.8F, 1.4),
-        SOLAR_BEAM(Look.GRASS, Ink.BEAM_CORE, Ink.BEAM, 0xE8FFA0, 0.4, 0.4, 0, 1.15F, 2);
+        SOLAR_BEAM(Look.GRASS, Ink.BEAM_CORE, Ink.BEAM, 0xE8FFA0, 0.4, 0.4, 0, 1.15F, 2),
+        /** Détrempage : un jet en cloche qui trempe la cible. Elle devient de type Eau. */
+        SOAK(Look.WATER, Ink.STREAM_CORE, Ink.STREAM, 0xFFFFFF, 0.18, 1.3, 0.28, 0.9F, 0.6);
 
         private final Look look;
         private final Ink core;
@@ -64,7 +68,7 @@ final class StreamAttack extends Attack {
 
     @Override
     protected float end() {
-        return charge + style.duration + travel;
+        return charge + style.duration + travel + (style == Style.SOAK && hit ? DRENCH : 0);
     }
 
     /** D'où part le flot : les deux canons de Tortank, la fleur de Florizarre, ou la bouche. */
@@ -130,6 +134,10 @@ final class StreamAttack extends Attack {
         if (time < charge || time >= end()) {
             return;
         }
+        if (tail(time) >= 1) {
+            drench();
+            return;
+        }
         // La bouche bouge avec l'animation : le flot la suit
         from = muzzles();
         to = aim();
@@ -156,6 +164,15 @@ final class StreamAttack extends Attack {
         }
         if (head(time) >= 1) {
             splash(water);
+        }
+    }
+
+    /** Détrempage : l'eau dégouline de la cible. */
+    private void drench() {
+        Vec3 floor = ground(to);
+        for (int i = 0; i < 2; i++) {
+            Vec3 drip = body(target, between(0.3, 1)).add(anywhere(-1).multiply(1, 0, 1).scale(girth(target) * 0.6));
+            add(shard(Look.WATER, drip, 18).speed(new Vec3(0, -0.02, 0)).fall(0.03, 0.98).floor(floor.y + 0.04).size(0.1 * power, 0.06));
         }
     }
 
@@ -211,6 +228,19 @@ final class StreamAttack extends Attack {
         double tail = tail(time);
         if (head - tail >= 0.02) {
             from.forEach(start -> flow(brush, start, head, tail, time));
+        }
+        if (style == Style.SOAK && hit) {
+            // La cible change de type : une lueur bleue, des anneaux qui montent
+            double soaked = pulse(time, charge + style.duration + travel - 0.2, 0.15, end(), 0.25);
+            if (soaked > 0) {
+                Vec3 feet = shown(target, 0, brush);
+                double far = girth(target);
+                brush.bright().color(0x60B0FF, 0.45 * soaked).sprite(Ink.GLOW, 0, brush.closer(shown(target, 0.5, brush), far * 0.6), far * 2.8, 0);
+                for (int i = 0; i < 2; i++) {
+                    double rise = (time * 1.6 + i / 2.0) % 1;
+                    brush.color(0x8CD0FF, 0.85 * soaked * (1 - rise)).band(Ink.STREAM, feet.add(0, rise * target.getBbHeight() * 1.1, 0), far, far, 0.16 * power, 5, time);
+                }
+            }
         }
     }
 

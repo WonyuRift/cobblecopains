@@ -2,7 +2,7 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Ce qu'il fait au calme, pour lui-même : méditer, comploter, se maudire, paresser ou danser avec des épées. */
+/** Ce qu'il fait au calme, pour lui-même : méditer, comploter, se maudire, paresser, danser avec des épées, s'enrouler ou serrer les dents. */
 final class MindAttack extends Attack {
     private static final float SHOW = 1.3F;
     private static final int SWORDS = 6;
@@ -17,7 +17,11 @@ final class MindAttack extends Attack {
         /** Paresse : il se couche et récupère. */
         SLACK_OFF(0x9CF0A0, 0xFFF4C0),
         /** Danse Lames : des épées tournent autour de lui, puis se croisent au-dessus de sa tête. */
-        SWORDS_DANCE(0xDCEAFF, 0xFF6048);
+        SWORDS_DANCE(0xDCEAFF, 0xFF6048),
+        /** Enroulement : il s'enroule sur lui-même, une spirale le serre, puis trois forces montent. */
+        COIL(0xB8F07A, 0xFFD060),
+        /** Ténacité : il serre les dents, une aura rouge le tient debout. */
+        ENDURE(0xFF6A3A, 0xFFD080);
 
         private final int tint;
         private final int second;
@@ -102,6 +106,29 @@ final class MindAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, around.add(0, between(0, 0.5) * attacker.getBbHeight(), 0), 18, random).speed(new Vec3(0, 0.05, 0)).color(random.nextBoolean() ? style.tint : style.second, 1).size(0.38 * breath, 0.12));
                 }
             }
+            case COIL -> {
+                // Il se ramasse et tourne lentement sur lui-même
+                Nudge.swell(attacker, 0.08 * shown, -0.12 * shown);
+                Nudge.turn(attacker, 360 * ease((time - 0.3) / (charge + 0.3)));
+                if (!done && time >= charge + 0.3F) {
+                    done = true;
+                    Shake.at(feet, 0.4);
+                    burst(body(attacker, 0.5), style.tint, 1.1 * breath);
+                }
+            }
+            case ENDURE -> {
+                // Il se raidit et tremble sous l'effort
+                Nudge.swell(attacker, 0.06 * shown, -0.1 * shown);
+                Nudge.move(attacker, side.scale(0.025 * breath * Math.sin(time * 70) * shown));
+                if (!done && time >= charge) {
+                    done = true;
+                    Shake.at(feet, 0.7);
+                    burst(body(attacker, 0.6), style.tint, 1.3 * breath);
+                }
+                if (time > charge && random.nextInt(2) == 0) {
+                    add(Bit.sprite(Ink.SPARK, around.add(0, between(0, 0.4) * attacker.getBbHeight(), 0), 14, random).speed(new Vec3(0, 0.07, 0)).color(random.nextBoolean() ? style.tint : style.second, 1).size(0.32 * breath, 0.1));
+                }
+            }
             case SWORDS_DANCE -> {
                 // Il danse : deux tours sur lui-même
                 Nudge.turn(attacker, 720 * ease((time - 0.3) / (meet() - 0.3)));
@@ -157,6 +184,49 @@ final class MindAttack extends Attack {
                 }
             }
             case SWORDS_DANCE -> swords(brush, time, shown, feet, far);
+            case COIL -> coil(brush, time, shown, feet, far);
+            case ENDURE -> {
+                aura(brush, style.tint, shown, time);
+                // Une coque rouge le protège un instant
+                double shell = pulse(time, charge - 0.05, 0.08, charge + 0.55, 0.25);
+                if (shell > 0) {
+                    brush.bright().color(style.tint, 0.7 * shell).bubble(Ink.HEX, shown(attacker, 0.5, brush), far * 1.1, attacker.getBbHeight() * 0.6 + 0.3 * breath, shell, 4, time * 0.3);
+                }
+                for (int i = 0; i < 3 && time > charge; i++) {
+                    double rise = (time * 1.5 + i / 3.0) % 1;
+                    brush.color(i == 1 ? style.second : style.tint, 0.85 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.2, 0), far, far, 0.14 * breath, 5, time);
+                }
+            }
+        }
+    }
+
+    /** Enroulement : une spirale monte autour de lui en le serrant, puis l'attaque, la défense et la précision montent. */
+    private void coil(Brush brush, float time, double shown, Vec3 feet, double far) {
+        double tall = attacker.getBbHeight();
+        double grown = ease((time - 0.3) / (charge - 0.1));
+        double tight = ease((time - charge) / 0.3);
+        int steps = 36;
+        int count = Math.max(2, (int) (steps * grown) + 1);
+        Vec3[] path = new Vec3[count];
+        double[] radius = new double[count];
+        for (int i = 0; i < count; i++) {
+            double part = (double) i / steps;
+            double angle = part * Math.PI * 2 * 2.5 - time * 3;
+            double wide = far * (1.25 - 0.4 * tight) * (1 - 0.2 * part);
+            path[i] = feet.add(Math.cos(angle) * wide, part * tall * 1.1, Math.sin(angle) * wide);
+            radius[i] = 0.07 * breath * shown * (i == count - 1 ? 0.4 : 1);
+        }
+        brush.bright().color(style.tint, 0.9 * shown).tube(Ink.BEAM, path, radius, 6, 0.8, -time * 4);
+        for (int i = 0; i < count; i++) {
+            radius[i] *= 2.6;
+        }
+        brush.color(style.tint, 0.45 * shown).tube(Ink.HALO, path, radius, 6, 1.6, -time * 3);
+        // Trois forces montent : l'attaque, la défense, la précision
+        double after = pulse(time, charge + 0.3, 0.15, end(), 0.3);
+        int[] colors = {0xFF6048, 0x60A0FF, style.second};
+        for (int i = 0; i < 3 && after > 0; i++) {
+            double rise = (time * 1.7 + i / 3.0) % 1;
+            brush.color(colors[i], 0.9 * after * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * tall * 1.3, 0), far, far, 0.14 * breath, 5, time);
         }
     }
 

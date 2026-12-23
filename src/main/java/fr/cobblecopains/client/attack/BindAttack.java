@@ -1,0 +1,174 @@
+package fr.cobblecopains.client.attack;
+
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+
+/** Ligotage et Essorage : une liane file jusqu'à la cible, s'enroule autour d'elle et serre trois fois. */
+final class BindAttack extends Attack {
+    /** Le temps qu'elle met à finir de s'enrouler, après le contact. */
+    private static final float WRAP = 0.25F;
+    private static final float SQUEEZE = 1.1F;
+    private static final float RELEASE = 0.35F;
+    private static final int BEATS = 3;
+    private static final int STEPS = 44;
+    /** La part de la liane qui va jusqu'à la cible, le reste l'entoure. */
+    private static final double REACH = 0.3;
+    private static final double TURNS = 2.4;
+
+    enum Style {
+        /** Ligotage : elle serre. */
+        WRAP,
+        /** Essorage : elle serre et tord, l'eau gicle. */
+        WRING_OUT
+    }
+
+    private final Style style;
+    private int beats;
+
+    BindAttack(Setup setup, Style style) {
+        super(setup);
+        this.style = style;
+    }
+
+    private float squeezeStart() {
+        return charge + travel + WRAP;
+    }
+
+    @Override
+    protected float end() {
+        return squeezeStart() + SQUEEZE + RELEASE;
+    }
+
+    /** Combien elle serre en ce moment, de 0 à 1 : trois coups. */
+    private double squeeze(float time) {
+        double since = (time - squeezeStart()) / SQUEEZE;
+        if (since <= 0 || since >= 1) {
+            return 0;
+        }
+        return 0.5 - 0.5 * Math.cos(Math.PI * 2 * BEATS * since);
+    }
+
+    /** Essorage : de combien de degrés la cible est tordue. */
+    private double twist(float time) {
+        return style == Style.WRING_OUT ? 28 * Math.sin((time - squeezeStart()) * Math.PI * 2 * BEATS / SQUEEZE) * pulse(time, squeezeStart(), 0.1, squeezeStart() + SQUEEZE, 0.15) : 0;
+    }
+
+    /** La part de la liane qu'on voit : elle pousse, puis se déroule par le bout. */
+    private double extent(float time) {
+        double grow = ease((time - charge) / (travel + WRAP));
+        double back = ease((time - squeezeStart() - SQUEEZE) / RELEASE);
+        return grow * (1 - back);
+    }
+
+    private Vec3 root() {
+        return body(attacker, 0.55).add(forward.scale(attacker.getBbWidth() * 0.35));
+    }
+
+    /** Le pied de ce qu'elle entoure : la cible, ou le vide à côté. */
+    private Vec3 center() {
+        return hit ? body(target, 0) : ground(aim());
+    }
+
+    private double tall() {
+        return hit ? target.getBbHeight() : 0.45 * power;
+    }
+
+    private double radius(float time) {
+        return (hit ? girth(target) * 0.72 : 0.3 * power) * (1 - 0.14 * squeeze(time));
+    }
+
+    /** Un point de la liane, de 0 (sa racine) à 1 (son bout). */
+    private Vec3 point(double s, float time) {
+        Vec3 root = root();
+        Vec3 center = center();
+        Vec3 toRoot = root.subtract(center).multiply(1, 0, 1);
+        double start = Math.atan2(toRoot.z, toRoot.x);
+        double radius = radius(time);
+        double tall = tall();
+        Vec3 entry = center.add(Math.cos(start) * radius, 0.15 * tall, Math.sin(start) * radius);
+        if (s < REACH) {
+            double u = s / REACH;
+            Vec3 over = root.lerp(entry, 0.5).add(0, 0.35 * root.distanceTo(entry), 0);
+            return root.lerp(over, u).lerp(over.lerp(entry, u), u);
+        }
+        double u = (s - REACH) / (1 - REACH);
+        double angle = start + u * TURNS * Math.PI * 2 + Math.toRadians(twist(time)) * u;
+        double far = radius * (1 - 0.18 * u);
+        return center.add(Math.cos(angle) * far, (0.15 + 0.7 * u) * tall, Math.sin(angle) * far);
+    }
+
+    @Override
+    protected void tick(float time) {
+        if (time > 0.1F && time < charge) {
+            // Des feuilles tournent autour de l'attaquant
+            double angle = time * 9;
+            double far = attacker.getBbWidth() * 0.5 + 0.5 * breath;
+            Vec3 spot = body(attacker, 0).add(Math.cos(angle) * far, between(0.1, 0.5), Math.sin(angle) * far);
+            add(Bit.flat(Ink.LEAF, spot, 14, random).speed(new Vec3(-Math.sin(angle) * 0.1, 0.07, Math.cos(angle) * 0.1)).fall(0, 0.95).lit().size(0.24 * breath, 0.18 * breath));
+        }
+        double squeeze = squeeze(time);
+        if (hit && squeeze > 0) {
+            Nudge.swell(target, -0.12 * squeeze, 0.05 * squeeze);
+            Nudge.turn(target, twist(time));
+            shiver(0.02 * squeeze);
+        }
+        int beat = (int) ((time - squeezeStart()) / (SQUEEZE / BEATS) + 0.5);
+        if (time > squeezeStart() && beat > beats && beat <= BEATS) {
+            beats = beat;
+            squeezed(time);
+        }
+    }
+
+    /** Le plus fort d'un des trois coups. */
+    private void squeezed(float time) {
+        Vec3 middle = center().add(0, tall() * 0.5, 0);
+        Shake.at(middle, hit ? 0.45 : 0.2);
+        if (!hit) {
+            dust(center(), 0.4 * power, 6);
+            return;
+        }
+        burst(middle, style == Style.WRAP ? 0xD8FFB0 : 0xFFFFFF, 0.7 * power);
+        for (int i = 0; i < 8; i++) {
+            Vec3 at = point(between(REACH, 1), time);
+            Vec3 out = at.subtract(middle).multiply(1, 0, 1).normalize();
+            if (style == Style.WRING_OUT) {
+                // L'eau gicle de la cible tordue
+                add(shard(Look.WATER, at, random.nextInt(14, 24)).speed(out.scale(between(0.1, 0.2) * power).add(0, between(0.05, 0.15), 0)).fall(0.035, 0.97).floor(center().y + 0.05).size(0.12 * power, 0.06));
+            } else {
+                add(Bit.sprite(Ink.SPARK, at, random.nextInt(8, 14), random).speed(out.scale(between(0.06, 0.14) * power)).fall(0.005, 0.9).color(i % 2 == 0 ? 0xFFFFFF : 0xC8F58A, 1).size(0.3 * power, 0.08));
+            }
+        }
+    }
+
+    @Override
+    protected void draw(Brush brush, float time) {
+        double extent = extent(time);
+        if (extent <= 0.01) {
+            return;
+        }
+        int count = Math.max(2, (int) Math.ceil(extent * STEPS) + 1);
+        Vec3[] path = new Vec3[count];
+        double[] radius = new double[count];
+        for (int i = 0; i < count; i++) {
+            double s = Math.min(extent, (double) i / STEPS);
+            path[i] = point(s, time);
+            radius[i] = Mth.lerp(s, 0.075 * breath, 0.06 * power) * (i == count - 1 ? 0.3 : 1);
+        }
+        brush.litAt(path[count / 2]).color(0xFFFFFF, 1).tube(Ink.VINE, path, radius, 5, 0.7, 0);
+        // Des feuilles poussent le long de la liane
+        double leaf = 0.26 * breath;
+        for (int i = 3; i < count - 1; i += 4) {
+            Vec3 along = path[i + 1].subtract(path[i - 1]).normalize();
+            Vec3 out = Brush.across(along).scale(i % 8 == 3 ? 1 : -1).add(along.scale(0.5)).add(0, 0.3, 0).normalize();
+            brush.crossed(Ink.LEAF, 0, path[i], path[i].add(out.scale(leaf)), leaf * 0.8, i);
+        }
+        double squeeze = squeeze(time);
+        if (hit && squeeze > 0) {
+            Vec3 middle = brush.closer(center().add(0, tall() * 0.5, 0), girth(target) * 0.5);
+            brush.bright().color(style == Style.WRAP ? 0xC8F58A : 0xE4F6FF, 0.35 * squeeze).sprite(Ink.GLOW, 0, middle, girth(target) * 2.6, 0);
+            if (style == Style.WRING_OUT) {
+                brush.color(0xFFFFFF, 0.8 * squeeze).band(Ink.WIND, center().add(0, tall() * 0.3, 0), radius(time) * 1.2, radius(time) * 1.4, tall() * 0.5, 3, time * 6);
+            }
+        }
+    }
+}

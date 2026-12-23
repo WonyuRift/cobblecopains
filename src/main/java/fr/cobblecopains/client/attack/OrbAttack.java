@@ -4,7 +4,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Une grosse boule qui gonfle devant la bouche et part d'un coup : Rebondifeu, Draco-Rage, Vibraqua, Brouillard. */
+/** Une grosse boule qui gonfle devant la bouche et part d'un coup : Rebondifeu, Draco-Rage, Vibraqua, Brouillard, Purédpois, Suc Digestif. */
 final class OrbAttack extends VolleyAttack {
     /** Combien de temps la fumée ou les ondes restent autour de la cible. */
     private static final float AFTER = 1.1F;
@@ -17,7 +17,11 @@ final class OrbAttack extends VolleyAttack {
         ENERGY_BALL(Look.GRASS, 0.48),
         MUD_BOMB(Look.MUD, 0.46),
         /** Saumure : une boule d'eau salée retombe sur la cible, le sel brille. */
-        BRINE(Look.WATER, 0.5);
+        BRINE(Look.WATER, 0.5),
+        /** Purédpois : une fumée violette, toxique. */
+        SMOG(Look.DARK, 0.36),
+        /** Suc Digestif : une goutte d'acide qui ronge la cible. */
+        GASTRO_ACID(Look.GRASS, 0.3);
 
         private final Look look;
         private final double radius;
@@ -29,6 +33,8 @@ final class OrbAttack extends VolleyAttack {
     }
 
     private static final int SMOKE = 0x2C2A34;
+    private static final int POISON = 0x8A4CB0;
+    private static final int ACID = 0xC8F048;
 
     private final Style style;
     /** Où et quand la boule a éclaté. */
@@ -42,27 +48,53 @@ final class OrbAttack extends VolleyAttack {
 
     @Override
     protected float end() {
-        return super.end() + (style == Style.WATER_PULSE || style == Style.SMOKESCREEN || (style == Style.MUD_BOMB || style == Style.BRINE) && hit ? AFTER : 0);
+        return super.end() + (style == Style.WATER_PULSE || smoky() || (style == Style.MUD_BOMB || style == Style.BRINE || style == Style.GASTRO_ACID) && hit ? AFTER : 0);
+    }
+
+    /** Brouillard et Purédpois : de la fumée plutôt qu'une boule. */
+    private boolean smoky() {
+        return style == Style.SMOKESCREEN || style == Style.SMOG;
+    }
+
+    private int smokeColor(int index) {
+        return style == Style.SMOG ? (index == 0 ? 0xB070DC : POISON) : (index == 0 ? 0x4A4658 : SMOKE);
     }
 
     @Override
     protected void tick(float time) {
         if (time > 0.25F && time < charge) {
-            if (style == Style.SMOKESCREEN) {
-                add(smoke(Look.DARK, mouth(), 10).speed(anywhere(-0.2).scale(0.05)).color(SMOKE, 0.9).size(0.25 * breath, 0.5 * breath));
+            if (smoky()) {
+                add(smoke(Look.DARK, mouth(), 10).speed(anywhere(-0.2).scale(0.05)).color(smokeColor(1), 0.9).size(0.25 * breath, 0.5 * breath));
+            } else if (style == Style.GASTRO_ACID) {
+                Vec3 away = anywhere(-0.6).scale(between(0.6, 1.1) * breath);
+                add(Bit.sprite(Ink.GLOW, mouth().add(away), 8, random).speed(away.scale(-1 / 8.5)).color(ACID, 1).size(0.2 * breath, 0.08 * breath));
             } else {
                 gather(style.look, mouth(), 1.2 * breath);
             }
         }
         super.tick(time);
-        if (burst != null && style == Style.SMOKESCREEN && time < burstTime + AFTER) {
+        if (burst != null && style == Style.GASTRO_ACID && hit && time < burstTime + AFTER - 0.2F) {
+            // L'acide coule et ronge : des gouttes tombent, une fumée pâle monte
+            Vec3 drip = body(target, between(0.3, 0.9)).add(anywhere(-1).multiply(1, 0, 1).scale(girth(target) * 0.6));
+            add(Bit.sprite(Ink.GLOW, drip, 14, random).speed(new Vec3(0, -0.05, 0)).fall(0.01, 0.95).floor(ground(burst).y + 0.04).color(ACID, 1).size(0.16 * power, 0.1 * power));
+            add(smoke(Look.NORMAL, body(target, between(0.4, 1)), 16).speed(new Vec3(0, 0.05, 0)).color(0xE0F0B8, 0.6).size(0.25 * power, 0.7 * power));
+            if (random.nextInt(3) == 0) {
+                add(Bit.sprite(Ink.BUBBLE, body(target, between(0.2, 0.9)).add(anywhere(-1).scale(girth(target) * 0.5)), 10, random).speed(new Vec3(0, 0.02, 0)).color(0xD8FF90, 1).size(0.12 * power, 0.25 * power));
+            }
+        }
+        if (burst != null && smoky() && time < burstTime + AFTER) {
             // La fumée enveloppe la cible et tourne lentement
             Vec3 feet = ground(burst);
             double far = girth(target);
             for (int i = 0; i < 3; i++) {
                 double angle = between(0, Math.PI * 2);
                 Vec3 spot = feet.add(Math.cos(angle) * far * between(0.3, 1), between(0.1, 1.1) * Math.max(1, target.getBbHeight()), Math.sin(angle) * far * between(0.3, 1));
-                add(smoke(Look.DARK, spot, random.nextInt(24, 40)).speed(new Vec3(0, 0.008, 0)).whirl(feet, 0.05).color(i == 0 ? 0x4A4658 : SMOKE, 0.95).size(0.6 * power, 1.4 * power));
+                add(smoke(Look.DARK, spot, random.nextInt(24, 40)).speed(new Vec3(0, 0.008, 0)).whirl(feet, 0.05).color(smokeColor(i), 0.95).size(0.6 * power, 1.4 * power));
+            }
+            if (style == Style.SMOG && hit && random.nextInt(2) == 0) {
+                // Des bulles de poison éclatent dans la fumée
+                Vec3 spot = body(target, between(0.2, 1)).add(anywhere(-1).scale(girth(target) * 0.7));
+                add(Bit.sprite(Ink.BUBBLE, spot, 12, random).speed(new Vec3(0, 0.03, 0)).color(0xD8A0FF, 1).size(0.15 * power, 0.3 * power));
             }
         }
     }
@@ -73,13 +105,17 @@ final class OrbAttack extends VolleyAttack {
         for (int i = 0; i < 6; i++) {
             add(puff(style.look, from, 9).speed(forward.scale(between(0.05, 0.2)).add(anywhere(-0.5).scale(0.1))).size(0.35 * power, 0.5 * power));
         }
-        return shot(index, from, aim(), 0, style == Style.SMOKESCREEN || style == Style.MUD_BOMB ? 0.22 : style == Style.BRINE ? 0.45 : 0.06);
+        return shot(index, from, aim(), 0, smoky() || style == Style.MUD_BOMB || style == Style.GASTRO_ACID ? 0.22 : style == Style.BRINE ? 0.45 : 0.06);
     }
 
     @Override
     protected void trail(Shot shot, Vec3 at) {
-        if (style == Style.SMOKESCREEN) {
-            add(smoke(Look.DARK, at, 18).color(SMOKE, 0.9).size(0.4 * power, 0.9 * power));
+        if (smoky()) {
+            add(smoke(Look.DARK, at, 18).color(smokeColor(1), 0.9).size(0.4 * power, 0.9 * power));
+            return;
+        }
+        if (style == Style.GASTRO_ACID) {
+            add(Bit.sprite(Ink.GLOW, at, 12, random).speed(new Vec3(0, -0.02, 0)).fall(0.02, 0.95).color(ACID, 1).size(0.18 * power, 0.06));
             return;
         }
         for (int i = 0; i < 3; i++) {
@@ -130,9 +166,16 @@ final class OrbAttack extends VolleyAttack {
                     add(Bit.cube(Ink.MUD_CUBE, burst, random.nextInt(18, 32), random).speed(anywhere(0.1).scale(between(0.1, 0.24) * power)).fall(0.035, 0.97).floor(ground.y + 0.06).lit().size(between(0.14, 0.28) * power, 0.08));
                 }
             }
-            case SMOKESCREEN -> {
+            case SMOKESCREEN, SMOG -> {
                 for (int i = 0; i < 16; i++) {
-                    add(smoke(Look.DARK, burst, random.nextInt(20, 34)).speed(anywhere(-0.3).scale(between(0.08, 0.16) * power)).fall(0, 0.85).color(SMOKE, 0.95).size(0.5 * power, 1.5 * power));
+                    add(smoke(Look.DARK, burst, random.nextInt(20, 34)).speed(anywhere(-0.3).scale(between(0.08, 0.16) * power)).fall(0, 0.85).color(smokeColor(i % 2), 0.95).size(0.5 * power, 1.5 * power));
+                }
+            }
+            case GASTRO_ACID -> {
+                burst(burst, ACID, 0.9 * power);
+                knock(0.08);
+                for (int i = 0; i < 14; i++) {
+                    add(Bit.sprite(Ink.GLOW, burst, random.nextInt(14, 24), random).speed(anywhere(0).scale(between(0.08, 0.18) * power)).fall(0.03, 0.96).floor(ground.y + 0.04).color(i % 3 == 0 ? 0xF4FFC0 : ACID, 1).size(0.2 * power, 0.12 * power));
                 }
             }
         }
@@ -141,8 +184,15 @@ final class OrbAttack extends VolleyAttack {
     private void ball(Brush brush, Vec3 at, double size, float time) {
         double radius = style.radius * size;
         boolean shines = style.look.shines();
-        if (style == Style.SMOKESCREEN) {
-            brush.litAt(at).color(0xFFFFFF, 1).cube(Ink.DARK_CUBE, at, radius, new Quaternionf().rotationXYZ(time * 9, time * 7, 0));
+        if (smoky()) {
+            brush.litAt(at).color(style == Style.SMOG ? 0xD8A8FF : 0xFFFFFF, 1).cube(Ink.DARK_CUBE, at, radius, new Quaternionf().rotationXYZ(time * 9, time * 7, 0));
+            return;
+        }
+        if (style == Style.GASTRO_ACID) {
+            // Une goutte d'acide qui bouillonne
+            brush.bright().color(ACID, 0.6).sprite(Ink.GLOW, 0, at, radius * (4 + 0.5 * Mth.sin(time * 30)), 0);
+            brush.color(ACID, 1).bubble(Ink.BEAM_CORE, at, radius, radius * 1.15, 1, 2, time * 2);
+            brush.color(0x9A50C8, 0.5).bubble(Ink.HALO, at, radius * 1.3, radius * 1.4, 1, 3, -time * 3);
             return;
         }
         if (style == Style.ENERGY_BALL) {
@@ -185,6 +235,12 @@ final class OrbAttack extends VolleyAttack {
                 Vec3 spot = body(target, 0.75 - 0.2 * i - 0.12 * since).add(side.scale((i - 1) * 0.35 * target.getBbWidth()));
                 brush.litAt(spot).color(0xFFFFFF, shown).sprite(Ink.MUD, 0, brush.closer(spot, girth(target) * 0.9), (0.6 + 0.15 * i) * power, i * 2.1F);
             }
+        }
+        if (burst != null && style == Style.GASTRO_ACID && hit) {
+            // L'acide luit sur la cible
+            double since = time - burstTime;
+            double shown = Math.min(1, (AFTER - since) * 3) * Math.min(1, since * 6);
+            brush.bright().color(ACID, 0.4 * shown).sprite(Ink.GLOW, 0, brush.closer(body(target, 0.5), girth(target) * 0.6), girth(target) * 2.4, 0);
         }
         if (burst != null && style == Style.BRINE && hit) {
             // Le sel scintille sur la cible

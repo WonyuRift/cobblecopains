@@ -2,9 +2,13 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Rugissement, Mimi-Queue, Grimace, Groz'Yeux et Grincement : rien ne touche la cible, mais elle perd ses moyens. */
+/** Rugissement, Mimi-Queue, Grimace, Groz'Yeux, Grincement et Hurlement : rien ne touche la cible, mais elle perd ses moyens. */
 final class TauntAttack extends Attack {
-    enum Style { GROWL, TAIL_WHIP, SCARY_FACE, LEER, SCREECH, SUPERSONIC }
+    enum Style {
+        GROWL, TAIL_WHIP, SCARY_FACE, LEER, SCREECH, SUPERSONIC,
+        /** Hurlement : il se dresse et hurle, le souffle repousse la cible. */
+        ROAR
+    }
 
     private static final float SHOW = 0.9F;
 
@@ -41,6 +45,21 @@ final class TauntAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, tail.add(anywhere(-1).scale(0.4 * breath)), 14, random).speed(anywhere(0.2).scale(0.05)).color(0xFFF0A0, 1).size(0.3 * breath, 0.1));
                 }
             }
+            case ROAR -> {
+                if (lead && time > 0.2F) {
+                    // Il se dresse pour prendre son souffle, puis se jette en avant
+                    double rear = pulse(time, 0.2, 0.3, charge, 0.12);
+                    double lunge = pulse(time, charge - 0.05, 0.1, charge + SHOW - 0.1, 0.2);
+                    Nudge.tilt(attacker, side.reverse(), -22 * rear + 12 * lunge);
+                }
+                if (acting && lead) {
+                    Shake.at(mouth(), 1.1);
+                    add(smoke(Look.NORMAL, mouth(), 9).speed(forward.scale(0.3).add(anywhere(-1).scale(0.08))).color(0xFFFFFF, 0.6).size(0.25 * breath, 0.7 * breath));
+                    // Le souffle balaie le sol jusqu'à la cible
+                    Vec3 spot = body(attacker, 0).lerp(body(target, 0), between(0.15, 0.9)).add(side.scale(between(-0.6, 0.6)));
+                    add(smoke(Look.NORMAL, new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)) + 0.1, spot.z), 12).speed(forward.scale(0.18)).fall(-0.002, 0.9).size(0.3 * power, 0.7 * power));
+                }
+            }
             case SUPERSONIC -> {
                 if (acting && lead) {
                     add(Bit.sprite(Ink.SPARK, mouth(), 8, random).speed(forward.scale(0.15).add(anywhere(-1).scale(0.05))).color(0xFFF07A, 1).size(0.25 * breath, 0.1));
@@ -65,10 +84,13 @@ final class TauntAttack extends Attack {
                     Shake.at(aim(), 1);
                     burst(aim(), Look.DARK.glow, 1.5 * power);
                 }
-                knock(style == Style.TAIL_WHIP ? 0.05 : 0.18);
+                knock(style == Style.TAIL_WHIP ? 0.05 : style == Style.ROAR ? 0.4 : 0.18);
+                if (style == Style.ROAR && hit) {
+                    burst(body(target, 0.6), 0xFFE8B0, 1.2 * power);
+                }
             }
-            shiver(style == Style.TAIL_WHIP ? 0.012 : style == Style.SCREECH ? 0.06 : 0.035);
-            if (hit && style != Style.SUPERSONIC) {
+            shiver(style == Style.TAIL_WHIP ? 0.012 : style == Style.SCREECH || style == Style.ROAR ? 0.06 : 0.035);
+            if (hit && style != Style.SUPERSONIC && style != Style.ROAR) {
                 // Ses forces le quittent : de petites lumières tombent
                 double angle = between(0, Math.PI * 2);
                 double far = girth(target) * 0.8;
@@ -163,6 +185,27 @@ final class TauntAttack extends Attack {
                         brush.bright().color(i % 2 == 0 ? 0xE0A0FF : 0xFFFFFF, 0.95 * shown).tube(Ink.BEAM, new Vec3[]{at.subtract(half), at.add(half)}, new double[]{radius, radius * 1.1}, sides, 0.5, 0, 3, 0);
                         brush.color(0xB060FF, 0.6 * shown).tube(Ink.HALO, new Vec3[]{at.subtract(half.scale(2)), at.add(half)}, new double[]{radius * 0.85, radius * 1.2}, sides + 2, 0.5, 0, 3, 0);
                     }
+                }
+            }
+            case ROAR -> {
+                // De grandes ondes, plus fortes que Rugissement, et le vent autour de la cible
+                Vec3 from = mouth();
+                Vec3 to = body(target, 0.5);
+                Vec3 half = to.subtract(from).normalize().scale(0.06 * power);
+                for (int i = 0; lead && i < 6; i++) {
+                    double done = (time - charge - i * 0.11) / (travel + 0.2);
+                    if (done > 0 && done < 1) {
+                        Vec3 at = from.lerp(to, done);
+                        double radius = (0.25 + 0.85 * done) * power;
+                        double shown = Math.min(1, (1 - done) * 3);
+                        brush.bright().color(0xFFFFFF, 0.95 * shown).tube(Ink.BEAM, new Vec3[]{at.subtract(half), at.add(half)}, new double[]{radius, radius * 1.15}, 16, 0.5, 0, 4, time);
+                        brush.color(0xFFD890, 0.35 * shown).tube(Ink.HALO, new Vec3[]{at.subtract(half.scale(2.5)), at.add(half)}, new double[]{radius * 0.85, radius * 1.3}, 16, 0.5, 0, 4, time);
+                    }
+                }
+                double blown = hit ? pulse(time, charge + travel, 0.1, end(), 0.25) : 0;
+                if (blown > 0) {
+                    double far = girth(target);
+                    brush.bright().color(0xFFFFFF, 0.8 * blown).band(Ink.WIND, body(target, 0.1), far, far * 1.3, target.getBbHeight() * 0.9, 3, time * 5);
                 }
             }
             case GROWL -> {

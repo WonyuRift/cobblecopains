@@ -26,7 +26,9 @@ final class SlashAttack extends RushAttack {
         /** Trois coups de griffes, de plus en plus vite. */
         FURY_SWIPES(Look.NORMAL, Ink.BEAM, 0xFFFFFF, 3, 3, 0.14F, 0.16, 1.3, 0.8),
         /** Des griffes d'acier : des étincelles jaillissent. */
-        METAL_CLAW(Look.STEEL, Ink.BEAM, 0xC8DCFF, 1, 3, 0.18F, 0.24, 1.6, 1.2);
+        METAL_CLAW(Look.STEEL, Ink.BEAM, 0xC8DCFF, 1, 3, 0.18F, 0.24, 1.6, 1.2),
+        /** Une lame d'eau sort du coquillage qu'il tient. */
+        RAZOR_SHELL(Look.WATER, Ink.STREAM, 0xFFFFFF, 1, 1, 0.18F, 0.7, 2.4, 1.5);
 
         private final Look look;
         private final Ink ink;
@@ -66,7 +68,7 @@ final class SlashAttack extends RushAttack {
     private double hold() {
         return switch (style) {
             case X_SCISSOR -> 0.2;
-            case LEAF_BLADE, NIGHT_SLASH, SLAM -> 0.05;
+            case LEAF_BLADE, NIGHT_SLASH, SLAM, RAZOR_SHELL -> 0.05;
             default -> 0;
         };
     }
@@ -76,6 +78,7 @@ final class SlashAttack extends RushAttack {
             case AQUA_TAIL -> 0.25;
             case SLAM -> 1.45;
             case LEAF_BLADE -> 1.15;
+            case RAZOR_SHELL -> 0.45;
             case NIGHT_SLASH -> Math.PI - 0.55;
             case FURY_CUTTER -> new double[]{0.8, Math.PI - 0.8, 0.1}[stroke];
             case FURY_SWIPES -> new double[]{0.7, Math.PI - 0.7, 0.2}[stroke];
@@ -194,6 +197,9 @@ final class SlashAttack extends RushAttack {
         if (style == Style.LEAF_BLADE) {
             blade(brush, time);
         }
+        if (style == Style.RAZOR_SHELL) {
+            shell(brush, time);
+        }
         if (style == Style.AERIAL_ACE && time > charge && time < strike() + 0.1F) {
             // Des traits de vitesse derrière lui
             Vec3 center = shown(attacker, 0.5, brush);
@@ -210,6 +216,21 @@ final class SlashAttack extends RushAttack {
                 brush.color(0xFFFFFF, 0.9).bubble(Ink.STREAM, tail, 0.35 * grown * breath, 0.35 * grown * breath, 1, 2, time * 2);
             }
         }
+    }
+
+    /** Coqui-Lame : le coquillage brille, une lame d'eau en sort. */
+    private void shell(Brush brush, float time) {
+        double grown = pulse(time, 0.3, charge - 0.3, strike() + 0.12, 0.1);
+        if (grown <= 0) {
+            return;
+        }
+        Vec3 hand = hand();
+        Vec3 tip = hand.add(0, 0.9 * breath * grown, 0).add(forward.scale(0.4 * breath * grown));
+        brush.bright().color(Look.WATER.glow, 0.5 * grown).sprite(Ink.GLOW, 0, hand.lerp(tip, 0.4), 1.5 * breath * grown, 0);
+        brush.color(0xFFFFFF, 0.9).tube(Ink.STREAM, new Vec3[]{hand, hand.lerp(tip, 0.5), tip}, new double[]{0.15 * breath * grown, 0.12 * breath * grown, 0.02}, 6, 0.8, -time * 6);
+        brush.color(0xFFFFFF, 1).streak(Ink.BEAM, tip, hand, 0.05 * breath);
+        // Le coquillage, une petite coque claire qui brille
+        brush.color(0xE8F4FF, 0.9 * grown).bubble(Ink.BEAM_CORE, hand, 0.14 * breath, 0.1 * breath, grown, 2, time);
     }
 
     /** Lame Feuille : une grande feuille pousse le long du bras avant le coup. */
