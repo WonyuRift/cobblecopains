@@ -45,7 +45,15 @@ final class TackleAttack extends RushAttack {
         /** Feinte : il disparaît dans l'ombre et frappe de près sans qu'on le voie venir. */
         FEINT_ATTACK(Look.DARK, Ink.WIND, 0x9080B0, 1.4),
         /** Ombre Portée : il se glisse au ras du sol comme une ombre, et l'ombre frappe. */
-        SHADOW_SNEAK(Look.GHOST, Ink.WIND, 0x7060B0, 1.3);
+        SHADOW_SNEAK(Look.GHOST, Ink.WIND, 0x7060B0, 1.3),
+        /** Étonnement : il bondit, et un visage d'ombre surgit devant la cible. */
+        ASTONISH(Look.GHOST, Ink.WIND, 0xC0A0FF, 0.9),
+        /** Demi-Tour : il frappe et repart en salto. */
+        U_TURN(Look.BUG, Ink.WIND, 0xC8F070, 1.3),
+        /** Dark Lariat : il fonce en tournant, les bras tendus. */
+        DARKEST_LARIAT(Look.DARK, Ink.DARK_STREAM, 0xFF6048, 1.7),
+        /** Hantise : il sort de nulle part et frappe. */
+        PHANTOM_FORCE(Look.GHOST, Ink.WIND, 0x9070D0, 1.6);
 
         private final Look look;
         /** Ce qui enveloppe l'attaquant. */
@@ -111,12 +119,12 @@ final class TackleAttack extends RushAttack {
                     add(Bit.sprite(Ink.SPARK, spot, 14, random).speed(new Vec3(0, -0.06, 0)).color(0x80B0FF, 1).size(0.3 * breath, 0.1));
                 }
             }
-            case FEINT_ATTACK -> {
+            case FEINT_ATTACK, PHANTOM_FORCE -> {
                 // Il s'efface, puis réapparaît contre la cible
                 double hidden = pulse(time, charge - 0.1, 0.08, strike() - 0.06, 0.06);
                 Nudge.swell(attacker, -0.97 * hidden, -0.97 * hidden);
                 if (hidden > 0 && hidden < 1 && random.nextBoolean()) {
-                    add(smoke(Look.DARK, placed(time, 0.5), 14).speed(anywhere(0).scale(0.05)).size(0.5 * breath, 0.9 * breath));
+                    add(smoke(style.look, placed(time, 0.5), 14).speed(anywhere(0).scale(0.05)).size(0.5 * breath, 0.9 * breath));
                 }
             }
             case SHADOW_SNEAK -> {
@@ -126,6 +134,19 @@ final class TackleAttack extends RushAttack {
                 if (low > 0.5) {
                     Vec3 under = placed(time, 0);
                     add(Bit.flat(Ink.PUDDLE, new Vec3(under.x, groundBelow(level, under.add(0, 1, 0)) + 0.03, under.z), 16, random).color(0x2A1E44, 0.85).size(girth(attacker) * 1.4, girth(attacker) * 0.6));
+                }
+            }
+            case DARKEST_LARIAT -> {
+                // Il tourne sur lui-même, les bras tendus
+                if (running) {
+                    Nudge.turn(attacker, 1080 * done);
+                }
+            }
+            case U_TURN -> {
+                // Après le choc, il repart en salto
+                double flip = ease((time - strike()) / 0.35);
+                if (flip > 0 && flip < 1) {
+                    Nudge.tilt(attacker, side, 360 * flip);
                 }
             }
             case HEAD_SMASH, MEGAHORN -> {
@@ -229,7 +250,19 @@ final class TackleAttack extends RushAttack {
         if (style == Style.RETALIATE) {
             burst(at, 0xFF8A50, 1.7 * power);
         }
-        if (style == Style.FEINT_ATTACK || style == Style.SHADOW_SNEAK) {
+        if (style == Style.ASTONISH) {
+            // Un visage d'ombre surgit devant elle
+            add(Bit.sprite(Ink.FACE, at.add(0, 0.2 * power, 0), 12, random).speed(new Vec3(0, 0.02, 0)).color(0xD8C8FF, 1).size(1.3 * power, 1.8 * power));
+            burst(at, 0xB090F0, 1.1 * power);
+        }
+        if (style == Style.DARKEST_LARIAT) {
+            burst(at, 0xFF5040, 1.5 * power);
+            add(Bit.sprite(Ink.SLASH, at, 7, random).color(0xFFB0A0, 1).size(1.6 * power, 2.6 * power));
+        }
+        if (style == Style.U_TURN) {
+            burst(at, 0xB8F060, 1.2 * power);
+        }
+        if (style == Style.FEINT_ATTACK || style == Style.SHADOW_SNEAK || style == Style.PHANTOM_FORCE) {
             burst(at, style == Style.FEINT_ATTACK ? 0x8A70C0 : 0x6A50B0, 1.4 * power);
             add(Bit.sprite(Ink.SLASH, at, 7, random).turn(style == Style.SHADOW_SNEAK ? 1.57 : 0.6).color(0xD8C8FF, 1).size(1.3 * power, 2.2 * power));
             for (int i = 0; i < 6; i++) {

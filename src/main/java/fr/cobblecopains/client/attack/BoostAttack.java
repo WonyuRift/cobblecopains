@@ -22,7 +22,9 @@ final class BoostAttack extends Attack {
         /** Patience : il se ramasse et encaisse, l'énergie monte en lui. */
         BIDE(0xFF6048),
         /** Le premier tour de Rebond : il saute très haut dans le ciel. */
-        BOUNCE_CHARGE(0xBCE8FF);
+        BOUNCE_CHARGE(0xBCE8FF),
+        /** Le premier tour de Hantise : il s'enfonce dans son ombre et disparaît. */
+        PHANTOM_CHARGE(0x9070D0);
 
         private final int tint;
 
@@ -122,6 +124,15 @@ final class BoostAttack extends Attack {
                 Shake.at(feet, 0.15 * hold);
             }
             case BOUNCE_CHARGE -> bounce(time, feet, far);
+            case PHANTOM_CHARGE -> {
+                // Il s'enfonce dans son ombre, puis l'ombre s'efface
+                double hidden = ease((time - charge + 0.3) / 0.35);
+                Nudge.swell(attacker, -0.97 * hidden, -0.97 * hidden);
+                add(Bit.flat(Ink.PUDDLE, feet.add(0, 0.03, 0), 6, random).color(0x2A1E44, 0.85 * (1 - 0.6 * hidden)).size(far * 2.2, far * 0.4));
+                if (hidden < 1) {
+                    add(smoke(Look.GHOST, feet.add(anywhere(-1).multiply(1, 0, 1).scale(far)), 16).speed(new Vec3(0, 0.05, 0)).size(0.5 * breath, 1.1 * breath));
+                }
+            }
             case SKULL_CHARGE -> {
                 // Il rentre la tête et prend appui
                 Nudge.move(attacker, forward.scale(-0.3 * breath * shown(time)));

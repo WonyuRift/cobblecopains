@@ -10,7 +10,7 @@ final class MistAttack extends Attack {
     /** Buée Noire : jusqu'où s'étend la brume noire. */
     private static final double HAZE = 3.5;
 
-    enum Style { MIST, WATER_SPORT, HAZE }
+    enum Style { MIST, WATER_SPORT, HAZE, MISTY_TERRAIN }
 
     private final Style style;
     private boolean splashed;
@@ -55,6 +55,24 @@ final class MistAttack extends Attack {
             if (random.nextInt(2) == 0) {
                 add(Bit.sprite(Ink.SPARK, feet.add(anywhere(0).scale(reach())).add(0, 0.6 * attacker.getBbHeight(), 0), 12, random).color(0xFFFFFF, 1).size(0.2 * breath, 0.05));
             }
+            return;
+        }
+        if (style == Style.MISTY_TERRAIN) {
+            if (time < charge) {
+                gather(Look.MAGIC, body(attacker, 0.6), breath);
+                return;
+            }
+            // Une brume rose se pose sur tout le terrain, et des étincelles y brillent
+            Vec3 middle = feet.add(forward.scale(2));
+            for (int i = 0; i < 2; i++) {
+                double angle = between(0, Math.PI * 2);
+                Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+                Vec3 spot = middle.add(out.scale(HAZE * Math.sqrt(between(0, 1))));
+                spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 2, 0)) + between(0.1, 0.5), spot.z);
+                add(Bit.sprite(Ink.PUFF, spot, random.nextInt(30, 46), random).speed(out.scale(0.008)).color(i % 2 == 0 ? 0xFFC8E8 : 0xF0D8FF, 0.3).lit().size(0.8, 1.6));
+            }
+            Vec3 spark = middle.add(anywhere(-1).multiply(1, 0, 1).scale(HAZE));
+            add(Bit.sprite(Ink.SPARK, new Vec3(spark.x, groundBelow(level, spark.add(0, 2, 0)) + 0.2, spark.z), 16, random).speed(new Vec3(0, 0.03, 0)).color(random.nextBoolean() ? 0xFFA8E0 : 0xFFFFFF, 1).size(0.3, 0.05));
             return;
         }
         if (style == Style.HAZE) {
@@ -106,6 +124,10 @@ final class MistAttack extends Attack {
         if (style == Style.HAZE) {
             return;
         }
+        if (style == Style.MISTY_TERRAIN) {
+            terrain(brush, time);
+            return;
+        }
         Vec3 feet = shown(attacker, 0, brush);
         double reach = reach();
         if (style == Style.MIST) {
@@ -139,5 +161,17 @@ final class MistAttack extends Attack {
         }
         brush.bright().color(Look.WATER.glow, 0.35 * shown).sprite(Ink.GLOW, 0, middle, girth(attacker) * 2.6, 0);
         brush.color(0xFFFFFF, 0.7 * shown).band(Ink.SPRAY, feet.add(0, 0.03, 0), reach * 0.85, reach * 1.1, 0.4 * breath, 6, time * 3);
+    }
+
+    /** Champ Brumeux : un grand cercle rose se pose sur le sol. */
+    private void terrain(Brush brush, float time) {
+        double laid = pulse(time, charge, 0.4, end(), 0.4);
+        if (laid <= 0) {
+            return;
+        }
+        Vec3 middle = shown(attacker, 0, brush).add(forward.scale(2));
+        Vec3 ground = new Vec3(middle.x, groundBelow(level, middle.add(0, 2, 0)) + 0.05, middle.z);
+        brush.bright().color(0xFFA8E0, 0.35 * laid).band(Ink.HALO, ground, HAZE * laid, HAZE * laid * 1.05, 0.3, 24, time);
+        brush.color(0xFFD0F0, 0.5 * laid).band(Ink.BEAM, ground, HAZE * 0.98 * laid, HAZE * laid, 0.06, 24, -time);
     }
 }

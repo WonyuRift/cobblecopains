@@ -38,7 +38,17 @@ final class PunchAttack extends RushAttack {
         /** Des coups de paume, très vite, l'un après l'autre. */
         ARM_THRUST(Look.FIGHT, 0xFFD8A8, Limb.HAND, Move.STRAIGHT, 4, 0.11F, 0.95, 0.85),
         /** Un bras couvert d'épines, lancé de côté. */
-        NEEDLE_ARM(Look.GRASS, 0xC8F070, Limb.HAND, Move.SWING, 1, 0, 1.2, 1.3);
+        NEEDLE_ARM(Look.GRASS, 0xC8F070, Limb.HAND, Move.SWING, 1, 0, 1.2, 1.3),
+        /** Picore : un coup de bec sec. */
+        PLUCK(Look.WIND, 0xFFB850, Limb.BEAK, Move.STRAIGHT, 1, 0, 0.9, 1),
+        /** Coup Bas : un poing d'ombre, porté avant que la cible bouge. */
+        SUCKER_PUNCH(Look.DARK, 0x6A4AA8, Limb.FIST, Move.STRAIGHT, 1, 0, 1.1, 1.3),
+        /** Exécu-Son : le tranchant de la main, à la gorge. */
+        THROAT_CHOP(Look.DARK, 0x7A58C0, Limb.HAND, Move.SIDE, 1, 0, 1.2, 1.4),
+        /** Coup Croix : les deux mains s'abattent en croix. */
+        CROSS_CHOP(Look.FIGHT, 0xFF9050, Limb.HAND, Move.DROP, 2, 0.08F, 1.3, 1.6),
+        /** Torgnoles : des gifles, l'une après l'autre. */
+        DOUBLE_SLAP(Look.NORMAL, 0xFFD8E0, Limb.HAND, Move.SIDE, 3, 0.16F, 1, 0.9);
 
         private final Look look;
         private final int tint;

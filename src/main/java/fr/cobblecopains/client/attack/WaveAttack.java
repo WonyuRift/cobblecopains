@@ -2,12 +2,12 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Canicule, Tempête Florale et Ébullilave : une grande vague part de l'attaquant et balaie tout devant elle, ou tout autour. */
+/** Canicule, Vent Glace, Tempête Florale et Ébullilave : une grande vague part de l'attaquant et balaie tout devant elle, ou tout autour. */
 final class WaveAttack extends Attack {
     private static final int WAVES = 4;
     private static final float GAP = 0.16F;
 
-    enum Style { HEAT_WAVE, PETAL_BLIZZARD, LAVA_PLUME }
+    enum Style { HEAT_WAVE, PETAL_BLIZZARD, LAVA_PLUME, ICY_WIND }
 
     private final Style style;
     private final boolean petals;
@@ -22,7 +22,7 @@ final class WaveAttack extends Attack {
     }
 
     private Look look() {
-        return petals ? Look.PETAL : Look.FIRE;
+        return petals ? Look.PETAL : style == Style.ICY_WIND ? Look.ICE : Look.FIRE;
     }
 
     @Override
@@ -49,7 +49,7 @@ final class WaveAttack extends Attack {
         if (lead && time > charge && time < charge + travel + WAVES * GAP) {
             double done = Math.min(1, (time - charge) / travel);
             for (int i = 0; i < 9; i++) {
-                double angle = style == Style.HEAT_WAVE ? between(-0.75, 0.75) : between(-Math.PI, Math.PI);
+                double angle = style == Style.HEAT_WAVE || style == Style.ICY_WIND ? between(-0.75, 0.75) : between(-Math.PI, Math.PI);
                 Vec3 way = forward.yRot((float) angle);
                 Vec3 spot = feet.add(way.scale((petals ? between(0.3, 1) : 1) * done * reach + attacker.getBbWidth() * 0.4));
                 double ground = groundBelow(level, spot.add(0, 1.5, 0));
@@ -71,7 +71,14 @@ final class WaveAttack extends Attack {
             struck++;
             if (hit) {
                 impact(look(), aim().add(0, between(-0.2, 0.2) * target.getBbHeight(), 0), struck == 1 ? 1.5 : 0.6);
-                if (struck == 1 && !petals) {
+                if (struck == 1 && style == Style.ICY_WIND) {
+                    // Le givre prend sur le sol
+                    for (int i = 0; i < 8; i++) {
+                        Vec3 spot = ground(aim()).add(anywhere(-1).multiply(1, 0, 1).scale(target.getBbWidth() * 0.6 + 0.5 * power));
+                        Vec3 way = anywhere(0).multiply(0.4, 0, 0.4).add(0, 1, 0).scale(between(0.3, 0.6) * power);
+                        add(Bit.spike(Ink.CRYSTAL, new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)) - 0.02, spot.z), way, random.nextInt(30, 45), random).color(0xC8ECFF, 1).lit());
+                    }
+                } else if (struck == 1 && !petals) {
                     fires(Ink.FLAME, ground(aim()), target.getBbWidth() * 0.6 + 0.5 * power, 10);
                 }
             }
@@ -96,7 +103,8 @@ final class WaveAttack extends Attack {
             return;
         }
         double grown = pulse(time, 0.3, charge - 0.3, charge + 0.3, 0.3);
-        brush.bright().color(Look.FIRE.glow, 0.6 * grown).sprite(Ink.GLOW, 0, body(attacker, 0.5), girth(attacker) * 3.4 * grown, 0);
+        boolean icy = style == Style.ICY_WIND;
+        brush.bright().color(look().glow, 0.6 * grown).sprite(Ink.GLOW, 0, body(attacker, 0.5), girth(attacker) * 3.4 * grown, 0);
         for (int i = 0; i < WAVES; i++) {
             double done = (time - charge - i * GAP) / (travel * 1.3);
             if (done <= 0 || done >= 1) {
@@ -105,8 +113,8 @@ final class WaveAttack extends Attack {
             double radius = attacker.getBbWidth() * 0.5 + done * reach * 1.15;
             double fade = Math.min(1, done * 5) * Math.min(1, (1 - done) * 3);
             double height = (1 + 0.8 * done) * power;
-            brush.color(0xFFFFFF, 0.8 * fade).wall(Ink.FIRE_STREAM, feet, forward, radius, 0.85, height, -time * 3);
-            brush.color(0xFFC070, 0.5 * fade).wall(Ink.HALO, feet, forward, radius * 0.96, 0.8, height * 1.25, -time * 2);
+            brush.color(icy ? 0xD8F4FF : 0xFFFFFF, 0.8 * fade).wall(icy ? Ink.WIND : Ink.FIRE_STREAM, feet, forward, radius, 0.85, height, -time * 3);
+            brush.color(icy ? 0x9CDCFF : 0xFFC070, 0.5 * fade).wall(Ink.HALO, feet, forward, radius * 0.96, 0.8, height * 1.25, -time * 2);
         }
     }
 

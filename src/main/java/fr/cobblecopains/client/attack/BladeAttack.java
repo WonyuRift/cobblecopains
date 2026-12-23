@@ -20,7 +20,9 @@ final class BladeAttack extends VolleyAttack {
         /** Des éclats d'énergie psychique, roses et violets. */
         PSYSHOCK(Look.MAGIC, 7, 0.07F, 0.5, 0.05, 0.3),
         /** Des étoiles d'eau qui tournent sur elles-mêmes. */
-        WATER_SHURIKEN(Look.WATER, 3, 0.16F, 0.75, 0.02, 0.05);
+        WATER_SHURIKEN(Look.WATER, 3, 0.16F, 0.75, 0.02, 0.05),
+        /** Tisse Ombre : une flèche d'ombre qui cloue l'ombre de la cible au sol. */
+        SPIRIT_SHACKLE(Look.GHOST, 1, 0, 0.9, 0.02, 0.04);
 
         private final Look look;
         private final int shots;
@@ -60,6 +62,7 @@ final class BladeAttack extends VolleyAttack {
             case PIN_MISSILE -> 0xE0FFB0;
             case PSYSHOCK -> index % 2 == 0 ? 0xFF80D0 : 0xB890FF;
             case WATER_SHURIKEN -> 0x8CD8FF;
+            case SPIRIT_SHACKLE -> 0xA070F0;
         };
     }
 
@@ -78,7 +81,7 @@ final class BladeAttack extends VolleyAttack {
             for (int i = 0; i < 2; i++) {
                 double angle = time * 8 + i * Math.PI;
                 Vec3 spot = feet.add(Math.cos(angle) * far, between(0.1, 0.9) * attacker.getBbHeight(), Math.sin(angle) * far);
-                Bit bit = wind() ? smoke(style.look, spot, 10).size(0.2 * breath, 0.45 * breath) : style == Style.PIN_MISSILE || style == Style.WATER_SHURIKEN ? Bit.sprite(Ink.SPARK, spot, 12, random).color(tint(0), 1).size(0.3 * breath, 0.08) : piece(spot, 16, random.nextInt(5)).size(0.36 * breath, 0.3 * breath);
+                Bit bit = wind() ? smoke(style.look, spot, 10).size(0.2 * breath, 0.45 * breath) : style == Style.PIN_MISSILE || style == Style.WATER_SHURIKEN || style == Style.SPIRIT_SHACKLE ? Bit.sprite(Ink.SPARK, spot, 12, random).color(tint(0), 1).size(0.3 * breath, 0.08) : piece(spot, 16, random.nextInt(5)).size(0.36 * breath, 0.3 * breath);
                 add(bit.speed(new Vec3(0, 0.03, 0)).whirl(feet, 0.4));
             }
         }
@@ -87,7 +90,7 @@ final class BladeAttack extends VolleyAttack {
 
     @Override
     protected Shot launch(int index) {
-        Vec3 from = wind() || style == Style.WATER_SHURIKEN ? body(attacker, 0.6).add(forward.scale(attacker.getBbWidth() * 0.5))
+        Vec3 from = wind() || style == Style.WATER_SHURIKEN || style == Style.SPIRIT_SHACKLE ? body(attacker, 0.6).add(forward.scale(attacker.getBbWidth() * 0.5))
                 : body(attacker, between(0.5, 1.1)).add(side.scale(between(-0.6, 0.6) * attacker.getBbWidth()));
         double arch = switch (style) {
             case AIR_SLASH -> 0.02;
@@ -95,6 +98,7 @@ final class BladeAttack extends VolleyAttack {
             case LEAFAGE -> between(0.25, 0.4);
             case PIN_MISSILE -> between(0, 0.05);
             case WATER_SHURIKEN -> 0.03;
+            case SPIRIT_SHACKLE -> 0.04;
             // Elles s'écartent, puis reviennent sur la cible : on ne peut pas les éviter
             case MAGICAL_LEAF, SWIFT, PSYSHOCK -> between(-0.05, 0.32);
         };
@@ -109,12 +113,21 @@ final class BladeAttack extends VolleyAttack {
             add(Bit.sprite(Ink.SPARK, at, 10, random).color(tint(shot.index), 1).size(0.3 * power, 0.08));
         } else if (style == Style.WATER_SHURIKEN) {
             add(shard(Look.WATER, at, 10).size(0.1 * power, 0.05));
+        } else if (style == Style.SPIRIT_SHACKLE) {
+            add(smoke(Look.GHOST, at, 10).size(0.2 * power, 0.5 * power));
         }
     }
 
     @Override
     protected void land(Shot shot) {
         boolean last = last(shot);
+        if (style == Style.SPIRIT_SHACKLE && hit) {
+            // La flèche cloue son ombre au sol
+            Vec3 ground = ground(shot.to);
+            add(Bit.flat(Ink.PUDDLE, ground.add(0, 0.03, 0), 40, random).color(0x2A1844, 0.9).size(girth(target) * 2.2, girth(target) * 1.6));
+            add(Bit.spike(Ink.CRYSTAL, ground, new Vec3(0, 0.6 * power, 0), 40, random).color(0x9060E0, 1).lit());
+            burst(shot.to, 0x9060E0, 1.3 * power);
+        }
         if (wind() || last) {
             impact(style.look, shot.to, last ? 1.3 : 0.8);
             return;
@@ -143,6 +156,13 @@ final class BladeAttack extends VolleyAttack {
                 brush.color(tint, 0.6).sprite(Ink.GLOW, 0, at, size * 0.9, 0);
             }
             case PSYSHOCK -> brush.bright().color(tint, 1).sprite(Ink.RUNE, 0, at, size, time * 10 + shot.index);
+            case SPIRIT_SHACKLE -> {
+                // Une flèche d'ombre, l'empenne derrière
+                Vec3 back = at.subtract(way.scale(size * 2.2));
+                brush.bright().color(0xD8C0FF, 1).tube(Ink.BEAM_CORE, new Vec3[]{back, at}, new double[]{0.05 * power, 0.015}, 6, 0.6, 0);
+                brush.color(0x9060E0, 0.9).crossed(Ink.SLASH, 0, back, back.add(way.scale(size * 0.6)), 0.3 * power, 0);
+                brush.color(tint, 0.6).sprite(Ink.GLOW, 0, at, size * 0.8, 0);
+            }
             case WATER_SHURIKEN -> {
                 brush.bright().color(0xE8F8FF, 1).sprite(Ink.FLASH, 0, at, size * 1.3, time * 40 + shot.index);
                 brush.color(tint, 0.9).sprite(Ink.FLASH, 0, at, size, time * 40 + 0.785F);

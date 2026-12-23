@@ -2,7 +2,7 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Les taquineries : provoquer, tourmenter, charmer, se vanter, applaudir. La cible s'énerve, se trouble, fond ou recommence. */
+/** Les taquineries : provoquer, tourmenter, charmer, se vanter, applaudir, faire les yeux doux, séduire, en vouloir. La cible s'énerve, se trouble, fond ou recommence. */
 final class TeaseAttack extends Attack {
     private static final float SHOW = 1.1F;
     private static final int HEARTS = 5;
@@ -18,7 +18,13 @@ final class TeaseAttack extends Attack {
         /** Vantardise : il se pavane, la cible rougit de colère puis voit des étoiles. */
         SWAGGER,
         /** Encore : il applaudit, un projecteur s'allume sur la cible, qui doit recommencer. */
-        ENCORE
+        ENCORE,
+        /** Regard Touchant : de grands yeux qui brillent, des cœurs. */
+        BABY_DOLL_EYES,
+        /** Séduction : des cœurs tournent autour de lui, puis volent vers la cible. */
+        CAPTIVATE,
+        /** Dépit : une aura d'ombre, et les forces de la cible s'éteignent. */
+        SPITE
     }
 
     private final Style style;
@@ -54,7 +60,12 @@ final class TeaseAttack extends Attack {
                     Nudge.move(attacker, new Vec3(0, 0.25 * breath * Math.abs(Math.sin((time - 0.2) * 9)) * acting, 0));
                     Nudge.turn(attacker, 25 * Math.sin((time - 0.2) * 9) * acting);
                 }
-                case CHARM -> Nudge.tilt(attacker, forward, 14 * Math.sin((time - 0.2) * 6) * acting);
+                case CHARM, BABY_DOLL_EYES, CAPTIVATE -> Nudge.tilt(attacker, forward, 14 * Math.sin((time - 0.2) * 6) * acting);
+                case SPITE -> {
+                    if (random.nextInt(2) == 0) {
+                        add(smoke(Look.GHOST, body(attacker, between(0.2, 1)).add(anywhere(-1).scale(girth(attacker) * 0.6)), 14).speed(new Vec3(0, 0.04, 0)).size(0.3 * breath, 0.8 * breath));
+                    }
+                }
                 case SWAGGER -> {
                     // Il bombe le torse et se pavane d'un côté à l'autre
                     Nudge.swell(attacker, 0.14 * acting, 0.08 * acting);
@@ -86,7 +97,8 @@ final class TeaseAttack extends Attack {
                 burst(body(target, 0.7), switch (style) {
                     case TAUNT, SWAGGER -> 0xFF5040;
                     case TORMENT -> 0xA060E0;
-                    case CHARM -> 0xFF90C8;
+                    case CHARM, BABY_DOLL_EYES, CAPTIVATE -> 0xFF90C8;
+                    case SPITE -> 0x8050D0;
                     case ENCORE -> 0xFFE070;
                 }, 1.1 * power);
             }
@@ -94,7 +106,7 @@ final class TeaseAttack extends Attack {
         if (!hit) {
             return;
         }
-        shiver(style == Style.CHARM ? 0.01 : 0.03);
+        shiver(style == Style.CHARM || style == Style.BABY_DOLL_EYES || style == Style.CAPTIVATE ? 0.01 : 0.03);
         Vec3 head = body(target, 1).add(0, 0.1, 0);
         double far = girth(target) * 0.7;
         double angle = between(0, Math.PI * 2);
@@ -113,7 +125,11 @@ final class TeaseAttack extends Attack {
                     add(Bit.sprite(Ink.STAR, spot, 16, random).speed(new Vec3(0, 0.03, 0)).whirl(body(target, 0), 0.25).color(0xFFE070, 1).size(0.28 * power, 0.1));
                 }
             }
-            case CHARM -> {
+            case SPITE -> {
+                // Ses forces s'éteignent : des lueurs bleues montent et disparaissent
+                add(Bit.sprite(Ink.SPARK, spot, 16, random).speed(new Vec3(0, 0.05, 0)).color(0x80A8FF, 1).size(0.3 * power, 0.05));
+            }
+            case CHARM, BABY_DOLL_EYES, CAPTIVATE -> {
                 // Son attaque fond : des étincelles roses tombent
                 Vec3 low = body(target, between(0.6, 1.1)).add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
                 add(Bit.sprite(Ink.SPARK, low, 12, random).speed(new Vec3(0, -0.07, 0)).color(0xFF90C8, 1).size(0.28 * power, 0.1));
@@ -126,7 +142,8 @@ final class TeaseAttack extends Attack {
         switch (style) {
             case TAUNT -> anger(brush, time, 0xFFFFFF);
             case TORMENT -> torment(brush, time);
-            case CHARM -> charm(brush, time);
+            case CHARM, BABY_DOLL_EYES, CAPTIVATE -> charm(brush, time);
+            case SPITE -> torment(brush, time);
             case ENCORE -> encore(brush, time);
             case SWAGGER -> {
                 if (hit) {
@@ -188,18 +205,34 @@ final class TeaseAttack extends Attack {
     /** Charme : un clin d'œil, puis des cœurs qui flottent jusqu'à la cible. */
     private void charm(Brush brush, float time) {
         Vec3 face = brush.closer(shown(attacker, 0.85, brush), 0.5 * breath);
-        double wink = pulse(time, charge - 0.35, 0.06, charge - 0.1, 0.12);
-        if (lead && wink > 0) {
+        boolean eyes = style == Style.BABY_DOLL_EYES;
+        double wink = eyes ? pulse(time, 0.3, 0.12, charge, 0.15) : pulse(time, charge - 0.35, 0.06, charge - 0.1, 0.12);
+        if (lead && wink > 0 && eyes) {
+            // Deux grands yeux qui brillent
+            for (int eye = -1; eye <= 1; eye += 2) {
+                Vec3 at = brush.slide(face, eye * 0.13 * breath, 0.08 * breath);
+                brush.bright().color(0xFF9AD0, 0.5 * wink).sprite(Ink.GLOW, 0, at, 0.45 * breath * wink, 0);
+                brush.color(0xFFE8F4, wink).sprite(Ink.FLASH, 0, at, (0.3 + 0.06 * Math.sin(time * 12)) * breath * wink, time * 4 + eye);
+            }
+        } else if (lead && wink > 0) {
             brush.bright().color(0xFFD0E8, wink).sprite(Ink.FLASH, 0, brush.slide(face, 0.2 * breath, 0.1 * breath), 1.2 * breath * wink, time * 4);
         }
         double pop = pulse(time, 0.3, 0.12, charge, 0.15);
-        if (lead && pop > 0) {
+        if (lead && pop > 0 && style == Style.CAPTIVATE) {
+            // Des cœurs tournent autour de lui
+            for (int k = 0; k < 5; k++) {
+                double angle = time * 4 + k * Math.PI * 2 / 5;
+                Vec3 at = shown(attacker, 0.6, brush).add(Math.cos(angle) * girth(attacker) * 1.1, 0.2 * Math.sin(angle * 2) * breath, Math.sin(angle) * girth(attacker) * 1.1);
+                heart(brush, at, 0.35 * breath * pop, 0);
+            }
+        } else if (lead && pop > 0 && !eyes) {
             Vec3 above = brush.closer(shown(attacker, 1, brush).add(0, 0.5 * breath, 0), 0.4 * breath);
             heart(brush, above, (0.6 + 0.08 * Math.sin(time * 14)) * breath * pop, 0);
         }
         Vec3 from = mouth();
         Vec3 to = aim();
-        for (int k = 0; k < HEARTS && lead; k++) {
+        int hearts = style == Style.CAPTIVATE ? HEARTS + 3 : eyes ? 3 : HEARTS;
+        for (int k = 0; k < hearts && lead; k++) {
             double done = (time - charge - k * 0.09) / (travel + 0.15);
             if (done <= 0 || done >= 1) {
                 continue;

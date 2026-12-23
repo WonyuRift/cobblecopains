@@ -26,7 +26,9 @@ final class OrbAttack extends VolleyAttack {
         /** Déflagration : une grosse boule de feu qui éclate en étoile à cinq branches. */
         FIRE_BLAST(Look.FIRE, 0.52),
         /** Ball'Ombre : une boule d'ombre violette. */
-        SHADOW_BALL(Look.GHOST, 0.44);
+        SHADOW_BALL(Look.GHOST, 0.44),
+        /** Pouvoir Lunaire : une lune pâle se forme au-dessus de lui. */
+        MOONBLAST(Look.MAGIC, 0.5);
 
         private final Look look;
         private final double radius;
@@ -68,6 +70,11 @@ final class OrbAttack extends VolleyAttack {
         return arms;
     }
 
+    /** Où la boule se forme : devant la bouche, ou au-dessus de la tête pour la lune. */
+    private Vec3 home() {
+        return style == Style.MOONBLAST ? body(attacker, 1).add(0, 0.9 * breath, 0) : mouth();
+    }
+
     /** Brouillard et Purédpois : de la fumée plutôt qu'une boule. */
     private boolean smoky() {
         return style == Style.SMOKESCREEN || style == Style.SMOG;
@@ -86,7 +93,7 @@ final class OrbAttack extends VolleyAttack {
                 Vec3 away = anywhere(-0.6).scale(between(0.6, 1.1) * breath);
                 add(Bit.sprite(Ink.GLOW, mouth().add(away), 8, random).speed(away.scale(-1 / 8.5)).color(ACID, 1).size(0.2 * breath, 0.08 * breath));
             } else {
-                gather(style.look, mouth(), 1.2 * breath);
+                gather(style.look, home(), 1.2 * breath);
             }
         }
         super.tick(time);
@@ -118,7 +125,7 @@ final class OrbAttack extends VolleyAttack {
 
     @Override
     protected Shot launch(int index) {
-        Vec3 from = mouth();
+        Vec3 from = home();
         for (int i = 0; i < 6; i++) {
             add(puff(style.look, from, 9).speed(forward.scale(between(0.05, 0.2)).add(anywhere(-0.5).scale(0.1))).size(0.35 * power, 0.5 * power));
         }
@@ -174,6 +181,14 @@ final class OrbAttack extends VolleyAttack {
                 Shake.at(burst, 0.6);
                 for (int i = 0; i < 10; i++) {
                     add(puff(Look.GHOST, burst, random.nextInt(10, 18)).speed(anywhere(-0.1).scale(between(0.06, 0.14) * power)).fall(-0.004, 0.9).size(0.6 * power, 0.12));
+                }
+            }
+            case MOONBLAST -> {
+                impact(Look.MAGIC, burst, 1.7);
+                Shake.at(burst, 0.7);
+                add(Bit.sprite(Ink.RING, burst, 10, random).color(0xFFB8E8, 1).size(0.5 * power, 3.2 * power));
+                for (int i = 0; i < 12; i++) {
+                    add(Bit.sprite(Ink.STAR, burst, random.nextInt(12, 20), random).speed(anywhere(-0.3).scale(between(0.08, 0.2) * power)).fall(0.005, 0.9).color(i % 2 == 0 ? 0xFFFFFF : 0xFFA8DC, 1).size(0.35 * power, 0.08));
                 }
             }
             case DRAGON_RAGE -> {
@@ -242,6 +257,18 @@ final class OrbAttack extends VolleyAttack {
             }
             return;
         }
+        if (style == Style.MOONBLAST) {
+            // Une lune pâle, rose et blanche, et des étoiles autour
+            brush.bright().color(0xFFB8E8, 0.7).sprite(Ink.GLOW, 0, at, radius * (4.6 + 0.4 * Mth.sin(time * 20)), 0);
+            brush.color(0xFFF4FA, 1).bubble(Ink.BEAM_CORE, at, radius, radius, 1, 2, time);
+            brush.color(0xFFA8DC, 0.6).bubble(Ink.HALO, at, radius * 1.3, radius * 1.3, 1, 3, -time * 2);
+            for (int i = 0; i < 4; i++) {
+                double angle = time * 5 + i * Math.PI / 2;
+                Vec3 spot = at.add(side.scale(Math.cos(angle) * radius * 1.8)).add(0, Math.sin(angle) * radius * 1.8, 0);
+                brush.color(0xFFFFFF, 1).sprite(Ink.STAR, 0, spot, radius * 0.6, (float) angle);
+            }
+            return;
+        }
         if (style == Style.ENERGY_BALL) {
             // Une boule de lumière verte, et des feuilles qui tournent autour
             brush.bright().color(0x9CF070, 0.7).sprite(Ink.GLOW, 0, at, radius * (4.4 + 0.4 * Mth.sin(time * 30)), 0);
@@ -271,7 +298,7 @@ final class OrbAttack extends VolleyAttack {
     protected void draw(Brush brush, float time) {
         double grown = ease((time - 0.25) / (charge - 0.25));
         if (grown > 0 && time < charge) {
-            ball(brush, mouth(), grown * breath, time);
+            ball(brush, home(), grown * breath, time);
         }
         super.draw(brush, time);
         if (burst != null && style == Style.MUD_BOMB && hit) {

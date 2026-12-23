@@ -14,7 +14,9 @@ final class FuryAttack extends RushAttack {
         /** Effort : il donne tout ce qui lui reste, en suant à grosses gouttes. */
         ENDEAVOR(Look.NORMAL, 0xFFF4C8, 3, 0.22F, 0.9),
         /** Grand Courroux : il se déchaîne, couvert de flammes. */
-        RAGING_FURY(Look.FIRE, 0xFF7030, 4, 0.2F, 1.2);
+        RAGING_FURY(Look.FIRE, 0xFF7030, 4, 0.2F, 1.2),
+        /** Colère : une aura de dragon rouge, et il frappe sans s'arrêter. */
+        OUTRAGE(Look.DRAGON, 0xFF4A3A, 4, 0.2F, 1.3);
 
         private final Look look;
         /** La couleur de ce qui brûle autour de lui, ou 0. */
