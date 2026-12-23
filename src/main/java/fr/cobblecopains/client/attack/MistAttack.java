@@ -7,7 +7,10 @@ final class MistAttack extends Attack {
     private static final float SHOW = 1.4F;
     private static final int SPOUTS = 6;
 
-    enum Style { MIST, WATER_SPORT }
+    /** Buée Noire : jusqu'où s'étend la brume noire. */
+    private static final double HAZE = 3.5;
+
+    enum Style { MIST, WATER_SPORT, HAZE }
 
     private final Style style;
     private boolean splashed;
@@ -54,6 +57,26 @@ final class MistAttack extends Attack {
             }
             return;
         }
+        if (style == Style.HAZE) {
+            if (time < charge) {
+                gather(Look.DARK, mouth(), 0.9 * breath);
+                return;
+            }
+            // Une brume noire couvre tout le terrain, et les changements de stats s'effacent
+            Vec3 middle = feet.add(forward.scale(2));
+            for (int i = 0; i < 2; i++) {
+                double angle = between(0, Math.PI * 2);
+                Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+                Vec3 spot = middle.add(out.scale(HAZE * Math.sqrt(between(0, 1))));
+                spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 2, 0)) + between(0.2, 1.2), spot.z);
+                add(Bit.sprite(Ink.PUFF, spot, random.nextInt(30, 46), random).speed(out.scale(0.01)).color(i % 2 == 0 ? 0x4A4458 : 0x6A6080, 0.32).lit().size(0.9, 1.9));
+            }
+            if (random.nextInt(2) == 0) {
+                Vec3 spot = middle.add(anywhere(-1).multiply(1, 0, 1).scale(HAZE)).add(0, 0.5, 0);
+                add(Bit.sprite(Ink.SPARK, spot, 14, random).speed(new Vec3(0, 0.05, 0)).color(random.nextBoolean() ? 0xFF8070 : 0x80B0FF, 0.9).size(0.3, 0.05));
+            }
+            return;
+        }
         // Tourniquet : il tourne sur lui-même et l'eau jaillit de partout
         Nudge.turn(attacker, 720 * ease((time - 0.3) / (end() - 0.6)));
         if (time < charge) {
@@ -78,6 +101,9 @@ final class MistAttack extends Attack {
     protected void draw(Brush brush, float time) {
         double shown = shown(time);
         if (shown <= 0) {
+            return;
+        }
+        if (style == Style.HAZE) {
             return;
         }
         Vec3 feet = shown(attacker, 0, brush);

@@ -3,7 +3,7 @@ package fr.cobblecopains.client.attack;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Tranch'Herbe, Feuille Magik, Météores et Lame d'Air : des feuilles, des étoiles ou des lames de vent filent vers la cible. */
+/** Tranch'Herbe, Feuille Magik, Météores, Lame d'Air, Dard-Nuée, Choc Psy et Sheauriken : des feuilles, des étoiles, des lames, des aiguilles ou des éclats filent vers la cible. */
 final class BladeAttack extends VolleyAttack {
     /** Les couleurs de Feuille Magik. */
     private static final int[] RAINBOW = {0xFF8AD0, 0x86ECFF, 0xB4FF8A, 0xFFE27A, 0xC8A0FF};
@@ -14,7 +14,13 @@ final class BladeAttack extends VolleyAttack {
         SWIFT(Look.STAR, 12, 0.05F, 0.7, 0.1, 0.36),
         AIR_SLASH(Look.WIND, 3, 0.17F, 1.9, 0.04, 0.04),
         /** Une poignée de feuilles lancée en cloche. */
-        LEAFAGE(Look.GRASS, 7, 0.06F, 0.75, 0.02, 0.12);
+        LEAFAGE(Look.GRASS, 7, 0.06F, 0.75, 0.02, 0.12),
+        /** Des aiguilles tirées en rafale. */
+        PIN_MISSILE(Look.BUG, 5, 0.12F, 0.5, 0.02, 0.07),
+        /** Des éclats d'énergie psychique, roses et violets. */
+        PSYSHOCK(Look.MAGIC, 7, 0.07F, 0.5, 0.05, 0.3),
+        /** Des étoiles d'eau qui tournent sur elles-mêmes. */
+        WATER_SHURIKEN(Look.WATER, 3, 0.16F, 0.75, 0.02, 0.05);
 
         private final Look look;
         private final int shots;
@@ -51,13 +57,16 @@ final class BladeAttack extends VolleyAttack {
             case SWIFT -> 0xFFE05A;
             case AIR_SLASH -> 0xBCE8FF;
             case MAGICAL_LEAF -> RAINBOW[index % RAINBOW.length];
+            case PIN_MISSILE -> 0xE0FFB0;
+            case PSYSHOCK -> index % 2 == 0 ? 0xFF80D0 : 0xB890FF;
+            case WATER_SHURIKEN -> 0x8CD8FF;
         };
     }
 
     /** Un éclat de la bonne couleur. */
     private Bit piece(Vec3 at, int life, int index) {
         Bit bit = shard(style.look, at, life);
-        return style == Style.MAGICAL_LEAF ? bit.color(tint(index), 1) : bit;
+        return style == Style.MAGICAL_LEAF || style == Style.PSYSHOCK ? bit.color(tint(index), 1) : bit;
     }
 
     @Override
@@ -69,7 +78,7 @@ final class BladeAttack extends VolleyAttack {
             for (int i = 0; i < 2; i++) {
                 double angle = time * 8 + i * Math.PI;
                 Vec3 spot = feet.add(Math.cos(angle) * far, between(0.1, 0.9) * attacker.getBbHeight(), Math.sin(angle) * far);
-                Bit bit = wind() ? smoke(style.look, spot, 10).size(0.2 * breath, 0.45 * breath) : piece(spot, 16, random.nextInt(5)).size(0.36 * breath, 0.3 * breath);
+                Bit bit = wind() ? smoke(style.look, spot, 10).size(0.2 * breath, 0.45 * breath) : style == Style.PIN_MISSILE || style == Style.WATER_SHURIKEN ? Bit.sprite(Ink.SPARK, spot, 12, random).color(tint(0), 1).size(0.3 * breath, 0.08) : piece(spot, 16, random.nextInt(5)).size(0.36 * breath, 0.3 * breath);
                 add(bit.speed(new Vec3(0, 0.03, 0)).whirl(feet, 0.4));
             }
         }
@@ -78,14 +87,16 @@ final class BladeAttack extends VolleyAttack {
 
     @Override
     protected Shot launch(int index) {
-        Vec3 from = wind() ? body(attacker, 0.6).add(forward.scale(attacker.getBbWidth() * 0.5))
+        Vec3 from = wind() || style == Style.WATER_SHURIKEN ? body(attacker, 0.6).add(forward.scale(attacker.getBbWidth() * 0.5))
                 : body(attacker, between(0.5, 1.1)).add(side.scale(between(-0.6, 0.6) * attacker.getBbWidth()));
         double arch = switch (style) {
             case AIR_SLASH -> 0.02;
             case RAZOR_LEAF -> between(0, 0.1);
             case LEAFAGE -> between(0.25, 0.4);
+            case PIN_MISSILE -> between(0, 0.05);
+            case WATER_SHURIKEN -> 0.03;
             // Elles s'écartent, puis reviennent sur la cible : on ne peut pas les éviter
-            case MAGICAL_LEAF, SWIFT -> between(-0.05, 0.32);
+            case MAGICAL_LEAF, SWIFT, PSYSHOCK -> between(-0.05, 0.32);
         };
         return shot(index, from, between(style.straight, style.curved), arch);
     }
@@ -96,6 +107,8 @@ final class BladeAttack extends VolleyAttack {
             add(smoke(style.look, at.add(anywhere(-1).scale(0.3 * power)), 9).color(0xF0FBFF, 0.5).size(0.2 * power, 0.5 * power));
         } else if (style.look.magic()) {
             add(Bit.sprite(Ink.SPARK, at, 10, random).color(tint(shot.index), 1).size(0.3 * power, 0.08));
+        } else if (style == Style.WATER_SHURIKEN) {
+            add(shard(Look.WATER, at, 10).size(0.1 * power, 0.05));
         }
     }
 
@@ -106,7 +119,7 @@ final class BladeAttack extends VolleyAttack {
             impact(style.look, shot.to, last ? 1.3 : 0.8);
             return;
         }
-        add(Bit.sprite(style == Style.SWIFT ? Ink.FLASH : Ink.SLASH, shot.to, 5, random).color(0xF8FFF0, 1).size(0.8 * power, 1.4 * power));
+        add(Bit.sprite(style == Style.SWIFT || style == Style.PIN_MISSILE || style == Style.PSYSHOCK ? Ink.FLASH : Ink.SLASH, shot.to, 5, random).color(0xF8FFF0, 1).size(0.8 * power, 1.4 * power));
         add(Bit.sprite(Ink.GLOW, shot.to, 5, random).color(tint(shot.index), 0.7).size(0.8 * power, power));
         for (int i = 0; i < 2; i++) {
             add(piece(shot.to, random.nextInt(12, 22), shot.index).speed(anywhere(0).scale(between(0.07, 0.16) * power)).fall(0.012, 0.92).size(0.28 * power, 0.12 * power));
@@ -123,6 +136,18 @@ final class BladeAttack extends VolleyAttack {
             case RAZOR_LEAF, LEAFAGE -> leaf(brush.litAt(at).color(0xFFFFFF, 1), Ink.LEAF, at, size, turn);
             case MAGICAL_LEAF -> leaf(brush.bright().color(tint, 1), Ink.MAGIC_LEAF, at, size, turn);
             case SWIFT -> brush.bright().color(0xFFFFFF, 1).sprite(Ink.STAR, 0, at, size, time * 16 + shot.index);
+            case PIN_MISSILE -> {
+                // Une aiguille, la pointe en avant
+                Vec3 back = at.subtract(way.scale(size * 1.3));
+                brush.bright().color(0xF4FFE0, 1).tube(Ink.BEAM_CORE, new Vec3[]{back, at}, new double[]{0.06 * power, 0.01}, 6, 0.6, 0);
+                brush.color(tint, 0.6).sprite(Ink.GLOW, 0, at, size * 0.9, 0);
+            }
+            case PSYSHOCK -> brush.bright().color(tint, 1).sprite(Ink.RUNE, 0, at, size, time * 10 + shot.index);
+            case WATER_SHURIKEN -> {
+                brush.bright().color(0xE8F8FF, 1).sprite(Ink.FLASH, 0, at, size * 1.3, time * 40 + shot.index);
+                brush.color(tint, 0.9).sprite(Ink.FLASH, 0, at, size, time * 40 + 0.785F);
+                brush.color(Look.WATER.glow, 0.5).sprite(Ink.GLOW, 0, at, size * 2, 0);
+            }
             case AIR_SLASH -> {
                 double roll = brush.rollOf(way) + (shot.index - 1) * 0.35;
                 brush.bright().color(tint, 0.8).cut(Ink.HALO, at, size * 1.1, roll, 0, 1, 0.8 * power, time * 3);

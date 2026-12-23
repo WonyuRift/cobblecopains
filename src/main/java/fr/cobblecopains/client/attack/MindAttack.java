@@ -21,7 +21,11 @@ final class MindAttack extends Attack {
         /** Enroulement : il s'enroule sur lui-même, une spirale le serre, puis trois forces montent. */
         COIL(0xB8F07A, 0xFFD060),
         /** Ténacité : il serre les dents, une aura rouge le tient debout. */
-        ENDURE(0xFF6A3A, 0xFFD080);
+        ENDURE(0xFF6A3A, 0xFFD080),
+        /** Cognobidon : il tambourine sur son ventre, puis sa force monte au plus haut. */
+        BELLY_DRUM(0xFF4A3A, 0xFFD070),
+        /** Grondement : il hurle vers le ciel, des ondes montent, sa force monte. */
+        HOWL(0xFFA060, 0xFFF0D0);
 
         private final int tint;
         private final int second;
@@ -34,6 +38,8 @@ final class MindAttack extends Attack {
 
     private final Style style;
     private boolean done;
+    /** Cognobidon : le dernier coup déjà frappé. */
+    private int drums = -1;
 
     MindAttack(Setup setup, Style style) {
         super(setup);
@@ -129,6 +135,38 @@ final class MindAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, around.add(0, between(0, 0.4) * attacker.getBbHeight(), 0), 14, random).speed(new Vec3(0, 0.07, 0)).color(random.nextBoolean() ? style.tint : style.second, 1).size(0.32 * breath, 0.1));
                 }
             }
+            case BELLY_DRUM -> {
+                // Quatre coups sur le ventre
+                double beat = (time - 0.3) / 0.18;
+                int count = (int) Math.floor(beat);
+                if (beat > 0 && count < 4) {
+                    double blow = 1 - (beat - count);
+                    Nudge.swell(attacker, 0.12 * blow * blow, -0.05 * blow * blow);
+                    if (count > drums) {
+                        drums = count;
+                        Vec3 belly = body(attacker, 0.4).add(forward.scale(attacker.getBbWidth() * 0.5));
+                        Shake.at(feet, 0.45);
+                        add(Bit.sprite(Ink.RING, belly, 7, random).color(style.second, 1).size(0.4 * breath, 1.6 * breath));
+                        add(Bit.sprite(Ink.FLASH, belly, 4, random).color(0xFFFFFF, 1).size(0.9 * breath, 0.2));
+                    }
+                }
+                if (!done && time >= charge) {
+                    done = true;
+                    Shake.at(feet, 0.9);
+                    burst(body(attacker, 0.6), style.tint, 1.5 * breath);
+                }
+            }
+            case HOWL -> {
+                // La tête vers le ciel
+                Nudge.tilt(attacker, side, 25 * shown);
+                if (time > 0.35F && time < charge + 0.4F && random.nextInt(2) == 0) {
+                    add(smoke(Look.NORMAL, mouth(), 10).speed(forward.scale(0.02).add(0, 0.06, 0)).color(0xFFFFFF, 0.5).size(0.2 * breath, 0.5 * breath));
+                }
+                if (!done && time >= charge) {
+                    done = true;
+                    burst(body(attacker, 0.6), style.tint, 1.2 * breath);
+                }
+            }
             case SWORDS_DANCE -> {
                 // Il danse : deux tours sur lui-même
                 Nudge.turn(attacker, 720 * ease((time - 0.3) / (meet() - 0.3)));
@@ -185,6 +223,15 @@ final class MindAttack extends Attack {
             }
             case SWORDS_DANCE -> swords(brush, time, shown, feet, far);
             case COIL -> coil(brush, time, shown, feet, far);
+            case BELLY_DRUM -> {
+                double after = pulse(time, charge, 0.15, end(), 0.3);
+                aura(brush, style.tint, after, time);
+                for (int i = 0; i < 3 && after > 0; i++) {
+                    double rise = (time * 1.8 + i / 3.0) % 1;
+                    brush.bright().color(i == 1 ? style.second : style.tint, 0.9 * after * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.3, 0), far, far, 0.16 * breath, 5, time);
+                }
+            }
+            case HOWL -> howl(brush, time, feet, far);
             case ENDURE -> {
                 aura(brush, style.tint, shown, time);
                 // Une coque rouge le protège un instant
@@ -197,6 +244,24 @@ final class MindAttack extends Attack {
                     brush.color(i == 1 ? style.second : style.tint, 0.85 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.2, 0), far, far, 0.14 * breath, 5, time);
                 }
             }
+        }
+    }
+
+    /** Grondement : des ondes montent de sa bouche vers le ciel, puis sa force monte. */
+    private void howl(Brush brush, float time, Vec3 feet, double far) {
+        Vec3 mouth = mouth();
+        Vec3 up = forward.scale(0.5).add(0, 1, 0).normalize();
+        Vec3 across = up.cross(side).normalize();
+        double calling = pulse(time, 0.4, 0.1, charge + 0.5, 0.2);
+        for (int i = 0; i < 4 && calling > 0; i++) {
+            double grow = (time * 1.6 + i / 4.0) % 1;
+            Vec3 at = mouth.add(up.scale(grow * 1.4 * breath));
+            brush.bright().color(i % 2 == 0 ? 0xFFFFFF : style.tint, 0.9 * calling * (1 - grow)).hoop(Ink.BEAM, at, side, across, (0.12 + 0.6 * grow) * breath, 0.04 * breath, 1, time * 3);
+        }
+        double after = pulse(time, charge, 0.15, end(), 0.3);
+        for (int i = 0; i < 2 && after > 0; i++) {
+            double rise = (time * 1.6 + i / 2.0) % 1;
+            brush.bright().color(style.tint, 0.85 * after * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.2, 0), far, far, 0.14 * breath, 5, time);
         }
     }
 

@@ -41,6 +41,7 @@ enum Ink {
     FEATHER("feather", 1, Paint.SOLID),
     QUESTION("question", 1, Paint.SOLID),
     HEART("heart", 1, Paint.SOLID),
+    NOTE("note", 1, Paint.SOLID),
     STREAM_CORE("stream", 1, Paint.SOLID),
     FIRE_CORE("fire_stream", 1, Paint.SOLID),
     DRAGON_CORE("dragon_stream", 1, Paint.SOLID),

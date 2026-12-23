@@ -7,8 +7,12 @@ final class TauntAttack extends Attack {
     enum Style {
         GROWL, TAIL_WHIP, SCARY_FACE, LEER, SCREECH, SUPERSONIC,
         /** Hurlement : il se dresse et hurle, le souffle repousse la cible. */
-        ROAR
+        ROAR,
+        /** Chant Canon : il chante, des notes de couleur filent vers la cible. */
+        ROUND
     }
+
+    private static final int[] NOTES = {0xFF90C8, 0x90D0FF, 0xFFE070, 0xA0F0A0};
 
     private static final float SHOW = 0.9F;
 
@@ -60,6 +64,15 @@ final class TauntAttack extends Attack {
                     add(smoke(Look.NORMAL, new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)) + 0.1, spot.z), 12).speed(forward.scale(0.18)).fall(-0.002, 0.9).size(0.3 * power, 0.7 * power));
                 }
             }
+            case ROUND -> {
+                // Les notes partent vers la cible en ondulant
+                if (acting && lead && random.nextInt(2) == 0) {
+                    Vec3 to = hit ? body(target, 0.6) : aim().add(0, 0.5, 0);
+                    int life = 16;
+                    Vec3 start = mouth().add(side.scale(between(-0.3, 0.3) * breath)).add(0, between(-0.1, 0.3) * breath, 0);
+                    add(Bit.sprite(Ink.NOTE, start, life, random).speed(to.subtract(start).scale(1.0 / life).add(0, between(-0.02, 0.02), 0)).color(NOTES[random.nextInt(NOTES.length)], 1).size(0.65 * breath, 0.5 * power));
+                }
+            }
             case SUPERSONIC -> {
                 if (acting && lead) {
                     add(Bit.sprite(Ink.SPARK, mouth(), 8, random).speed(forward.scale(0.15).add(anywhere(-1).scale(0.05))).color(0xFFF07A, 1).size(0.25 * breath, 0.1));
@@ -88,9 +101,12 @@ final class TauntAttack extends Attack {
                 if (style == Style.ROAR && hit) {
                     burst(body(target, 0.6), 0xFFE8B0, 1.2 * power);
                 }
+                if (style == Style.ROUND && hit) {
+                    burst(body(target, 0.6), 0xFFD0F0, 1.1 * power);
+                }
             }
             shiver(style == Style.TAIL_WHIP ? 0.012 : style == Style.SCREECH || style == Style.ROAR ? 0.06 : 0.035);
-            if (hit && style != Style.SUPERSONIC && style != Style.ROAR) {
+            if (hit && style != Style.SUPERSONIC && style != Style.ROAR && style != Style.ROUND) {
                 // Ses forces le quittent : de petites lumières tombent
                 double angle = between(0, Math.PI * 2);
                 double far = girth(target) * 0.8;

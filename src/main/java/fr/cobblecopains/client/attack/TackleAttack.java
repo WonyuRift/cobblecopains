@@ -39,7 +39,13 @@ final class TackleAttack extends RushAttack {
         /** Il venge un allié : une aura de colère, puis deux grands coups croisés. */
         RETALIATE(Look.NORMAL, Ink.WIND, 0xFFD8B8, 1.8),
         /** Il charge, une immense corne en avant. */
-        MEGAHORN(Look.BUG, Ink.WIND, 0xD8FF90, 2);
+        MEGAHORN(Look.BUG, Ink.WIND, 0xD8FF90, 2),
+        /** Toute sa force d'un coup, dans une aura sombre. Il doit ensuite se reposer. */
+        GIGA_IMPACT(Look.DARK, Ink.WIND, 0xD8B8FF, 1.9),
+        /** Feinte : il disparaît dans l'ombre et frappe de près sans qu'on le voie venir. */
+        FEINT_ATTACK(Look.DARK, Ink.WIND, 0x9080B0, 1.4),
+        /** Ombre Portée : il se glisse au ras du sol comme une ombre, et l'ombre frappe. */
+        SHADOW_SNEAK(Look.GHOST, Ink.WIND, 0x7060B0, 1.3);
 
         private final Look look;
         /** Ce qui enveloppe l'attaquant. */
@@ -103,6 +109,23 @@ final class TackleAttack extends RushAttack {
                     double angle = between(0, Math.PI * 2);
                     Vec3 spot = placed(time, between(0.6, 1.1)).add(Math.cos(angle) * girth(attacker) * 0.8, 0, Math.sin(angle) * girth(attacker) * 0.8);
                     add(Bit.sprite(Ink.SPARK, spot, 14, random).speed(new Vec3(0, -0.06, 0)).color(0x80B0FF, 1).size(0.3 * breath, 0.1));
+                }
+            }
+            case FEINT_ATTACK -> {
+                // Il s'efface, puis réapparaît contre la cible
+                double hidden = pulse(time, charge - 0.1, 0.08, strike() - 0.06, 0.06);
+                Nudge.swell(attacker, -0.97 * hidden, -0.97 * hidden);
+                if (hidden > 0 && hidden < 1 && random.nextBoolean()) {
+                    add(smoke(Look.DARK, placed(time, 0.5), 14).speed(anywhere(0).scale(0.05)).size(0.5 * breath, 0.9 * breath));
+                }
+            }
+            case SHADOW_SNEAK -> {
+                // Aplati au ras du sol pendant qu'il glisse
+                double low = pulse(time, charge - 0.1, 0.1, strike(), 0.1);
+                Nudge.swell(attacker, 0.15 * low, -0.55 * low);
+                if (low > 0.5) {
+                    Vec3 under = placed(time, 0);
+                    add(Bit.flat(Ink.PUDDLE, new Vec3(under.x, groundBelow(level, under.add(0, 1, 0)) + 0.03, under.z), 16, random).color(0x2A1E44, 0.85).size(girth(attacker) * 1.4, girth(attacker) * 0.6));
                 }
             }
             case HEAD_SMASH, MEGAHORN -> {
@@ -206,6 +229,18 @@ final class TackleAttack extends RushAttack {
         if (style == Style.RETALIATE) {
             burst(at, 0xFF8A50, 1.7 * power);
         }
+        if (style == Style.FEINT_ATTACK || style == Style.SHADOW_SNEAK) {
+            burst(at, style == Style.FEINT_ATTACK ? 0x8A70C0 : 0x6A50B0, 1.4 * power);
+            add(Bit.sprite(Ink.SLASH, at, 7, random).turn(style == Style.SHADOW_SNEAK ? 1.57 : 0.6).color(0xD8C8FF, 1).size(1.3 * power, 2.2 * power));
+            for (int i = 0; i < 6; i++) {
+                add(smoke(Look.DARK, at, random.nextInt(10, 18)).speed(anywhere(0).scale(0.08)).size(0.4 * power, 0.9 * power));
+            }
+        }
+        if (style == Style.GIGA_IMPACT) {
+            burst(at, 0xA060F0, 2.2 * power);
+            Shake.at(at, 1.5);
+            dust(ground, 1.2 * power, 16);
+        }
         if (style == Style.MEGAHORN) {
             burst(at, 0xC8F060, 1.6 * power);
             add(Bit.sprite(Ink.SLASH, at, 7, random).turn(1.57).color(0xF0FFD0, 1).size(1.6 * power, 2.6 * power));
@@ -242,6 +277,9 @@ final class TackleAttack extends RushAttack {
         if (style == Style.RETALIATE) {
             aura(brush, 0xFF8A50, pulse(time, 0.2, 0.3, strike() + 0.1, 0.15), time);
         }
+        if (style == Style.GIGA_IMPACT) {
+            aura(brush, 0x8040D0, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
+        }
         if (style == Style.HEAD_SMASH) {
             helmet(brush, time);
         }
@@ -263,7 +301,7 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.FLAME_CHARGE) {
             rings(brush, time);
-        } else if ((style == Style.DOUBLE_EDGE || style == Style.RETALIATE) && hit) {
+        } else if ((style == Style.DOUBLE_EDGE || style == Style.RETALIATE || style == Style.GIGA_IMPACT) && hit) {
             edges(brush, time);
         }
         if (style == Style.QUICK_ATTACK) {

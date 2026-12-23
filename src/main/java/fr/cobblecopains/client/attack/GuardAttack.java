@@ -18,7 +18,11 @@ final class GuardAttack extends Attack {
         /** Il se roule en boule. */
         DEFENSE_CURL(0xFFD8A0, 0xFFFFFF, null),
         /** Les plaques éclatent au lieu de protéger. */
-        SHELL_SMASH(0xFF7050, 0xFFD0B0, Ink.SHELL);
+        SHELL_SMASH(0xFF7050, 0xFFD0B0, Ink.SHELL),
+        /** Pico-Défense : une bulle hérissée d'épines. */
+        SPIKY_SHIELD(0x9CE060, 0xE8FFC0, null),
+        /** Air Veinard : des signes dorés tournent autour de lui, des étoiles tombent. */
+        LUCKY_CHANT(0xFFD860, 0xFFF4B0, null);
 
         private final int tint;
         private final int shine;
@@ -88,6 +92,9 @@ final class GuardAttack extends Attack {
             Nudge.move(attacker, side.scale((random.nextBoolean() ? 1 : -1) * 0.05 * time * breath));
             add(shard(Look.NORMAL, middle().add(anywhere(-0.5).scale(radius * 0.8)), 14).fall(0.03, 0.97).size(0.1 * breath, 0.05));
         }
+        if (style == Style.LUCKY_CHANT && shut && time < end() - 0.2F && random.nextInt(2) == 0) {
+            add(Bit.sprite(Ink.STAR, middle().add(anywhere(-0.3).scale(radius * 1.3)), 18, random).speed(new Vec3(0, -0.02, 0)).color(style.tint, 1).size(0.25 * breath, 0.08));
+        }
         if (style == Style.SHELL_SMASH && shut && time < end() - 0.2F) {
             // Plus léger et plus fort : l'énergie monte
             for (int i = 0; i < 3; i++) {
@@ -127,7 +134,7 @@ final class GuardAttack extends Attack {
                 brush.litAt(middle).color(style == Style.IRON_DEFENSE ? 0xA4B8D0 : 0xFFFFFF, 1).plate(style.plate, spot, out.add(0, (i % 2 == 0 ? 0.35 : -0.35), 0), size);
             }
         }
-        if (style == Style.SAFEGUARD) {
+        if (style == Style.SAFEGUARD || style == Style.LUCKY_CHANT) {
             runes(brush, middle, ease((time - 0.3) / (ready() - 0.3)) * gone, time);
         } else if (style == Style.DEFENSE_CURL) {
             curl(brush, shown(attacker, 0.5, brush), time, gone);
@@ -138,10 +145,20 @@ final class GuardAttack extends Attack {
             double flicker = 0.85 + 0.15 * Math.sin(time * 18);
             double tall = tall() * 1.3 * pop;
             brush.bright();
-            if (style != Style.SAFEGUARD && style != Style.DEFENSE_CURL) {
+            if (style != Style.SAFEGUARD && style != Style.DEFENSE_CURL && style != Style.LUCKY_CHANT) {
                 brush.color(style.tint, 0.85 * gone * flicker).bubble(Ink.HEX, middle, radius * 1.25 * pop, tall, dome, 4, time * 0.15);
             }
             brush.color(style.tint, 0.28 * gone).bubble(Ink.HALO, middle, radius * 1.2 * pop, tall * 0.96, dome, 2, -time * 0.3);
+            if (style == Style.SPIKY_SHIELD) {
+                // Des épines sortent de la bulle
+                double length = 0.45 * breath * Math.min(1, dome) * gone;
+                for (int i = 0; i < 16; i++) {
+                    double angle = Math.PI * 2 * (i % 8) / 8 + (i / 8) * 0.4;
+                    Vec3 out = new Vec3(Math.cos(angle), i < 8 ? 0.45 : -0.2, Math.sin(angle)).normalize();
+                    Vec3 base = middle.add(out.x * radius * 1.2 * pop, out.y * tall, out.z * radius * 1.2 * pop);
+                    brush.color(0xB8F070, 0.95).tube(Ink.BEAM_CORE, new Vec3[]{base, base.add(out.scale(length))}, new double[]{0.08 * breath, 0.005}, 5, 0.5, 0);
+                }
+            }
             // Un reflet parcourt la défense de bas en haut
             double sweep = (time - ready() + 0.1) / 0.55;
             if (sweep > 0 && sweep < 1) {
@@ -168,7 +185,7 @@ final class GuardAttack extends Attack {
             double around = radius * (i == 0 ? 1.4 : 1.15) * (1.5 - 0.5 * shown);
             Vec3 bottom = middle.add(0, i * tall() * 0.85 - height / 2, 0);
             int tiles = Math.max(2, (int) Math.round(Math.PI * around / height));
-            brush.bright().color(i == 0 ? style.shine : 0xC8F8FF, shown).band(Ink.RUNE, bottom, around, around, height, tiles, (i == 0 ? -0.5 : 0.35) * time * tiles / 4);
+            brush.bright().color(i == 0 ? style.shine : style == Style.LUCKY_CHANT ? 0xFFF0A0 : 0xC8F8FF, shown).band(Ink.RUNE, bottom, around, around, height, tiles, (i == 0 ? -0.5 : 0.35) * time * tiles / 4);
             brush.color(style.tint, 0.3 * shown).band(Ink.HALO, bottom, around, around, height, tiles, 0);
         }
     }

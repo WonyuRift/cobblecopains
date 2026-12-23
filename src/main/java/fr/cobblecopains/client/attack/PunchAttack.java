@@ -36,7 +36,9 @@ final class PunchAttack extends RushAttack {
         /** Un marteau de bûches qui s'abat sur la cible. L'attaquant se blesse aussi. */
         WOOD_HAMMER(Look.GRASS, 0xFFFFFF, Limb.HAMMER, Move.DROP, 1, 0, 1.5, 1.9),
         /** Des coups de paume, très vite, l'un après l'autre. */
-        ARM_THRUST(Look.FIGHT, 0xFFD8A8, Limb.HAND, Move.STRAIGHT, 4, 0.11F, 0.95, 0.85);
+        ARM_THRUST(Look.FIGHT, 0xFFD8A8, Limb.HAND, Move.STRAIGHT, 4, 0.11F, 0.95, 0.85),
+        /** Un bras couvert d'épines, lancé de côté. */
+        NEEDLE_ARM(Look.GRASS, 0xC8F070, Limb.HAND, Move.SWING, 1, 0, 1.2, 1.3);
 
         private final Look look;
         private final int tint;
@@ -197,6 +199,13 @@ final class PunchAttack extends RushAttack {
                 }
             }
             case REVERSAL -> Shake.at(at, 1.1);
+            case NEEDLE_ARM -> {
+                // Les épines restent plantées un instant
+                for (int k = 0; k < 12; k++) {
+                    add(Bit.spike(Ink.CRYSTAL, at, anywhere(0).scale(between(0.3, 0.6) * power), random.nextInt(8, 14), random).color(0x9CD860, 1).lit());
+                }
+                scatter(Look.GRASS, at, 8, 0.15 * power, 0.25 * power);
+            }
             case SKY_UPPERCUT -> {
                 for (int k = 0; k < 10; k++) {
                     add(smoke(Look.WIND, at.add(anywhere(-0.5).scale(0.4 * power)), 14).speed(new Vec3(0, between(0.12, 0.25), 0)).size(0.3 * power, 0.7 * power));

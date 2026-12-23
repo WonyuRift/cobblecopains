@@ -3,11 +3,17 @@ package fr.cobblecopains.client.attack;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Jet-Pierres et Éboulement : des rochers sortent du sol et sont lancés, ou tombent du ciel sur la cible. */
+/** Jet-Pierres, Éboulement et Anti-Air : des rochers sortent du sol et sont lancés, ou tombent du ciel. Dégommage lance un objet, Picots sème des pointes. */
 final class RockAttack extends VolleyAttack {
     enum Style {
         ROCK_THROW(3, 0.15F),
-        ROCK_SLIDE(9, 0.07F);
+        ROCK_SLIDE(9, 0.07F),
+        /** Anti-Air : un seul gros rocher, qui plaque la cible au sol. */
+        SMACK_DOWN(1, 0),
+        /** Dégommage : il lance l'objet qu'il tient. */
+        FLING(1, 0),
+        /** Picots : des pointes lancées en cloche se plantent autour de la cible. */
+        SPIKES(6, 0.06F);
 
         private final int count;
         private final float gap;
@@ -26,17 +32,29 @@ final class RockAttack extends VolleyAttack {
         this.style = style;
     }
 
+    /** Les rochers sortis du sol devant lui. */
     private boolean thrown() {
-        return style == Style.ROCK_THROW;
+        return style == Style.ROCK_THROW || style == Style.SMACK_DOWN;
+    }
+
+    /** Ce qui tombe du ciel. */
+    private boolean sky() {
+        return style == Style.ROCK_SLIDE;
     }
 
     private double size(int index) {
-        return thrown() ? (0.5 + 0.1 * (index % 2)) * power : (0.45 + 0.2 * (index % 3)) * power;
+        return switch (style) {
+            case ROCK_THROW -> (0.5 + 0.1 * (index % 2)) * power;
+            case SMACK_DOWN -> 0.75 * power;
+            case FLING -> 0.32 * power;
+            case SPIKES -> 0.22 * power;
+            case ROCK_SLIDE -> (0.45 + 0.2 * (index % 3)) * power;
+        };
     }
 
     /** Jet-Pierres : où attend le rocher {@code index}, sorti du sol devant l'attaquant. */
     private Vec3 waiting(int index, float time) {
-        Vec3 base = body(attacker, 0).add(forward.scale(girth(attacker) + 0.3)).add(side.scale((index - 1) * 0.8 * breath));
+        Vec3 base = body(attacker, 0).add(forward.scale(girth(attacker) + 0.3)).add(side.scale((index - (style.count - 1) / 2.0) * 0.8 * breath));
         double floor = groundBelow(level, base.add(0, 1, 0));
         double risen = ease((time - 0.2 - 0.1 * index) / 0.35);
         double height = (0.7 + 0.35 * index) * breath + 0.12 * Math.sin(time * 6 + index);
@@ -68,6 +86,17 @@ final class RockAttack extends VolleyAttack {
         if (thrown()) {
             return shot(index, waiting(index, charge + index * gap), 0.05, 0.12);
         }
+        if (style == Style.FLING) {
+            return shot(index, body(attacker, 0.65).add(forward.scale(attacker.getBbWidth() * 0.5)), 0, 0.25);
+        }
+        if (style == Style.SPIKES) {
+            // Elles retombent au sol, tout autour de la cible
+            double angle = Math.PI * 2 * index / style.count + between(-0.3, 0.3);
+            double far = (hit ? girth(target) : 0.3) + between(0.4, 1.1) * power;
+            Vec3 spot = (hit ? body(target, 0) : aim()).add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
+            Vec3 to = new Vec3(spot.x, groundBelow(level, spot.add(0, 1.5, 0)) + 0.1, spot.z);
+            return shot(index, body(attacker, 0.7), to, 0.05, 0.35);
+        }
         // Éboulement : ils tombent du ciel autour de la cible, et sur elle
         boolean last = index == style.count - 1;
         double wide = last ? 0 : target.getBbWidth() * 0.5 + 1.1;
@@ -84,6 +113,10 @@ final class RockAttack extends VolleyAttack {
 
     @Override
     protected void trail(Shot shot, Vec3 at) {
+        if (style == Style.FLING || style == Style.SPIKES) {
+            add(Bit.sprite(Ink.SPARK, at, 8, random).color(0xFFFFFF, 0.8).size(0.18 * power, 0.05));
+            return;
+        }
         add(smoke(Look.ROCK, at.add(anywhere(-1).scale(size(shot.index) * 0.4)), 12).size(0.3 * power, 0.8 * power));
     }
 
@@ -91,6 +124,31 @@ final class RockAttack extends VolleyAttack {
     protected void land(Shot shot) {
         boolean last = last(shot);
         Vec3 ground = ground(shot.to);
+        if (style == Style.SPIKES) {
+            // Les pointes restent plantées
+            for (int i = 0; i < 3; i++) {
+                Vec3 way = anywhere(0).multiply(0.5, 0, 0.5).add(0, 1, 0).scale(between(0.25, 0.4) * power);
+                add(Bit.spike(Ink.CRYSTAL, new Vec3(shot.to.x, groundBelow(level, shot.to.add(0, 1, 0)) - 0.02, shot.to.z), way, random.nextInt(50, 70), random).color(0xB0A088, 1).lit());
+            }
+            dust(ground, 0.3 * power, 4);
+            return;
+        }
+        if (style == Style.FLING) {
+            impact(Look.NORMAL, shot.to, 1.2);
+            for (int i = 0; i < 10; i++) {
+                add(Bit.sprite(Ink.STAR, shot.to, random.nextInt(10, 18), random).speed(anywhere(0).scale(between(0.06, 0.14) * power)).fall(0.01, 0.92).color(0xFFE890, 1).size(0.22 * power, 0.06));
+            }
+            return;
+        }
+        if (style == Style.SMACK_DOWN) {
+            // La cible est plaquée au sol
+            impact(Look.ROCK, shot.to, 1.6);
+            Shake.at(shot.to, 1.1);
+            knock(0.2);
+            dust(ground, 1.2 * power, 14);
+            add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + 0.8 * power, 4, 80));
+            add(Bit.sprite(Ink.SLASH, shot.to, 7, random).turn(1.57).color(0xFFF0D0, 1).size(1.4 * power, 2.4 * power));
+        }
         if (last) {
             impact(Look.ROCK, shot.to, thrown() ? 1.4 : 1.8);
             dust(ground, 1.1 * power, 12);
@@ -104,7 +162,7 @@ final class RockAttack extends VolleyAttack {
             add(Bit.cube(Ink.ROCK_CUBE, shot.to, random.nextInt(18, 32), random).speed(anywhere(0.2).scale(between(0.1, 0.22) * power)).fall(0.035, 0.97)
                     .floor(ground.y + 0.06).lit().size(between(0.12, 0.26) * power, 0.06));
         }
-        if (!thrown()) {
+        if (sky()) {
             // Le rocher roule encore un peu
             add(Bit.cube(Ink.ROCK_CUBE, shot.to, random.nextInt(24, 34), random).speed(forward.scale(0.06).add(side.scale(between(-0.05, 0.05)))).fall(0.03, 0.95)
                     .floor(ground.y + size(shot.index) * 0.4).lit().size(size(shot.index) * 0.8, size(shot.index) * 0.5));
@@ -132,6 +190,25 @@ final class RockAttack extends VolleyAttack {
 
     @Override
     protected void draw(Brush brush, Shot shot, Vec3 at, Vec3 way, float time) {
+        if (style == Style.FLING) {
+            // Un objet qui tournoie
+            double size = size(shot.index);
+            brush.bright().color(0xFFF4C0, 0.6).sprite(Ink.GLOW, 0, at, size * 3, 0);
+            brush.color(0xFFE08A, 1).bubble(Ink.BEAM_CORE, at, size * 0.55, size * 0.55, 1, 2, time * 3);
+            brush.color(0xFFFFFF, 0.9).sprite(Ink.FLASH, 0, at, size * 1.6, time * 14);
+            return;
+        }
+        if (style == Style.SPIKES) {
+            // Une boule de pointes
+            double size = size(shot.index);
+            brush.litAt(at).color(0xB0A088, 1);
+            for (int k = 0; k < 3; k++) {
+                Vec3 arm = new Vec3(k == 0 ? 1 : 0, k == 1 ? 1 : 0, k == 2 ? 1 : 0).scale(size);
+                brush.crossed(Ink.CRYSTAL, 0, at.subtract(arm), at.add(arm), size * 0.5, time * 6 + k);
+            }
+            brush.bright();
+            return;
+        }
         boulder(brush, at, size(shot.index), time * 8 + shot.index);
         brush.bright().color(0xE8DCC8, 0.5).streak(Ink.HALO, at, at.subtract(way.scale(1.4 * power)), size(shot.index) * 0.9);
     }

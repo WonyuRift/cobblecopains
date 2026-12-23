@@ -1,5 +1,6 @@
 package fr.cobblecopains.client.attack;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -21,7 +22,11 @@ final class OrbAttack extends VolleyAttack {
         /** Purédpois : une fumée violette, toxique. */
         SMOG(Look.DARK, 0.36),
         /** Suc Digestif : une goutte d'acide qui ronge la cible. */
-        GASTRO_ACID(Look.GRASS, 0.3);
+        GASTRO_ACID(Look.GRASS, 0.3),
+        /** Déflagration : une grosse boule de feu qui éclate en étoile à cinq branches. */
+        FIRE_BLAST(Look.FIRE, 0.52),
+        /** Ball'Ombre : une boule d'ombre violette. */
+        SHADOW_BALL(Look.GHOST, 0.44);
 
         private final Look look;
         private final double radius;
@@ -48,7 +53,19 @@ final class OrbAttack extends VolleyAttack {
 
     @Override
     protected float end() {
-        return super.end() + (style == Style.WATER_PULSE || smoky() || (style == Style.MUD_BOMB || style == Style.BRINE || style == Style.GASTRO_ACID) && hit ? AFTER : 0);
+        return super.end() + (style == Style.WATER_PULSE || smoky() || (style == Style.MUD_BOMB || style == Style.BRINE || style == Style.GASTRO_ACID || style == Style.FIRE_BLAST) && hit ? AFTER : 0);
+    }
+
+    /** Déflagration : les cinq branches de l'étoile, tournées vers la caméra. */
+    private Vec3[] arms() {
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vec3 right = eye.subtract(burst).cross(new Vec3(0, 1, 0)).normalize();
+        Vec3[] arms = new Vec3[5];
+        for (int i = 0; i < 5; i++) {
+            double angle = Math.PI / 2 + i * Math.PI * 2 / 5;
+            arms[i] = right.scale(Math.cos(angle)).add(0, Math.sin(angle), 0);
+        }
+        return arms;
     }
 
     /** Brouillard et Purédpois : de la fumée plutôt qu'une boule. */
@@ -141,6 +158,24 @@ final class OrbAttack extends VolleyAttack {
                 }
                 fires(Ink.FLAME, ground, target.getBbWidth() * 0.6 + 0.7 * power, 10);
             }
+            case FIRE_BLAST -> {
+                impact(Look.FIRE, burst, 2);
+                Shake.at(burst, 1.1);
+                // Le feu part en cinq branches
+                for (Vec3 arm : arms()) {
+                    for (int i = 0; i < 5; i++) {
+                        add(Bit.sprite(Ink.FLAME, burst.add(arm.scale(i * 0.3 * power)), random.nextInt(14, 22), random).speed(arm.scale(0.07 * power)).size(0.9 * power, 0.3));
+                    }
+                }
+                fires(Ink.FLAME, ground, target.getBbWidth() * 0.6 + 0.8 * power, 12);
+            }
+            case SHADOW_BALL -> {
+                impact(Look.GHOST, burst, 1.6);
+                Shake.at(burst, 0.6);
+                for (int i = 0; i < 10; i++) {
+                    add(puff(Look.GHOST, burst, random.nextInt(10, 18)).speed(anywhere(-0.1).scale(between(0.06, 0.14) * power)).fall(-0.004, 0.9).size(0.6 * power, 0.12));
+                }
+            }
             case DRAGON_RAGE -> {
                 impact(Look.DRAGON, burst, 1.8);
                 fires(Ink.DRAGON_FLAME, ground, target.getBbWidth() * 0.6 + 0.5 * power, 11);
@@ -195,6 +230,18 @@ final class OrbAttack extends VolleyAttack {
             brush.color(0x9A50C8, 0.5).bubble(Ink.HALO, at, radius * 1.3, radius * 1.4, 1, 3, -time * 3);
             return;
         }
+        if (style == Style.SHADOW_BALL) {
+            // Une boule d'ombre, et des éclats noirs qui tournent autour
+            brush.bright().color(0x9060E0, 0.7).sprite(Ink.GLOW, 0, at, radius * (4.4 + 0.4 * Mth.sin(time * 30)), 0);
+            brush.color(0x4A2A80, 1).bubble(Ink.BEAM_CORE, at, radius, radius, 1, 2, time * 2);
+            brush.color(0xB080FF, 0.7).bubble(Ink.HALO, at, radius * 1.25, radius * 1.25, 1, 3, -time * 4);
+            for (int i = 0; i < 3; i++) {
+                double angle = time * 12 + i * Math.PI * 2 / 3;
+                Vec3 spot = at.add(side.scale(Math.cos(angle) * radius * 1.5)).add(0, Math.sin(angle) * radius * 1.5, 0);
+                brush.color(0x201030, 1).sprite(Ink.GLOW, 0, spot, radius * 0.9, 0);
+            }
+            return;
+        }
         if (style == Style.ENERGY_BALL) {
             // Une boule de lumière verte, et des feuilles qui tournent autour
             brush.bright().color(0x9CF070, 0.7).sprite(Ink.GLOW, 0, at, radius * (4.4 + 0.4 * Mth.sin(time * 30)), 0);
@@ -234,6 +281,20 @@ final class OrbAttack extends VolleyAttack {
             for (int i = 0; i < 3 && shown > 0; i++) {
                 Vec3 spot = body(target, 0.75 - 0.2 * i - 0.12 * since).add(side.scale((i - 1) * 0.35 * target.getBbWidth()));
                 brush.litAt(spot).color(0xFFFFFF, shown).sprite(Ink.MUD, 0, brush.closer(spot, girth(target) * 0.9), (0.6 + 0.15 * i) * power, i * 2.1F);
+            }
+        }
+        if (burst != null && style == Style.FIRE_BLAST && hit) {
+            // L'étoile de feu reste un instant devant la cible
+            double since = time - burstTime;
+            double shown = Math.min(1, (AFTER - since) * 3) * Math.min(1, since * 8);
+            if (shown > 0) {
+                Vec3 middle = brush.closer(burst, girth(target) * 0.8);
+                for (Vec3 arm : arms()) {
+                    double length = (0.6 + 0.9 * ease(since / 0.3)) * power;
+                    Vec3[] path = {middle, middle.add(arm.scale(length * 0.5)), middle.add(arm.scale(length))};
+                    brush.bright().color(0xFFFFFF, shown).tube(Ink.FIRE_CORE, path, new double[]{0.22 * power, 0.18 * power, 0.04}, 6, 1, -time * 4);
+                    brush.color(0xFFFFFF, 0.8 * shown).tube(Ink.FIRE_STREAM, path, new double[]{0.36 * power, 0.3 * power, 0.08}, 6, 1.2, -time * 5);
+                }
             }
         }
         if (burst != null && style == Style.GASTRO_ACID && hit) {

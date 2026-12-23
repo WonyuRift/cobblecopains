@@ -23,7 +23,11 @@ final class StreamAttack extends Attack {
         FLASH_CANNON(Look.STEEL, Ink.BEAM_CORE, Ink.BEAM, 0x8CB8F4, 0.26, 0.4, 0, 0.8F, 1.4),
         SOLAR_BEAM(Look.GRASS, Ink.BEAM_CORE, Ink.BEAM, 0xE8FFA0, 0.4, 0.4, 0, 1.15F, 2),
         /** Détrempage : un jet en cloche qui trempe la cible. Elle devient de type Eau. */
-        SOAK(Look.WATER, Ink.STREAM_CORE, Ink.STREAM, 0xFFFFFF, 0.18, 1.3, 0.28, 0.9F, 0.6);
+        SOAK(Look.WATER, Ink.STREAM_CORE, Ink.STREAM, 0xFFFFFF, 0.18, 1.3, 0.28, 0.9F, 0.6),
+        /** Rafale Psy : un rayon rose, entouré d'anneaux de toutes les couleurs. */
+        PSYBEAM(Look.MAGIC, Ink.BEAM_CORE, Ink.BEAM, 0xFF90E0, 0.2, 0.3, 0, 0.9F, 1.3),
+        /** Feu Ensorcelé : un feu rose, semé d'étoiles. */
+        MYSTICAL_FIRE(Look.FIRE, Ink.FIRE_CORE, Ink.FIRE_STREAM, 0xFF84F0, 0.2, 1.6, 0.05, 1, 1.3);
 
         private final Look look;
         private final Ink core;
@@ -228,6 +232,24 @@ final class StreamAttack extends Attack {
         double tail = tail(time);
         if (head - tail >= 0.02) {
             from.forEach(start -> flow(brush, start, head, tail, time));
+        }
+        if ((style == Style.PSYBEAM || style == Style.MYSTICAL_FIRE) && head - tail >= 0.02) {
+            Vec3 start = from.getFirst();
+            Vec3 way = to.subtract(start).normalize();
+            Vec3 up = way.cross(side).normalize();
+            int[] colors = {0xFF80D0, 0x80E0FF, 0xFFF080, 0xB890FF, 0x90FFB0};
+            for (int i = 0; i < 6; i++) {
+                double part = (time * 1.6 + i / 6.0) % 1;
+                if (part < tail || part > head) {
+                    continue;
+                }
+                Vec3 at = start.lerp(to, part);
+                if (style == Style.PSYBEAM) {
+                    brush.bright().color(colors[i % colors.length], 0.9).hoop(Ink.BEAM, at, side, up, (0.3 + 0.1 * Math.sin(time * 9 + i)) * power, 0.035 * power, 1, time * 3);
+                } else {
+                    brush.bright().color(0xFFD0F8, 1).sprite(Ink.FLASH, 0, at.add(up.scale(0.35 * power * Math.sin(time * 7 + i))), 0.55 * power, time * 8 + i);
+                }
+            }
         }
         if (style == Style.SOAK && hit) {
             // La cible change de type : une lueur bleue, des anneaux qui montent
