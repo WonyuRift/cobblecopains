@@ -65,11 +65,13 @@ public final class BattleCamera {
     private static final double CLOSE_UP_TIME = 0.9;
     /** Au-delà, l'attaque est sûrement finie. */
     private static final double ATTACK_TIME = 15;
+    /** En dessous, un saut est trop petit pour que la caméra le suive : elle ne tressaute pas à chaque élan. */
+    private static final double RISE_FROM = 0.6;
 
-    /** La place que prend un camp du combat. */
-    private record Team(Vec3 feet, double height, double width) {
+    /** La place que prend un camp du combat. {@code rise} : de combien il est monté dans les airs, pendant un saut par exemple. */
+    private record Team(Vec3 feet, double height, double width, double rise) {
         Vec3 at(double part) {
-            return feet.add(0, height * part, 0);
+            return feet.add(0, height * part + rise, 0);
         }
 
         double size() {
@@ -211,7 +213,8 @@ public final class BattleCamera {
 
         // On coupe au début d'un plan d'attaque, sinon la caméra glisse
         boolean cut = current == null || wanted != kind && wanted != Kind.BACK;
-        double part = cut ? 1 : 1 - Math.exp(-6 * seconds);
+        // Elle suit plus vite un Pokémon qui saute
+        double part = cut ? 1 : 1 - Math.exp(-(mine.rise + theirs.rise > 0 ? 11 : 6) * seconds);
         current = cut ? shot : new Shot(current.from.lerp(shot.from, part), current.eye.lerp(shot.eye, part), current.target.lerp(shot.target, part));
         kind = wanted;
     }
@@ -229,7 +232,8 @@ public final class BattleCamera {
         double angle = Math.toDegrees(Math.atan2(offset.y, offset.horizontalDistance()));
         double up = Math.toRadians(Math.clamp(angle + tilt, -10, 80));
         Vec3 flat = new Vec3(offset.x, 0, offset.z).normalize().yRot((float) Math.toRadians(turn + sway));
-        double distance = offset.length() * zoom;
+        // Plus haut il monte, plus la caméra recule pour garder les deux camps
+        double distance = offset.length() * zoom + 0.5 * (mine.rise + theirs.rise);
         return framed(middle.add(flat.scale(Math.cos(up) * distance)).add(0, Math.sin(up) * distance, 0));
     }
 
@@ -242,14 +246,14 @@ public final class BattleCamera {
         // Si l'adversaire est tout près, on se met plus sur le côté pour ne pas être dans lui
         double ahead = Math.min(0.9 * distance, 0.5 * shown.feet.distanceTo(target.feet));
         Vec3 eye = shown.feet.add(forward.scale(ahead)).add(right(forward).scale(s * Math.sqrt(distance * distance - ahead * ahead)))
-                .add(0, 0.2 + 0.6 * shown.height, 0);
+                .add(0, 0.2 + 0.6 * shown.height + shown.rise, 0);
         return new Shot(shown.at(0.9), eye, shown.at(0.65));
     }
 
     /** Les deux camps de profil, pour voir l'attaque partir et toucher. */
     private static Shot wide(double s, double seconds) {
         Vec3 forward = direction(mine, theirs);
-        double distance = 2.5 + 0.55 * mine.feet.distanceTo(theirs.feet) + 0.9 * (mine.size() + theirs.size());
+        double distance = 2.5 + 0.55 * mine.feet.distanceTo(theirs.feet) + 0.9 * (mine.size() + theirs.size()) + 0.7 * (mine.rise + theirs.rise);
         Vec3 offset = right(forward).scale(s * distance).yRot((float) Math.toRadians(2 * seconds));
         return framed(middle().add(offset).add(0, 0.5 + 0.2 * distance, 0));
     }
@@ -370,13 +374,16 @@ public final class BattleCamera {
     }
 
     private static Team with(@Nullable Team team, PokemonEntity pokemon, float partialTick) {
-        // Sa vraie place : la caméra ne suit pas un Pokémon qui fonce et revient
+        // Sa vraie place : la caméra ne suit pas un Pokémon qui fonce et revient, mais elle le suit quand il monte haut
         Vec3 feet = Nudge.home(pokemon, partialTick);
+        double lift = pokemon.getPosition(partialTick).y - feet.y;
+        // Un petit élan ne compte pas, pour que la caméra ne tressaute pas. Plus haut, elle suit toute la hauteur
+        double rise = lift <= RISE_FROM ? 0 : lift * Math.min(1, (lift - RISE_FROM) / RISE_FROM);
         if (team == null) {
-            return new Team(feet, pokemon.getBbHeight(), pokemon.getBbWidth());
+            return new Team(feet, pokemon.getBbHeight(), pokemon.getBbWidth(), rise);
         }
         double gap = team.feet.distanceTo(feet);
-        return new Team(team.feet.lerp(feet, 0.5), Math.max(team.height, pokemon.getBbHeight()), gap + Math.max(team.width, pokemon.getBbWidth()));
+        return new Team(team.feet.lerp(feet, 0.5), Math.max(team.height, pokemon.getBbHeight()), gap + Math.max(team.width, pokemon.getBbWidth()), Math.max(team.rise, rise));
     }
 
     // La souris
