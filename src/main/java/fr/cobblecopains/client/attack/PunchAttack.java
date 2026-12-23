@@ -2,6 +2,8 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
+
 /** Les coups de poing, de pied, de main et de bec : un grand membre fait de pavés jaillit et frappe la cible. */
 final class PunchAttack extends RushAttack {
     /** Le temps que met le membre à arriver, puis à rester, puis à disparaître. */
@@ -26,7 +28,7 @@ final class PunchAttack extends RushAttack {
         BLAZE_KICK(Look.FIRE, 0xFF7A30, Limb.FOOT, Move.SWING, 1, 0, 1.2, 1.5),
         HIGH_JUMP_KICK(Look.FIGHT, 0xFF8C40, Limb.FOOT, Move.DROP, 1, 0, 1.25, 1.7),
         /** Une pluie de coups, poings et pieds mêlés. */
-        CLOSE_COMBAT(Look.FIGHT, 0xFF7040, Limb.FIST, Move.STRAIGHT, 9, 0.085F, 0.8, 0.8),
+        CLOSE_COMBAT(Look.FIGHT, 0xFF7040, Limb.FIST, Move.STRAIGHT, 12, 0.075F, 1, 0.9),
         /** Si vite qu'on ne voit que des traits. */
         MACH_PUNCH(Look.FIGHT, 0xFFD070, Limb.FIST, Move.STRAIGHT, 1, 0, 1, 1.2),
         /** Après le coup, sa force monte. */
@@ -110,6 +112,10 @@ final class PunchAttack extends RushAttack {
     private final double reach;
     private int struck;
     private float crash = -1;
+    /** Close Combat : le dernier coup, qui fend le sol. */
+    private float finale = -1;
+    private Vec3 finalAt;
+    private List<Vec3[]> cracks = List.of();
 
     PunchAttack(Setup setup, Style style) {
         super(setup, (style.hits - 1) * style.gap + HOLD + 0.08F);
@@ -128,7 +134,7 @@ final class PunchAttack extends RushAttack {
 
     @Override
     protected float end() {
-        return Math.max(super.end(), last() + HOLD + FADE + (crash > 0 ? 0.7F : style == Style.POWER_UP_PUNCH ? 0.8F : style == Style.SKY_UPPERCUT || style == Style.REVERSAL || style == Style.WOOD_HAMMER || style == Style.LOW_SWEEP || style == Style.MEGA_KICK ? 0.45F : 0.15F));
+        return Math.max(super.end(), last() + HOLD + FADE + (crash > 0 ? 0.7F : style == Style.CLOSE_COMBAT ? 1.0F : style == Style.POWER_UP_PUNCH ? 0.8F : style == Style.SKY_UPPERCUT || style == Style.REVERSAL || style == Style.WOOD_HAMMER || style == Style.LOW_SWEEP || style == Style.MEGA_KICK ? 0.45F : 0.15F));
     }
 
     @Override
@@ -328,6 +334,21 @@ final class PunchAttack extends RushAttack {
             case BONE_RUSH -> add(Bit.sprite(Ink.RING, at, 7, random).color(0xB8DCFF, 1).size(0.3 * power, 1.6 * power));
             default -> { }
         }
+        if (style == Style.CLOSE_COMBAT) {
+            // Chaque coup éclate, et le dernier fend le sol
+            add(Bit.sprite(Ink.FLASH, at, 5, random).color(end ? 0xFFFFFF : 0xFFD0A0, 1).size((end ? 2.6 : 0.9) * power, 0.3));
+            Shake.at(at, end ? 2.4 : 0.5);
+            if (end) {
+                finale = hitAt(i);
+                finalAt = at;
+                knock(0.45);
+                burst(at, 0xFF8030, 1.7 * power);
+                debris(ground, 18, 0.35 * power);
+                dust(ground, 1.6 * power, 18);
+                add(new Mark(level, Ink.CRACK, null, ground, 1.5 * power + target.getBbWidth() * 0.5, 3, 110));
+                cracks = cracks(ground, 9, 2.6 * power);
+            }
+        }
         if (style == Style.CLOSE_COMBAT && end) {
             // Il baisse sa garde : sa défense tombe
             for (int k = 0; k < 10; k++) {
@@ -425,6 +446,9 @@ final class PunchAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (style == Style.CLOSE_COMBAT) {
+            spectacle(brush, time);
+        }
         if (style == Style.REVERSAL || style == Style.CLOSE_COMBAT) {
             aura(brush, style.tint, pulse(time, 0.2, 0.3, last() + 0.25, 0.25), time);
         }
@@ -456,6 +480,29 @@ final class PunchAttack extends RushAttack {
                 Zap.crackle(brush, shown(target, 0.5, brush), girth(target) * 0.6, 3, 0.06 * power, zap, Zap.YELLOW, Zap.flicker(time, 40));
             }
         }
+    }
+
+    /** Close Combat : le monde s'assombrit pendant la rafale, puis le dernier coup fait trembler tout le terrain. */
+    private void spectacle(Brush brush, float time) {
+        float since = finale < 0 ? -1 : time - finale;
+        double boom = since < 0 ? 0 : pulse(since, -0.02, 0.03, 0.3, 0.2);
+        dim(brush, 0x1A0804, 0.42 * pulse(time, 0.2, 0.4, end(), 0.5) * (1 - 0.4 * boom));
+        flash(brush, 0xFFF0E0, 0.28 * boom);
+        if (hit && time > strike() && finale < 0) {
+            // La cible prend coup sur coup : elle rougeoit
+            brush.bright().color(0xFF7030, 0.3).sprite(Ink.GLOW, 0, brush.closer(shown(target, 0.5, brush), girth(target)), girth(target) * 3, 0);
+        }
+        if (since < 0 || finalAt == null) {
+            return;
+        }
+        Vec3 ground = ground(finalAt);
+        double fading = pulse(since, 0, 0.03, 0.9, 0.5);
+        double big = ease(since / 0.4);
+        brush.bright().color(0xFF8030, 0.45 * fading).bubble(Ink.HALO, finalAt, power * (0.5 + 1.2 * big), power * (0.4 + 0.9 * big), 1, 4, time * 2);
+        brush.color(0xFFE0B0, 0.8 * boom).sprite(Ink.GLOW, 0, brush.closer(finalAt, 0.5), 5 * power, 0);
+        shockwave(brush, ground, since / 0.5, 4.2 * power, 0xFFE0B0);
+        shockwave(brush, ground, (since - 0.1) / 0.6, 5 * power, 0xFF7030);
+        glowCracks(brush, cracks, since / 0.22, pulse(since, 0, 0.05, 0.8, 0.5), 0xFF8030, 0.2 * power);
     }
 
     private void limb(Brush brush, int i, double since, float time) {

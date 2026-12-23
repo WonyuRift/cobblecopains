@@ -75,7 +75,7 @@ public final class ClientAttacks {
         KINDS.put("night_slash", setup -> new SlashAttack(setup, SlashAttack.Style.NIGHT_SLASH));
         KINDS.put("aerial_ace", setup -> new SlashAttack(setup, SlashAttack.Style.AERIAL_ACE));
         KINDS.put("pursuit", setup -> new TackleAttack(setup, TackleAttack.Style.PURSUIT));
-        KINDS.put("brave_bird", setup -> new TackleAttack(setup, TackleAttack.Style.BRAVE_BIRD));
+        KINDS.put("brave_bird", setup -> new BraveBirdAttack(setup));
         KINDS.put("endeavor", setup -> new FuryAttack(setup, FuryAttack.Style.ENDEAVOR));
         KINDS.put("bounce", setup -> new SlamAttack(setup, SlamAttack.Style.BOUNCE));
         // Les projectiles
@@ -202,7 +202,7 @@ public final class ClientAttacks {
         KINDS.put("razor_shell", setup -> new SlashAttack(setup, SlashAttack.Style.RAZOR_SHELL));
         KINDS.put("encore", setup -> new TeaseAttack(setup, TeaseAttack.Style.ENCORE));
         KINDS.put("retaliate", setup -> new TackleAttack(setup, TackleAttack.Style.RETALIATE));
-        KINDS.put("megahorn", setup -> new TackleAttack(setup, TackleAttack.Style.MEGAHORN));
+        KINDS.put("megahorn", setup -> new MegahornAttack(setup));
         KINDS.put("pin_missile", setup -> new BladeAttack(setup, BladeAttack.Style.PIN_MISSILE));
         KINDS.put("pain_split", setup -> new DrainAttack(setup, DrainAttack.Style.PAIN_SPLIT));
         KINDS.put("needle_arm", setup -> new PunchAttack(setup, PunchAttack.Style.NEEDLE_ARM));
