@@ -328,6 +328,16 @@ public final class ClientAttacks {
         KINDS.put("heal_pulse", setup -> new CareAttack(setup, CareAttack.Style.HEAL_PULSE));
         KINDS.put("life_dew", setup -> new CareAttack(setup, CareAttack.Style.LIFE_DEW));
         KINDS.put("helping_hand", setup -> new CareAttack(setup, CareAttack.Style.HELPING_HAND));
+        // Les familles de Dracolosse et de Léviator
+        KINDS.put("twister", setup -> new VortexAttack(setup, VortexAttack.Style.TWISTER));
+        KINDS.put("hurricane", setup -> new VortexAttack(setup, VortexAttack.Style.HURRICANE));
+        KINDS.put("dragon_rush", setup -> new TackleAttack(setup, TackleAttack.Style.DRAGON_RUSH));
+        KINDS.put("waterfall", setup -> new TackleAttack(setup, TackleAttack.Style.WATERFALL));
+        KINDS.put("dragon_dance", setup -> new MindAttack(setup, MindAttack.Style.DRAGON_DANCE));
+        KINDS.put("splash", setup -> new MindAttack(setup, MindAttack.Style.SPLASH));
+        KINDS.put("hyper_beam", setup -> new StreamAttack(setup, StreamAttack.Style.HYPER_BEAM));
+        KINDS.put("roost", setup -> new CareAttack(setup, CareAttack.Style.ROOST));
+        KINDS.put("dragon_tail", setup -> new SlashAttack(setup, SlashAttack.Style.DRAGON_TAIL));
         // Le premier tour des attaques qui en prennent deux
         KINDS.put("solar_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SOLAR_CHARGE));
         KINDS.put("skull_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKULL_CHARGE));

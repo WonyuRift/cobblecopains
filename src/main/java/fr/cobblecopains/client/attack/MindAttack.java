@@ -31,7 +31,11 @@ final class MindAttack extends Attack {
         /** Rengorgement : il se ramasse puis se gonfle, une aura rouge et rose monte. */
         WORK_UP(0xFF6A3A, 0xFF80D0),
         /** Affilage : il se concentre, une mire rouge se resserre sur lui, ses yeux brillent. */
-        LASER_FOCUS(0xFF3040, 0xFFFFFF);
+        LASER_FOCUS(0xFF3040, 0xFFFFFF),
+        /** Danse Draco : il danse en tournant, des flammes de dragon montent en spirale, son attaque et sa vitesse montent. */
+        DRAGON_DANCE(0x9A6CFF, 0xFF6048),
+        /** Trempette : il saute sur place en s'agitant, l'eau gicle. Rien ne se passe. */
+        SPLASH(0x9CD8FF, 0xFFFFFF);
 
         private final int tint;
         private final int second;
@@ -46,6 +50,8 @@ final class MindAttack extends Attack {
     private boolean done;
     /** Cognobidon : le dernier coup déjà frappé. */
     private int drums = -1;
+    /** Trempette : le dernier saut déjà retombé. */
+    private int hops;
 
     MindAttack(Setup setup, Style style) {
         super(setup);
@@ -206,6 +212,38 @@ final class MindAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, around.add(0, between(0, 0.4) * attacker.getBbHeight(), 0), 14, random).speed(new Vec3(0, 0.07, 0)).color(random.nextBoolean() ? style.tint : style.second, 1).size(0.32 * breath, 0.1));
                 }
             }
+            case DRAGON_DANCE -> {
+                // Il danse en tournant, des flammes de dragon montent autour de lui
+                Nudge.turn(attacker, 720 * ease((time - 0.3) / (charge - 0.1)));
+                if (time > 0.3F && time < charge + 0.4F) {
+                    double turn = time * 12;
+                    Vec3 spot = feet.add(Math.cos(turn) * far * 1.1, between(0, 0.3) * attacker.getBbHeight(), Math.sin(turn) * far * 1.1);
+                    add(Bit.fire(Ink.DRAGON_FLAME, spot, random.nextInt(12, 18), random).speed(new Vec3(0, 0.08, 0)).whirl(feet, 0.3).size(0.5 * breath, 0.15 * breath));
+                }
+                if (!done && time >= charge + 0.2F) {
+                    done = true;
+                    Shake.at(feet, 0.6);
+                    burst(body(attacker, 0.6), style.tint, 1.3 * breath);
+                }
+            }
+            case SPLASH -> {
+                // Il saute et se tortille : rien ne se passe
+                double hopping = pulse(time, 0.2, 0.05, end() - 0.2, 0.1);
+                double phase = (time - 0.2) * 2.6;
+                Nudge.move(attacker, new Vec3(0, 0.45 * breath * Math.abs(Math.sin(Math.PI * phase)) * hopping, 0));
+                Nudge.tilt(attacker, forward, 25 * Math.sin(Math.PI * phase * 2) * hopping);
+                int landed = (int) Math.floor(phase);
+                if (hopping > 0.5 && landed > hops) {
+                    hops = landed;
+                    Vec3 ground = feet.add(0, 0.1, 0);
+                    for (int i = 0; i < 8; i++) {
+                        double turn = Math.PI * 2 * i / 8;
+                        Vec3 out = new Vec3(Math.cos(turn), 0, Math.sin(turn));
+                        add(Bit.cube(Ink.WATER_CUBE, ground, random.nextInt(14, 22), random).speed(out.scale(0.07 * breath).add(0, 0.16 * breath, 0)).fall(0.03, 0.97).floor(feet.y + 0.04).lit().size(0.12 * breath, 0.05));
+                    }
+                    add(puff(Look.WATER, ground, 10).speed(new Vec3(0, 0.03, 0)).size(0.5 * breath, 0.2 * breath));
+                }
+            }
             case LASER_FOCUS -> {
                 // Il se penche en avant, immobile
                 Nudge.tilt(attacker, side, -8 * shown);
@@ -294,6 +332,9 @@ final class MindAttack extends Attack {
                 }
             }
             case LASER_FOCUS -> focus(brush, time, shown, feet, far);
+            case DRAGON_DANCE -> dance(brush, time, shown, feet, far);
+            case SPLASH -> {
+            }
             case WORK_UP -> {
                 double after = pulse(time, charge, 0.12, end(), 0.3);
                 aura(brush, style.tint, Math.max(0.5 * shown, after), time);
@@ -368,6 +409,32 @@ final class MindAttack extends Attack {
         int[] colors = {0xFF6048, 0x60A0FF, style.second};
         for (int i = 0; i < 3 && after > 0; i++) {
             double rise = (time * 1.7 + i / 3.0) % 1;
+            brush.color(colors[i], 0.9 * after * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * tall * 1.3, 0), far, far, 0.14 * breath, 5, time);
+        }
+    }
+
+    /** Danse Draco : une spirale de flammes de dragon monte autour de lui, puis son attaque et sa vitesse montent. */
+    private void dance(Brush brush, float time, double shown, Vec3 feet, double far) {
+        aura(brush, style.tint, 0.8 * shown, time);
+        double tall = attacker.getBbHeight();
+        double grown = ease((time - 0.3) / (charge - 0.1));
+        int steps = 30;
+        int count = Math.max(2, (int) (steps * grown) + 1);
+        Vec3[] path = new Vec3[count];
+        double[] radius = new double[count];
+        for (int i = 0; i < count; i++) {
+            double part = (double) i / steps;
+            double turn = part * Math.PI * 2 * 2 + time * 6;
+            double wide = far * (0.9 + 0.5 * part);
+            path[i] = feet.add(Math.cos(turn) * wide, part * tall * 1.3, Math.sin(turn) * wide);
+            radius[i] = 0.12 * breath * shown * (i == count - 1 ? 0.4 : 1);
+        }
+        brush.bright().color(0xFFFFFF, 0.9 * shown).tube(Ink.DRAGON_STREAM, path, radius, 6, 1, -time * 4);
+        // Son attaque et sa vitesse montent
+        double after = pulse(time, charge + 0.2, 0.15, end(), 0.3);
+        int[] colors = {style.second, 0x60C8FF};
+        for (int i = 0; i < 2 && after > 0; i++) {
+            double rise = (time * 1.6 + i / 2.0) % 1;
             brush.color(colors[i], 0.9 * after * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * tall * 1.3, 0), far, far, 0.14 * breath, 5, time);
         }
     }

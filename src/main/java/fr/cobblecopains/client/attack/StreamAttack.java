@@ -35,7 +35,9 @@ final class StreamAttack extends Attack {
         /** Ombre Nocturne : un flot d'ombre semé de flammes de spectre. */
         NIGHT_SHADE(Look.GHOST, Ink.BEAM_CORE, Ink.DARK_STREAM, 0xB090FF, 0.18, 0.4, 0, 0.9F, 1.2),
         /** Draco-Choc : une onde de dragon qui jaillit de sa bouche, entourée d'anneaux violets. */
-        DRAGON_PULSE(Look.DRAGON, Ink.DRAGON_CORE, Ink.DRAGON_STREAM, 0xFFFFFF, 0.26, 0.9, 0, 1F, 1.5);
+        DRAGON_PULSE(Look.DRAGON, Ink.DRAGON_CORE, Ink.DRAGON_STREAM, 0xFFFFFF, 0.26, 0.9, 0, 1F, 1.5),
+        /** Ultralaser : un énorme rayon orangé. */
+        HYPER_BEAM(Look.NORMAL, Ink.BEAM_CORE, Ink.BEAM, 0xFF8C20, 0.3, 0.35, 0, 1.2F, 2.2);
 
         private final Look look;
         private final Ink core;

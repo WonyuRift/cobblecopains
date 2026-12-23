@@ -69,7 +69,11 @@ final class TackleAttack extends RushAttack {
         /** Vitesse Extrême : plus vite que Vive-Attaque, en zigzag, cinq traits de lumière derrière lui. */
         EXTREME_SPEED(Look.NORMAL, Ink.WIND, 0xFFF4D0, 1.4),
         /** Tout ou Rien : il brûle toutes ses forces dans une aura rouge et fonce. */
-        FINAL_GAMBIT(Look.RAGE, Ink.WIND, 0xFF7058, 2.1);
+        FINAL_GAMBIT(Look.RAGE, Ink.WIND, 0xFF7058, 2.1),
+        /** Draco-Charge : il fonce dans une aura de dragon. */
+        DRAGON_RUSH(Look.DRAGON, Ink.DRAGON_STREAM, 0xFFFFFF, 2),
+        /** Cascade : il fonce enveloppé d'eau, une chute d'eau s'abat sur la cible. */
+        WATERFALL(Look.WATER, Ink.STREAM, 0xFFFFFF, 1.7);
 
         private final Look look;
         /** Ce qui enveloppe l'attaquant. */
@@ -388,6 +392,15 @@ final class TackleAttack extends RushAttack {
             burst(at, 0xFFE0A0, 1.1 * power);
             add(Bit.sprite(Ink.RING, at, 8, random).color(0xFFFFFF, 1).size(0.4 * power, 2.8 * power));
         }
+        if (style == Style.DRAGON_RUSH) {
+            Shake.at(at, 1.3);
+            burst(at, 0xB890FF, 1.5 * power);
+            fires(Ink.DRAGON_FLAME, ground, target.getBbWidth() * 0.6 + 0.5 * power, 9);
+        }
+        if (style == Style.WATERFALL) {
+            Shake.at(at, 1);
+            scatter(Look.WATER, at, 14, 0.2 * power, 0.3 * power);
+        }
         if (style == Style.FINAL_GAMBIT) {
             Shake.at(at, 1.6);
             burst(at, 0xFF5040, 2 * power);
@@ -425,6 +438,12 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.GIGA_IMPACT) {
             aura(brush, 0x8040D0, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
+        }
+        if (style == Style.DRAGON_RUSH) {
+            aura(brush, 0x9A6CFF, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
+        }
+        if (style == Style.WATERFALL && hit) {
+            cascade(brush, time);
         }
         if (style == Style.FINAL_GAMBIT) {
             aura(brush, 0xFF3828, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
@@ -691,5 +710,30 @@ final class TackleAttack extends RushAttack {
             brush.bright().color(0xFFC850, 0.8).cut(Ink.HALO, at, size * 1.1, roll, from, to, 0.75 * power, time * 2);
             brush.color(0xFFFFFF, 1).cut(Ink.BEAM, at, size, roll, from, to, 0.34 * power, -time * 5);
         }
+    }
+
+    /** Cascade : une chute d'eau s'abat sur la cible, de l'écume à ses pieds. */
+    private void cascade(Brush brush, float time) {
+        double shown = pulse(time, strike() - 0.05, 0.08, strike() + 0.6, 0.25);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 feet = shown(target, 0, brush);
+        double wide = girth(target) * 0.55 + 0.15 * power;
+        double fall = ease((time - strike() + 0.05) / 0.15);
+        double top = target.getBbHeight() + 2.2 * power;
+        int steps = 8;
+        Vec3[] path = new Vec3[steps + 1];
+        double[] inside = new double[steps + 1];
+        double[] outside = new double[steps + 1];
+        for (int i = 0; i <= steps; i++) {
+            double part = (double) i / steps;
+            path[i] = feet.add(0, top - part * top * fall, 0);
+            outside[i] = wide * shown * (0.8 + 0.4 * part);
+            inside[i] = outside[i] * 0.7;
+        }
+        brush.bright().color(0xFFFFFF, 0.9).tube(Ink.STREAM_CORE, path, inside, 10, 1.6, time * 6);
+        brush.color(0xFFFFFF, 0.8).tube(Ink.STREAM, path, outside, 10, 2, time * 7, 2, time);
+        brush.color(0xFFFFFF, 0.7 * shown * fall).band(Ink.SPRAY, feet.add(0, 0.02, 0), wide * 0.8, wide * 1.6, 0.4 * power, 5, time * 6);
     }
 }

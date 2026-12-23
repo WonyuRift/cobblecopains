@@ -15,7 +15,9 @@ final class CareAttack extends Attack {
         /** Fontaine de Vie : des gouttes claires tombent sur lui, l'eau fait des ronds, il se soigne. */
         LIFE_DEW(1.2F),
         /** Coup d'Main : il lève la main et encourage son allié, des étincelles dorées. */
-        HELPING_HAND(1F);
+        HELPING_HAND(1F),
+        /** Atterrissage : il s'élève un peu, se pose doucement, des plumes tombent, il se soigne. */
+        ROOST(1F);
 
         /** Combien de temps l'effet reste après son arrivée. */
         private final float hold;
@@ -78,6 +80,15 @@ final class CareAttack extends Attack {
                     }
                 }
             }
+            case ROOST -> {
+                // Il s'élève, puis se pose
+                Nudge.move(attacker, new Vec3(0, 0.7 * breath * pulse(time, 0.15, 0.3, arrive(), 0.25), 0));
+                if (time > 0.2F && time < arrive() + 0.6F && random.nextInt(2) == 0) {
+                    // Des plumes tombent autour de lui
+                    Vec3 at = feet.add(anywhere(-1).multiply(1, 0, 1).scale(far * 1.3)).add(0, attacker.getBbHeight() * between(0.6, 1.1), 0);
+                    add(Bit.flat(Ink.FEATHER, at, 40, random).speed(new Vec3(0, -0.015, 0)).fall(0.001, 0.96).floor(feet.y + 0.03).color(0xFFFFFF, 1).lit().size(0.45 * breath, 0.35 * breath));
+                }
+            }
             case HELPING_HAND -> {
                 // Il sautille deux fois pour encourager
                 double hop = Math.abs(Math.sin((time - 0.2) * Math.PI * 2.4)) * pulse(time, 0.2, 0.1, arrive() + 0.3, 0.1);
@@ -95,7 +106,10 @@ final class CareAttack extends Attack {
                     burst(spot(), GREEN, 0.9 * power);
                 }
             } else {
-                burst(body(attacker, 0.6), style == Style.HELPING_HAND ? GOLD : 0x9CE0FF, 1.1 * breath);
+                burst(body(attacker, 0.6), style == Style.HELPING_HAND ? GOLD : style == Style.ROOST ? GREEN : 0x9CE0FF, 1.1 * breath);
+                if (style == Style.ROOST) {
+                    dust(feet, far * 1.2, 10);
+                }
             }
         }
         // Les forces reviennent : des lumières vertes montent
@@ -111,7 +125,7 @@ final class CareAttack extends Attack {
     private Entity healed() {
         return switch (style) {
             case HEAL_PULSE -> hit ? target : null;
-            case LIFE_DEW -> attacker;
+            case LIFE_DEW, ROOST -> attacker;
             case HELPING_HAND -> null;
         };
     }
@@ -127,6 +141,8 @@ final class CareAttack extends Attack {
             case HEAL_PULSE -> waves(brush, time);
             case LIFE_DEW -> dew(brush, time);
             case HELPING_HAND -> cheer(brush, time);
+            case ROOST -> {
+            }
         }
         Entity healed = healed();
         if (healed != null) {
