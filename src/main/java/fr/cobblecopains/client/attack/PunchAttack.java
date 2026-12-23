@@ -56,7 +56,11 @@ final class PunchAttack extends RushAttack {
         /** Coup Double : deux coups, l'un après l'autre. */
         DOUBLE_HIT(Look.NORMAL, 0xFFF0D0, Limb.HAND, Move.SIDE, 2, 0.16F, 1.1, 1.1),
         /** Riposte : il encaisse, puis rend le coup deux fois plus fort. */
-        COUNTER(Look.FIGHT, 0xFF5040, Limb.FIST, Move.STRAIGHT, 1, 0, 1.35, 1.6);
+        COUNTER(Look.FIGHT, 0xFF5040, Limb.FIST, Move.STRAIGHT, 1, 0, 1.35, 1.6),
+        /** Balayette : un coup de pied au ras du sol, qui fauche la cible. */
+        LOW_SWEEP(Look.FIGHT, 0xFFB060, Limb.FOOT, Move.SWING, 1, 0, 1.1, 1.2),
+        /** Ultimawashi : un énorme coup de pied, droit devant. */
+        MEGA_KICK(Look.NORMAL, 0xFFF0C8, Limb.FOOT, Move.STRAIGHT, 1, 0, 1.6, 1.9);
 
         private final Look look;
         private final int tint;
@@ -104,7 +108,7 @@ final class PunchAttack extends RushAttack {
 
     @Override
     protected float end() {
-        return Math.max(super.end(), last() + HOLD + FADE + (crash > 0 ? 0.7F : style == Style.POWER_UP_PUNCH ? 0.8F : style == Style.SKY_UPPERCUT || style == Style.REVERSAL || style == Style.WOOD_HAMMER ? 0.45F : 0.15F));
+        return Math.max(super.end(), last() + HOLD + FADE + (crash > 0 ? 0.7F : style == Style.POWER_UP_PUNCH ? 0.8F : style == Style.SKY_UPPERCUT || style == Style.REVERSAL || style == Style.WOOD_HAMMER || style == Style.LOW_SWEEP || style == Style.MEGA_KICK ? 0.45F : 0.15F));
     }
 
     @Override
@@ -173,6 +177,17 @@ final class PunchAttack extends RushAttack {
                     Nudge.move(attacker, forward.scale(0.15 * breath * Math.sin((time - strike()) * 40)));
                 }
             }
+            case LOW_SWEEP -> {
+                if (hit) {
+                    // Fauchée, elle bascule
+                    Nudge.tilt(target, forward, 30 * pulse(time, strike(), 0.08, strike() + 0.5, 0.25));
+                }
+            }
+            case MEGA_KICK -> {
+                if (hit) {
+                    Nudge.move(target, forward.scale(0.35 * power * pulse(time, strike(), 0.06, strike() + 0.4, 0.3)));
+                }
+            }
             case HIGH_JUMP_KICK -> {
                 if (crash > 0) {
                     // Il retombe lourdement et se fait mal
@@ -217,6 +232,19 @@ final class PunchAttack extends RushAttack {
                 }
             }
             case REVERSAL -> Shake.at(at, 1.1);
+            case LOW_SWEEP -> {
+                // Le sol est balayé
+                dust(ground, 0.9 * power, 12);
+                Shake.at(at, 0.7);
+            }
+            case MEGA_KICK -> {
+                Shake.at(at, 1.4);
+                burst(at, 0xFFE8B0, 1.6 * power);
+                add(Bit.sprite(Ink.RING, at, 9, random).color(0xFFF4D8, 1).size(0.5 * power, 3 * power));
+                for (int k = 0; k < 5; k++) {
+                    add(Bit.sprite(Ink.STAR, at, 18, random).speed(anywhere(0.3).scale(0.1 * power)).fall(0.004, 0.9).color(0xFFE070, 1).size(0.35 * power, 0.1));
+                }
+            }
             case BRANCH_POKE -> scatter(Look.GRASS, at, 6, 0.12 * power, 0.2 * power);
             case KNOCK_OFF -> {
                 // Ce qu'elle tenait vole au loin en tournant
@@ -281,6 +309,10 @@ final class PunchAttack extends RushAttack {
             return body(target, 0.5).add(side.scale(target.getBbWidth() * 0.5 + 0.8));
         }
         double wide = target.getBbWidth();
+        if (style == Style.LOW_SWEEP) {
+            // Au ras du sol, dans les jambes
+            return body(target, 0.12).subtract(forward.scale(wide * 0.4));
+        }
         return switch (style.move) {
             case RISE -> body(target, 0.35).subtract(forward.scale(wide * 0.45));
             case DROP -> body(target, 0.92).subtract(forward.scale(wide * 0.25));

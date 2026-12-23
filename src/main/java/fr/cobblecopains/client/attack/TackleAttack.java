@@ -57,7 +57,11 @@ final class TackleAttack extends RushAttack {
         /** Coup d'Boule : il fonce tête la première. */
         HEADBUTT(Look.NORMAL, Ink.WIND, 0xFFFFFF, 1.3),
         /** Aqua-Brèche : il fonce couvert d'eau, qui éclate sur la cible. */
-        LIQUIDATION(Look.WATER, Ink.STREAM, 0xBCE8FF, 1.6);
+        LIQUIDATION(Look.WATER, Ink.STREAM, 0xBCE8FF, 1.6),
+        /** Câlinerie : il se jette sur elle, et tout se perd dans un nuage de bagarre, plein de cœurs et d'étoiles. */
+        PLAY_ROUGH(Look.NORMAL, Ink.WIND, 0xFFD0E8, 1.4),
+        /** Danse Aquatique : il danse en tournant dans l'eau, puis frappe. */
+        AQUA_STEP(Look.WATER, Ink.STREAM, 0xFFFFFF, 1.5);
 
         private final Look look;
         /** Ce qui enveloppe l'attaquant. */
@@ -76,7 +80,7 @@ final class TackleAttack extends RushAttack {
     private final Style style;
 
     TackleAttack(Setup setup, Style style) {
-        super(setup, 0.12F);
+        super(setup, style == Style.PLAY_ROUGH ? 0.6F : 0.12F);
         this.style = style;
     }
 
@@ -162,6 +166,39 @@ final class TackleAttack extends RushAttack {
                     Nudge.move(attacker, side.scale(0.03 * breath * Math.sin(time * 70)));
                 }
             }
+            case PLAY_ROUGH -> {
+                // Un nuage de bagarre : tout s'agite, des cœurs et des étoiles en sortent
+                if (hit && time > strike() && time < strike() + 0.6F) {
+                    Vec3 middle = placed(strike(), 0.5).lerp(body(target, 0.5), 0.5);
+                    Nudge.move(attacker, new Vec3(0, 0.12 * breath * Math.abs(Math.sin(time * 25)), 0).add(side.scale(0.08 * breath * Math.sin(time * 31))));
+                    shiver(0.05);
+                    Shake.at(middle, 0.3);
+                    double cloud = Math.max(girth(attacker), girth(target)) * 0.7 + 0.3;
+                    for (int i = 0; i < 2; i++) {
+                        add(smoke(Look.NORMAL, middle.add(anywhere(-1).scale(cloud)), random.nextInt(10, 16)).speed(anywhere(0).scale(0.04)).color(0xFFF4F8, 0.95).size(0.6 * power, 1.4 * power));
+                    }
+                    if (random.nextInt(2) == 0) {
+                        boolean heart = random.nextBoolean();
+                        add(Bit.sprite(heart ? Ink.HEART : Ink.STAR, middle.add(anywhere(-0.5).scale(cloud * 0.6)), 14, random).speed(anywhere(0.2).scale(0.12)).fall(0.006, 0.92).color(heart ? 0xFFFFFF : 0xFFE070, 1).size(0.35 * power, 0.1));
+                    }
+                }
+            }
+            case AQUA_STEP -> {
+                // Il danse : il tourne sur lui-même en avançant
+                if (time > 0.2F && time < strike()) {
+                    Nudge.turn(attacker, 720 * ease((time - 0.2) / (strike() - 0.2)));
+                }
+                if (running && random.nextInt(2) == 0) {
+                    Vec3 feet = placed(time, 0);
+                    add(shard(Look.WATER, feet.add(anywhere(-1).scale(0.3 * bulk)), 16).speed(anywhere(0.4).scale(0.08)).fall(0.03, 0.97).floor(groundBelow(level, feet.add(0, 1, 0)) + 0.04).size(0.1 * breath, 0.05));
+                }
+                if (hit && time > strike() + 0.1F && time < end() - 0.1F) {
+                    // Sa vitesse monte
+                    double angle = between(0, Math.PI * 2);
+                    Vec3 spot = placed(time, between(0, 0.4)).add(Math.cos(angle) * girth(attacker) * 0.8, 0, Math.sin(angle) * girth(attacker) * 0.8);
+                    add(Bit.sprite(Ink.SPARK, spot, 14, random).speed(new Vec3(0, 0.07, 0)).color(0x80D8FF, 1).size(0.3 * breath, 0.1));
+                }
+            }
             case AQUA_JET -> {
                 if (running) {
                     Vec3 back = placed(time, 0.5).subtract(forward.scale(bulk * 0.6));
@@ -183,6 +220,10 @@ final class TackleAttack extends RushAttack {
             return flat.add(side.scale(Math.sin(done * Math.PI * 2) * 0.7 * bulk)).add(0, hop * breath, 0);
         }
         Vec3 straight = super.path(from, to, done);
+        if (style == Style.AQUA_STEP) {
+            // Des pas de danse : de petits bonds
+            return straight.add(0, 0.35 * breath * Math.abs(Math.sin(done * Math.PI * 3)), 0);
+        }
         if (style == Style.FEINT) {
             // D'abord vers un côté, puis il revient de l'autre
             return straight.add(side.scale(-Math.sin(done * Math.PI * 2) * (1 - 0.3 * done) * (0.9 * bulk + 0.5)));
@@ -266,6 +307,18 @@ final class TackleAttack extends RushAttack {
             scatter(Look.WATER, at, 14, 0.2 * power, 0.3 * power);
             add(Bit.sprite(Ink.RING, at, 8, random).color(0xD8F4FF, 1).size(0.5 * power, 2.4 * power));
         }
+        if (style == Style.PLAY_ROUGH) {
+            burst(at, 0xFF90D0, 1.4 * power);
+            for (int k = 0; k < 6; k++) {
+                add(Bit.sprite(Ink.HEART, at, 18, random).speed(anywhere(0.3).scale(0.1 * power)).fall(0.004, 0.9).color(0xFFFFFF, 1).size(0.35 * power, 0.1));
+            }
+        }
+        if (style == Style.AQUA_STEP) {
+            Shake.at(at, 0.9);
+            scatter(Look.WATER, at, 14, 0.2 * power, 0.3 * power);
+            add(Bit.sprite(Ink.RING, at, 8, random).color(0xD8F4FF, 1).size(0.5 * power, 2.6 * power));
+            burst(at, 0x80D8FF, 1.2 * power);
+        }
         if (style == Style.ASTONISH) {
             // Un visage d'ombre surgit devant elle
             add(Bit.sprite(Ink.FACE, at.add(0, 0.2 * power, 0), 12, random).speed(new Vec3(0, 0.02, 0)).color(0xD8C8FF, 1).size(1.3 * power, 1.8 * power));
@@ -344,6 +397,9 @@ final class TackleAttack extends RushAttack {
         if (style == Style.AQUA_JET) {
             jet(brush, time);
         }
+        if (style == Style.AQUA_STEP) {
+            step(brush, time);
+        }
         if (style == Style.ACROBATICS) {
             trail(brush, time);
             return;
@@ -392,6 +448,19 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.SKULL_BASH || style == Style.DOUBLE_EDGE || style == Style.HEAD_SMASH) {
             brush.bright().color(style == Style.SKULL_BASH ? 0xE8F6FF : 0xFFF0C0, 0.9 * shown).sprite(Ink.FLASH, 0, nose, 1.1 * breath, time * 6);
+        }
+    }
+
+    /** Danse Aquatique : des anneaux d'eau tournent à ses pieds pendant qu'il danse. */
+    private void step(Brush brush, float time) {
+        double shown = pulse(time, 0.2, 0.2, strike() + 0.05, 0.12);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 feet = shown(attacker, 0, brush).add(0, 0.05, 0);
+        for (int i = 0; i < 2; i++) {
+            double radius = girth(attacker) * (0.9 + 0.3 * i) * shown;
+            brush.bright().color(0xFFFFFF, 0.8 * shown).band(Ink.STREAM, feet.add(0, 0.25 * i * attacker.getBbHeight(), 0), radius, radius * 1.08, 0.25 * breath, 8, time * (i == 0 ? 4 : -4));
         }
     }
 

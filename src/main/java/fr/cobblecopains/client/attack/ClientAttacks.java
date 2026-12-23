@@ -272,6 +272,20 @@ public final class ClientAttacks {
         KINDS.put("liquidation", setup -> new TackleAttack(setup, TackleAttack.Style.LIQUIDATION));
         KINDS.put("snipe_shot", setup -> new BladeAttack(setup, BladeAttack.Style.SNIPE_SHOT));
         KINDS.put("bind", setup -> new BindAttack(setup, BindAttack.Style.BIND));
+        KINDS.put("hone_claws", setup -> new MindAttack(setup, MindAttack.Style.HONE_CLAWS));
+        KINDS.put("play_rough", setup -> new TackleAttack(setup, TackleAttack.Style.PLAY_ROUGH));
+        KINDS.put("flower_trick", setup -> new OrbAttack(setup, OrbAttack.Style.FLOWER_TRICK));
+        KINDS.put("trick", setup -> new PsyAttack(setup, PsyAttack.Style.TRICK));
+        KINDS.put("incinerate", setup -> new StreamAttack(setup, StreamAttack.Style.INCINERATE));
+        KINDS.put("yawn", setup -> new OrbAttack(setup, OrbAttack.Style.YAWN));
+        KINDS.put("snarl", setup -> new TauntAttack(setup, TauntAttack.Style.SNARL));
+        KINDS.put("torch_song", setup -> new TauntAttack(setup, TauntAttack.Style.TORCH_SONG));
+        KINDS.put("hex", HexAttack::new);
+        KINDS.put("work_up", setup -> new MindAttack(setup, MindAttack.Style.WORK_UP));
+        KINDS.put("aqua_cutter", setup -> new BladeAttack(setup, BladeAttack.Style.AQUA_CUTTER));
+        KINDS.put("low_sweep", setup -> new PunchAttack(setup, PunchAttack.Style.LOW_SWEEP));
+        KINDS.put("aqua_step", setup -> new TackleAttack(setup, TackleAttack.Style.AQUA_STEP));
+        KINDS.put("mega_kick", setup -> new PunchAttack(setup, PunchAttack.Style.MEGA_KICK));
         // Le premier tour des attaques qui en prennent deux
         KINDS.put("solar_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SOLAR_CHARGE));
         KINDS.put("skull_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKULL_CHARGE));

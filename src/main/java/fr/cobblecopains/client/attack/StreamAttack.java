@@ -27,7 +27,9 @@ final class StreamAttack extends Attack {
         /** Rafale Psy : un rayon rose, entouré d'anneaux de toutes les couleurs. */
         PSYBEAM(Look.MAGIC, Ink.BEAM_CORE, Ink.BEAM, 0xFF90E0, 0.2, 0.3, 0, 0.9F, 1.3),
         /** Feu Ensorcelé : un feu rose, semé d'étoiles. */
-        MYSTICAL_FIRE(Look.FIRE, Ink.FIRE_CORE, Ink.FIRE_STREAM, 0xFF84F0, 0.2, 1.6, 0.05, 1, 1.3);
+        MYSTICAL_FIRE(Look.FIRE, Ink.FIRE_CORE, Ink.FIRE_STREAM, 0xFF84F0, 0.2, 1.6, 0.05, 1, 1.3),
+        /** Calcination : un souffle de feu large et court, qui brûle ce que la cible tient. */
+        INCINERATE(Look.FIRE, Ink.FIRE_CORE, Ink.FIRE_STREAM, 0xFFFFFF, 0.24, 2.8, 0.02, 0.8F, 1.3);
 
         private final Look look;
         private final Ink core;
@@ -193,6 +195,12 @@ final class StreamAttack extends Attack {
             }
             if (style == Style.SOLAR_BEAM) {
                 impact(Look.GRASS, to, 1.8);
+            }
+            if (style == Style.INCINERATE && hit) {
+                // Ce qu'elle tient part en braises
+                for (int i = 0; i < 10; i++) {
+                    add(Bit.cube(Ink.FIRE_CUBE, to, random.nextInt(18, 30), random).speed(anywhere(0.3).scale(between(0.08, 0.18) * power)).fall(0.03, 0.97).floor(ground.y + 0.06).size(0.16 * power, 0.06));
+                }
             }
             if (style.look.shines()) {
                 fires(style.look.cloud, ground, target.getBbWidth() * 0.6 + 0.6 * power, 10);

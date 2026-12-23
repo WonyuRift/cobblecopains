@@ -19,7 +19,9 @@ final class PsyAttack extends Attack {
         /** Imitation : le visage de la cible vole jusqu'à lui. */
         ROLE_PLAY(0.8F),
         /** Passe-Passe : deux paquets lumineux se croisent. */
-        SWITCHEROO(0.7F);
+        SWITCHEROO(0.7F),
+        /** Tour de Magie : un tour de magicien, les objets s'échangent dans un nuage de fumée. */
+        TRICK(0.8F);
 
         /** Combien de temps l'effet dure après le trajet. */
         private final float hold;
@@ -121,6 +123,15 @@ final class PsyAttack extends Attack {
                 burst(body(attacker, 0.5), 0xFFE070, 0.9 * breath);
                 burst(spot(), PINK, 0.9 * power);
             }
+            case TRICK -> {
+                // Pouf : un nuage de fumée de chaque côté
+                for (Vec3 at : new Vec3[]{body(attacker, 0.5), spot()}) {
+                    burst(at, VIOLET, 0.9 * power);
+                    for (int i = 0; i < 8; i++) {
+                        add(smoke(Look.NORMAL, at, random.nextInt(14, 22)).speed(anywhere(-0.2).scale(between(0.04, 0.1))).color(0xF0E8FF, 0.8).size(0.4 * power, 0.9 * power));
+                    }
+                }
+            }
         }
     }
 
@@ -153,7 +164,7 @@ final class PsyAttack extends Attack {
             case FUTURE_SIGHT -> future(brush, time);
             case MAGIC_ROOM -> room(brush, time);
             case ROLE_PLAY -> copy(brush, time);
-            case SWITCHEROO -> swap(brush, time);
+            case SWITCHEROO, TRICK -> swap(brush, time);
         }
     }
 
@@ -264,12 +275,15 @@ final class PsyAttack extends Attack {
         Vec3 a = mine.lerp(theirs, ease(going)).add(side.scale(lift * 0.5)).add(0, lift, 0);
         Vec3 b = theirs.lerp(mine, ease(going)).add(side.scale(-lift * 0.5)).add(0, lift * 0.4, 0);
         double size = 0.22 * power;
-        brush.bright().color(0xFFE070, 0.7).sprite(Ink.GLOW, 0, a, size * 5, 0);
-        brush.color(0xFFF4C0, 1).bubble(Ink.BEAM_CORE, a, size, size, 1, 2, time * 3);
+        boolean trick = style == Style.TRICK;
+        // Tour de Magie : des paquets violets, et des points d'interrogation à la place des étoiles
+        Ink mark = trick ? Ink.QUESTION : Ink.STAR;
+        brush.bright().color(trick ? VIOLET : 0xFFE070, 0.7).sprite(Ink.GLOW, 0, a, size * 5, 0);
+        brush.color(trick ? 0xE8D8FF : 0xFFF4C0, 1).bubble(Ink.BEAM_CORE, a, size, size, 1, 2, time * 3);
         brush.color(PINK, 0.7).sprite(Ink.GLOW, 0, b, size * 5, 0);
         brush.color(0xFFD0F0, 1).bubble(Ink.BEAM_CORE, b, size, size, 1, 2, -time * 3);
-        brush.color(0xFFFFFF, 0.8).sprite(Ink.STAR, 0, a, size * 2, time * 8);
-        brush.color(0xFFFFFF, 0.8).sprite(Ink.STAR, 0, b, size * 2, -time * 8);
+        brush.color(0xFFFFFF, 0.8).sprite(mark, 0, a, size * 2, trick ? 0 : time * 8);
+        brush.color(0xFFFFFF, 0.8).sprite(mark, 0, b, size * 2, trick ? 0 : -time * 8);
     }
 
     /** Des anneaux qui vont de lui à la cible. */

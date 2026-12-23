@@ -25,7 +25,11 @@ final class MindAttack extends Attack {
         /** Cognobidon : il tambourine sur son ventre, puis sa force monte au plus haut. */
         BELLY_DRUM(0xFF4A3A, 0xFFD070),
         /** Grondement : il hurle vers le ciel, des ondes montent, sa force monte. */
-        HOWL(0xFFA060, 0xFFF0D0);
+        HOWL(0xFFA060, 0xFFF0D0),
+        /** Aiguisage : il se fait les griffes, des éclats jaillissent, sa force et sa précision montent. */
+        HONE_CLAWS(0x9A70E0, 0xFFFFFF),
+        /** Rengorgement : il se ramasse puis se gonfle, une aura rouge et rose monte. */
+        WORK_UP(0xFF6A3A, 0xFF80D0);
 
         private final int tint;
         private final int second;
@@ -167,6 +171,39 @@ final class MindAttack extends Attack {
                     burst(body(attacker, 0.6), style.tint, 1.2 * breath);
                 }
             }
+            case HONE_CLAWS -> {
+                // Il frotte ses griffes, des éclats jaillissent
+                Nudge.tilt(attacker, side, -8 * shown);
+                if (time > 0.3F && time < charge + 0.5F && random.nextInt(2) == 0) {
+                    add(Bit.sprite(Ink.SPARK, claw(time), 8, random).speed(anywhere(-0.3).scale(0.12)).color(random.nextBoolean() ? 0xFFFFFF : style.tint, 1).size(0.3 * breath, 0.06));
+                }
+                if (!done && time >= charge) {
+                    done = true;
+                    Shake.at(feet, 0.4);
+                    burst(body(attacker, 0.6), style.tint, 1.1 * breath);
+                }
+                if (time > charge) {
+                    add(Bit.sprite(Ink.SPARK, around.add(0, between(0, 0.4) * attacker.getBbHeight(), 0), 14, random).speed(new Vec3(0, 0.07, 0)).color(random.nextBoolean() ? 0xFF6048 : style.second, 1).size(0.3 * breath, 0.1));
+                }
+            }
+            case WORK_UP -> {
+                // Il se ramasse, puis se gonfle d'un coup
+                double low = pulse(time, 0.3, 0.4, charge, 0.05);
+                double big = pulse(time, charge, 0.08, end(), 0.4);
+                Nudge.swell(attacker, 0.06 * low + 0.08 * big, -0.1 * low + 0.1 * big);
+                if (low > 0.5) {
+                    Nudge.move(attacker, side.scale(0.02 * breath * Math.sin(time * 60)));
+                }
+                if (!done && time >= charge) {
+                    done = true;
+                    Shake.at(feet, 0.6);
+                    burst(body(attacker, 0.6), style.tint, 1.3 * breath);
+                    add(Bit.sprite(Ink.RING, body(attacker, 0.5), 9, random).color(0xFFD0B0, 1).size(girth(attacker), girth(attacker) * 3));
+                }
+                if (time > charge && random.nextInt(2) == 0) {
+                    add(Bit.sprite(Ink.SPARK, around.add(0, between(0, 0.4) * attacker.getBbHeight(), 0), 14, random).speed(new Vec3(0, 0.07, 0)).color(random.nextBoolean() ? style.tint : style.second, 1).size(0.32 * breath, 0.1));
+                }
+            }
             case SWORDS_DANCE -> {
                 // Il danse : deux tours sur lui-même
                 Nudge.turn(attacker, 720 * ease((time - 0.3) / (meet() - 0.3)));
@@ -232,6 +269,28 @@ final class MindAttack extends Attack {
                 }
             }
             case HOWL -> howl(brush, time, feet, far);
+            case HONE_CLAWS -> {
+                aura(brush, style.tint, shown * 0.7, time);
+                // Ses griffes brillent à chaque coup
+                if (time > 0.3F && time < charge + 0.5F) {
+                    double scrape = Math.abs(Math.sin(time * 14));
+                    Vec3 claw = brush.closer(claw(time), 0.3);
+                    brush.bright().color(0xFFFFFF, 0.9 * scrape).sprite(Ink.SLASH, 0, claw, 0.9 * breath, time * 14);
+                    brush.color(style.tint, 0.6 * scrape).sprite(Ink.GLOW, 0, claw, 0.8 * breath, 0);
+                }
+                for (int i = 0; i < 3 && time > charge; i++) {
+                    double rise = (time * 1.5 + i / 3.0) % 1;
+                    brush.bright().color(i == 1 ? 0xFFFFFF : 0xFF6048, 0.85 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.2, 0), far, far, 0.14 * breath, 5, time);
+                }
+            }
+            case WORK_UP -> {
+                double after = pulse(time, charge, 0.12, end(), 0.3);
+                aura(brush, style.tint, Math.max(0.5 * shown, after), time);
+                for (int i = 0; i < 4 && after > 0; i++) {
+                    double rise = (time * 1.6 + i / 4.0) % 1;
+                    brush.bright().color(i % 2 == 0 ? style.tint : style.second, 0.9 * after * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.3, 0), far, far, 0.15 * breath, 5, time);
+                }
+            }
             case ENDURE -> {
                 aura(brush, style.tint, shown, time);
                 // Une coque rouge le protège un instant
@@ -245,6 +304,13 @@ final class MindAttack extends Attack {
                 }
             }
         }
+    }
+
+    /** Aiguisage : la griffe qui frotte, d'un côté puis de l'autre. */
+    private Vec3 claw(float time) {
+        Vec3 hand = locator("hand_primary", "physical");
+        Vec3 at = hand != null ? hand : body(attacker, 0.55).add(forward.scale(attacker.getBbWidth() * 0.5));
+        return at.add(side.scale(0.25 * breath * Math.sin(time * 14)));
     }
 
     /** Grondement : des ondes montent de sa bouche vers le ciel, puis sa force monte. */

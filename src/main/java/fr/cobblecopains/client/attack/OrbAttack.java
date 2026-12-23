@@ -30,7 +30,11 @@ final class OrbAttack extends VolleyAttack {
         /** Pouvoir Lunaire : une lune pâle se forme au-dessus de lui. */
         MOONBLAST(Look.MAGIC, 0.5),
         /** Ballon Brûlant : un caillou prend feu à ses pieds, et il l'envoie d'un coup de pied. */
-        PYRO_BALL(Look.FIRE, 0.34);
+        PYRO_BALL(Look.FIRE, 0.34),
+        /** Magie Florale : un bouquet lancé, qui éclate en pétales. */
+        FLOWER_TRICK(Look.GRASS, 0.3),
+        /** Bâillement : une grosse bulle de sommeil flotte jusqu'à la cible. */
+        YAWN(Look.NORMAL, 0.36);
 
         private final Look look;
         private final double radius;
@@ -57,7 +61,7 @@ final class OrbAttack extends VolleyAttack {
 
     @Override
     protected float end() {
-        return super.end() + (style == Style.WATER_PULSE || smoky() || (style == Style.MUD_BOMB || style == Style.BRINE || style == Style.GASTRO_ACID || style == Style.FIRE_BLAST) && hit ? AFTER : 0);
+        return super.end() + (style == Style.WATER_PULSE || smoky() || (style == Style.MUD_BOMB || style == Style.BRINE || style == Style.GASTRO_ACID || style == Style.FIRE_BLAST || style == Style.YAWN) && hit ? AFTER : 0);
     }
 
     /** Déflagration : les cinq branches de l'étoile, tournées vers la caméra. */
@@ -74,6 +78,10 @@ final class OrbAttack extends VolleyAttack {
 
     /** Où la boule se forme : devant la bouche, au-dessus de la tête pour la lune, à ses pieds pour le ballon. */
     private Vec3 home() {
+        if (style == Style.FLOWER_TRICK) {
+            Vec3 hand = locator("hand_primary", "physical");
+            return hand != null ? hand : body(attacker, 0.6).add(forward.scale(attacker.getBbWidth() * 0.5)).add(side.scale(0.3 * breath));
+        }
         if (style == Style.PYRO_BALL) {
             return body(attacker, 0.1).add(forward.scale(attacker.getBbWidth() * 0.5 + 0.3 * breath));
         }
@@ -97,11 +105,26 @@ final class OrbAttack extends VolleyAttack {
             } else if (style == Style.GASTRO_ACID) {
                 Vec3 away = anywhere(-0.6).scale(between(0.6, 1.1) * breath);
                 add(Bit.sprite(Ink.GLOW, mouth().add(away), 8, random).speed(away.scale(-1 / 8.5)).color(ACID, 1).size(0.2 * breath, 0.08 * breath));
+            } else if (style == Style.YAWN) {
+                // Il bâille, la tête en arrière
+                Nudge.tilt(attacker, side.reverse(), -15 * pulse(time, 0.25, 0.3, charge, 0.15));
             } else {
                 gather(style.look, home(), 1.2 * breath);
+                if (style == Style.FLOWER_TRICK && random.nextInt(2) == 0) {
+                    Vec3 away = anywhere(-0.5).scale(between(0.6, 1) * breath);
+                    add(Bit.flat(Ink.PETAL, home().add(away), 10, random).speed(away.scale(-1 / 10.5)).lit().size(0.2 * breath, 0.15 * breath));
+                }
             }
         }
         super.tick(time);
+        if (burst != null && style == Style.YAWN && hit && time < burstTime + AFTER - 0.15F) {
+            // Elle a sommeil : elle se balance, des bulles montent de sa tête
+            double since = time - burstTime;
+            Nudge.tilt(target, forward, 8 * Math.sin(since * 5) * Math.min(1, since * 4));
+            if (random.nextInt(3) == 0) {
+                add(Bit.sprite(Ink.BUBBLE, body(target, 1).add(anywhere(-1).scale(0.2 * power)), 22, random).speed(new Vec3(0, 0.03, 0)).color(0xFFE0F0, 1).size(0.16 * power, 0.32 * power));
+            }
+        }
         if (burst != null && style == Style.GASTRO_ACID && hit && time < burstTime + AFTER - 0.2F) {
             // L'acide coule et ronge : des gouttes tombent, une fumée pâle monte
             Vec3 drip = body(target, between(0.3, 0.9)).add(anywhere(-1).multiply(1, 0, 1).scale(girth(target) * 0.6));
@@ -134,7 +157,7 @@ final class OrbAttack extends VolleyAttack {
         for (int i = 0; i < 6; i++) {
             add(puff(style.look, from, 9).speed(forward.scale(between(0.05, 0.2)).add(anywhere(-0.5).scale(0.1))).size(0.35 * power, 0.5 * power));
         }
-        return shot(index, from, aim(), 0, style == Style.PYRO_BALL ? 0.1 : smoky() || style == Style.MUD_BOMB || style == Style.GASTRO_ACID ? 0.22 : style == Style.BRINE ? 0.45 : 0.06);
+        return shot(index, from, aim(), 0, style == Style.FLOWER_TRICK ? 0.25 : style == Style.YAWN ? 0.12 : style == Style.PYRO_BALL ? 0.1 : smoky() || style == Style.MUD_BOMB || style == Style.GASTRO_ACID ? 0.22 : style == Style.BRINE ? 0.45 : 0.06);
     }
 
     @Override
@@ -145,6 +168,16 @@ final class OrbAttack extends VolleyAttack {
         }
         if (style == Style.GASTRO_ACID) {
             add(Bit.sprite(Ink.GLOW, at, 12, random).speed(new Vec3(0, -0.02, 0)).fall(0.02, 0.95).color(ACID, 1).size(0.18 * power, 0.06));
+            return;
+        }
+        if (style == Style.FLOWER_TRICK) {
+            add(Bit.flat(Ink.PETAL, at.add(anywhere(-1).scale(0.2 * power)), 18, random).speed(anywhere(0).scale(0.03)).fall(0.004, 0.95).lit().size(0.18 * power, 0.14 * power));
+            return;
+        }
+        if (style == Style.YAWN) {
+            if (random.nextInt(3) == 0) {
+                add(Bit.sprite(Ink.BUBBLE, at.add(anywhere(-1).scale(0.2 * power)), 12, random).speed(new Vec3(0, 0.02, 0)).color(0xFFE8F4, 1).size(0.1 * power, 0.05));
+            }
             return;
         }
         for (int i = 0; i < 3; i++) {
@@ -194,6 +227,23 @@ final class OrbAttack extends VolleyAttack {
                 fires(Ink.FLAME, ground, target.getBbWidth() * 0.6 + 0.6 * power, 10);
                 for (int i = 0; i < 8; i++) {
                     add(Bit.cube(Ink.MAGMA_CUBE, burst, random.nextInt(20, 32), random).speed(anywhere(0.2).scale(between(0.1, 0.2) * power)).fall(0.035, 0.97).floor(ground.y + 0.06).lit().size(0.2 * power, 0.08));
+                }
+            }
+            case FLOWER_TRICK -> {
+                // Le bouquet éclate en pétales, et un éclair blanc : le coup est toujours critique
+                impact(Look.GRASS, burst, 1.6);
+                Shake.at(burst, 0.9);
+                add(Bit.sprite(Ink.RING, burst, 10, random).color(0xFFA8D8, 1).size(0.5 * power, 3 * power));
+                add(Bit.sprite(Ink.FLASH, burst, 6, random).color(0xFFFFFF, 1).size(2.2 * power, 0.3));
+                for (int i = 0; i < 18; i++) {
+                    add(Bit.flat(Ink.PETAL, burst, random.nextInt(20, 34), random).speed(anywhere(0.2).scale(between(0.1, 0.24) * power)).fall(0.01, 0.95).floor(ground.y + 0.03).lit().size(0.24 * power, 0.18 * power));
+                }
+            }
+            case YAWN -> {
+                // La bulle éclate doucement
+                add(Bit.sprite(Ink.RING, burst, 8, random).color(0xFFE8F4, 1).size(0.3 * power, 1.6 * power));
+                for (int i = 0; i < 8; i++) {
+                    add(Bit.sprite(Ink.BUBBLE, burst, random.nextInt(12, 20), random).speed(anywhere(0).scale(between(0.04, 0.09) * power)).fall(-0.002, 0.92).color(0xFFF0F8, 1).size(0.14 * power, 0.06));
                 }
             }
             case MOONBLAST -> {
@@ -279,6 +329,30 @@ final class OrbAttack extends VolleyAttack {
                 Vec3 spot = at.add(side.scale(Math.cos(angle) * radius * 1.1)).add(0, Math.sin(angle) * radius * 1.1, 0);
                 brush.color(0xFFFFFF, 1).sprite(Ink.FLAME, 0, spot, radius * 1.6, (float) angle);
             }
+            return;
+        }
+        if (style == Style.FLOWER_TRICK) {
+            // Un bouquet : un cœur jaune, des pétales roses et des feuilles qui tournent
+            brush.bright().color(0xFF90C8, 0.6).sprite(Ink.GLOW, 0, at, radius * (4 + 0.4 * Mth.sin(time * 20)), 0);
+            brush.color(0xFFE070, 1).bubble(Ink.BEAM_CORE, at, radius * 0.45, radius * 0.45, 1, 2, time * 2);
+            for (int i = 0; i < 6; i++) {
+                double angle = time * 6 + i * Math.PI * 2 / 6;
+                Vec3 spot = at.add(side.scale(Math.cos(angle) * radius * 0.9)).add(0, Math.sin(angle) * radius * 0.9, 0);
+                brush.litAt(spot).color(0xFFFFFF, 1).tumbling(Ink.PETAL, spot, radius * 1.1, new Quaternionf().rotationXYZ(1.3F, 0, (float) angle * 2));
+            }
+            for (int i = 0; i < 3; i++) {
+                double angle = -time * 4 + i * Math.PI * 2 / 3;
+                Vec3 spot = at.add(side.scale(Math.cos(angle) * radius * 1.5)).add(0, Math.sin(angle) * radius * 1.5, 0);
+                brush.litAt(spot).color(0xFFFFFF, 1).tumbling(Ink.LEAF, spot, radius * 0.9, new Quaternionf().rotationXYZ(0.4F, (float) angle, 0.8F));
+            }
+            brush.bright();
+            return;
+        }
+        if (style == Style.YAWN) {
+            // Une grosse bulle pâle qui ondule
+            double wobble = 1 + 0.08 * Mth.sin(time * 9);
+            brush.bright().color(0xFFD8EC, 0.35).sprite(Ink.GLOW, 0, at, radius * 3.5, 0);
+            brush.color(0xFFFFFF, 0.9).sprite(Ink.BUBBLE, 0, at, radius * 2.4 * wobble, 0);
             return;
         }
         if (style == Style.MOONBLAST) {
