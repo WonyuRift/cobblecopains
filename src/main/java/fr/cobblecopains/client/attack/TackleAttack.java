@@ -81,7 +81,9 @@ final class TackleAttack extends RushAttack {
         /** Implore : il s'approche tout mignon, des cœurs autour de lui, et lui prend son objet. */
         COVET(Look.NORMAL, Ink.WIND, 0xFFD8EC, 1.1),
         /** Tête de Fer : la tête en avant, durcie comme du métal. */
-        IRON_HEAD(Look.STEEL, Ink.WIND, 0xD8E4F4, 1.8);
+        IRON_HEAD(Look.STEEL, Ink.WIND, 0xD8E4F4, 1.8),
+        /** Piqué : enveloppé de lumière, il monte puis fond sur la cible, les ailes ouvertes. */
+        SKY_ATTACK(Look.WIND, Ink.BEAM, 0xFFD070, 2.4);
 
         private final Look look;
         /** Ce qui enveloppe l'attaquant. */
@@ -291,6 +293,9 @@ final class TackleAttack extends RushAttack {
             // D'abord vers un côté, puis il revient de l'autre
             return straight.add(side.scale(-Math.sin(done * Math.PI * 2) * (1 - 0.3 * done) * (0.9 * bulk + 0.5)));
         }
+        if (style == Style.SKY_ATTACK) {
+            return straight.add(0, 2.4 * breath * Math.sin(Math.PI * Math.min(1, done * 1.25)), 0);
+        }
         if (style == Style.BRAVE_BIRD) {
             return straight.add(0, 1.5 * breath * Math.sin(Math.PI * Math.min(1, done * 1.3)), 0);
         }
@@ -353,6 +358,13 @@ final class TackleAttack extends RushAttack {
             add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + 0.7 * power, 4, 80));
             for (int i = 0; i < 12; i++) {
                 add(Bit.cube(Ink.MUD_CUBE, at, random.nextInt(18, 32), random).speed(anywhere(0.1).add(forward.scale(0.5)).scale(between(0.1, 0.22) * power)).fall(0.035, 0.97).floor(ground.y + 0.06).lit().size(between(0.14, 0.3) * power, 0.08));
+            }
+        }
+        if (style == Style.SKY_ATTACK) {
+            Shake.at(at, 1.4);
+            burst(at, 0xFFD870, 1.8 * power);
+            for (int i = 0; i < 12; i++) {
+                add(Bit.flat(Ink.FEATHER, at, random.nextInt(24, 38), random).speed(anywhere(0.1).scale(between(0.1, 0.2) * power)).fall(0.006, 0.93).lit().size(0.34 * power, 0.28 * power));
             }
         }
         if (style == Style.FACADE) {
@@ -510,6 +522,9 @@ final class TackleAttack extends RushAttack {
         if (style == Style.HIGH_HORSEPOWER) {
             aura(brush, 0xD0A060, pulse(time, 0.15, 0.3, strike() + 0.1, 0.15), time);
         }
+        if (style == Style.SKY_ATTACK) {
+            aura(brush, 0xFFE0A0, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
+        }
         if (style == Style.LAST_RESORT) {
             aura(brush, 0xFFD860, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
         }
@@ -584,7 +599,7 @@ final class TackleAttack extends RushAttack {
             brush.bright().color(style.look.glow, 0.3 * shown).sprite(Ink.GLOW, 0, center, bulk * 3.2, 0);
             brush.color(style.tint, 0.5 * shown).tube(style.jacket, path, inside, 12, 2, time * 6, 2, time);
             brush.color(style.tint, 0.7 * shown).tube(style.jacket, path, outside, 12, 3, time * 8, 2, -time);
-            if (style == Style.BRAVE_BIRD) {
+            if (style == Style.BRAVE_BIRD || style == Style.SKY_ATTACK) {
                 wings(brush, center, shown, time);
             }
         } else {

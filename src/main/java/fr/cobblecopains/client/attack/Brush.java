@@ -37,6 +37,7 @@ final class Brush {
     private final Vec3 camera;
     private final Vec3 right;
     private final Vec3 up;
+    private final Vec3 look;
     final float partialTick;
     private int color = -1;
     private int light = LightTexture.FULL_BRIGHT;
@@ -49,6 +50,7 @@ final class Brush {
         this.camera = camera.getPosition();
         this.right = new Vec3(camera.getLeftVector()).reverse();
         this.up = new Vec3(camera.getUpVector());
+        this.look = new Vec3(camera.getLookVector());
         this.partialTick = partialTick;
     }
 
@@ -96,6 +98,13 @@ final class Brush {
 
     private void quad(Ink ink, int frame, Vec3 center, Vec3 right, Vec3 up) {
         quad(ink, frame, center.subtract(right).add(up), center.add(right).add(up), center.add(right).subtract(up), center.subtract(right).subtract(up), color);
+    }
+
+    /** Teinte tout l'écran, sauf les attaques et l'interface : le monde s'assombrit ou s'éclaire. */
+    void veil(int rgb, double alpha) {
+        if (alpha > 0) {
+            bright().color(rgb, alpha).quad(Ink.VEIL, 0, camera.add(look.scale(0.2)), right, up);
+        }
     }
 
     /** Une image tournée vers la caméra. */

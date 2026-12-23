@@ -32,7 +32,9 @@ final class TeaseAttack extends Attack {
         /** Camaraderie : il sautille gentiment, des cœurs et des étoiles volent vers la cible, qui se radoucit. */
         PLAY_NICE,
         /** À la Queue : une grande main d'ombre appuie sur la tête de la cible, qui passera la dernière. */
-        QUASH
+        QUASH,
+        /** Après Vous : il s'incline, une lumière dorée passe à la cible, qui jouera juste après lui. */
+        AFTER_YOU
     }
 
     private final Style style;
@@ -73,6 +75,14 @@ final class TeaseAttack extends Attack {
                     // Il sautille gentiment
                     Nudge.move(attacker, new Vec3(0, 0.15 * breath * Math.abs(Math.sin((time - 0.2) * 10)) * acting, 0));
                     Nudge.turn(attacker, 15 * Math.sin((time - 0.2) * 5) * acting);
+                }
+                case AFTER_YOU -> {
+                    // Il s'incline et montre le chemin
+                    Nudge.tilt(attacker, side.reverse(), 24 * acting);
+                    if (time > charge * 0.6F && time < reach()) {
+                        Vec3 at = mouth().lerp(body(target, 0.5), between(0, ease((time - charge * 0.6) / (reach() - charge * 0.6))));
+                        add(Bit.sprite(Ink.SPARK, at.add(0, 0.25 * power, 0), 14, random).speed(anywhere(0).scale(0.02)).color(random.nextBoolean() ? 0xFFE070 : 0xFFFFFF, 1).size(0.34 * breath, 0.1));
+                    }
                 }
                 case TEARFUL_LOOK -> {
                     // Des larmes coulent de ses yeux
@@ -119,7 +129,7 @@ final class TeaseAttack extends Attack {
                     case CHARM, BABY_DOLL_EYES, CAPTIVATE, SWEET_KISS, PLAY_NICE -> 0xFF90C8;
                     case SPITE, QUASH -> 0x8050D0;
                     case TEARFUL_LOOK -> 0x80C0FF;
-                    case ENCORE -> 0xFFE070;
+                    case ENCORE, AFTER_YOU -> 0xFFE070;
                 }, 1.1 * power);
             }
         }
@@ -146,6 +156,11 @@ final class TeaseAttack extends Attack {
                 }
             }
             case TEARFUL_LOOK -> add(Bit.sprite(Ink.SPARK, spot, 12, random).speed(new Vec3(0, -0.07, 0)).color(0x80B0FF, 1).size(0.28 * power, 0.1));
+            case AFTER_YOU -> {
+                // Elle bondit, prête à jouer
+                Nudge.move(target, new Vec3(0, 0.3 * power * Math.abs(Math.sin((time - reach()) * 8)) * pulse(time, reach(), 0.05, end() - 0.2, 0.2), 0));
+                add(Bit.sprite(Ink.SPARK, body(target, 0).add(Math.cos(angle) * far * 1.3, 0.1, Math.sin(angle) * far * 1.3), 14, random).speed(new Vec3(0, 0.09, 0)).color(0xFFE070, 1).size(0.3 * power, 0.1));
+            }
             case QUASH -> {
                 // Écrasée par la main, elle attend son tour
                 double squash = pulse(time, reach(), 0.08, end() - 0.35, 0.2);
@@ -184,6 +199,13 @@ final class TeaseAttack extends Attack {
             }
             case SPITE -> torment(brush, time);
             case QUASH -> quash(brush, time);
+            case AFTER_YOU -> {
+                double lit = hit ? pulse(time, reach(), 0.12, end(), 0.3) : 0;
+                for (int i = 0; lit > 0 && i < 3; i++) {
+                    double rise = (time * 1.6 + i / 3.0) % 1;
+                    brush.bright().color(0xFFD850, 0.9 * lit * (1 - rise)).band(Ink.BEAM, body(target, 0).add(0, rise * target.getBbHeight() * 1.2, 0), girth(target), girth(target), 0.15 * power, 5, time * 2);
+                }
+            }
             case TEARFUL_LOOK -> tears(brush, time);
             case ENCORE -> encore(brush, time);
             case SWAGGER -> {

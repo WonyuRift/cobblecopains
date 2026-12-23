@@ -26,7 +26,15 @@ final class BoostAttack extends Attack {
         /** Le premier tour de Hantise : il s'enfonce dans son ombre et disparaît. */
         PHANTOM_CHARGE(0x9070D0),
         /** Tunnel, premier tour : il s'enfonce dans le sol en tournant sur lui-même. */
-        DIG_CHARGE(0xC8A070);
+        DIG_CHARGE(0xC8A070),
+        /** Vol, premier tour : il s'envole très haut. */
+        FLY_CHARGE(0xD8F4FF),
+        /** Piqué, premier tour : une lumière l'enveloppe. */
+        SKY_CHARGE(0xFFE8B0),
+        /** Chargeur : l'électricité s'accumule sur lui. */
+        CHARGE(0xFFE040),
+        /** Magné-Contrôle : des lignes d'aimant, rouges et bleues, l'entourent. */
+        MAGNETIC_FLUX(0xA0C8FF);
 
         private final int tint;
 
@@ -48,7 +56,7 @@ final class BoostAttack extends Attack {
 
     @Override
     protected float end() {
-        return charge + (style == Style.BOUNCE_CHARGE ? JUMP + 0.4F : SHOW);
+        return charge + (style == Style.BOUNCE_CHARGE || style == Style.FLY_CHARGE ? JUMP + 0.4F : SHOW);
     }
 
     private double shown(float time) {
@@ -97,7 +105,7 @@ final class BoostAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, top.add(away), 14, random).speed(away.scale(-1 / 14.5)).color(i == 0 ? 0xFFFFFF : style.tint, 1).size(0.4 * breath, 0.14 * breath));
                 }
             }
-            case FOCUS_ENERGY -> {
+            case FOCUS_ENERGY, SKY_CHARGE -> {
                 // L'énergie converge vers lui
                 Vec3 away = anywhere(-0.4).scale(between(1.2, 2.2) * breath);
                 add(Bit.sprite(Ink.SPARK, body(attacker, 0.5).add(away), 10, random).speed(away.scale(-1 / 10.5)).color(style.tint, 1).size(0.4 * breath, 0.12));
@@ -125,7 +133,24 @@ final class BoostAttack extends Attack {
                 add(Bit.sprite(Ink.SPARK, around.add(0, 0.05, 0), 14, random).speed(around.subtract(feet).scale(-0.05).add(0, 0.06, 0)).color(style.tint, 1).size(0.4 * breath, 0.12));
                 Shake.at(feet, 0.15 * hold);
             }
-            case BOUNCE_CHARGE -> bounce(time, feet, far);
+            case BOUNCE_CHARGE, FLY_CHARGE -> {
+                bounce(time, feet, far);
+                if (style == Style.FLY_CHARGE && time > charge && random.nextInt(2) == 0) {
+                    add(Bit.flat(Ink.FEATHER, shownUp().add(anywhere(-1).scale(far * 0.6)), 30, random).speed(anywhere(0).scale(0.03)).fall(0.004, 0.94).lit().size(0.28 * breath, 0.24 * breath));
+                }
+            }
+            case CHARGE, MAGNETIC_FLUX -> {
+                boolean magnet = style == Style.MAGNETIC_FLUX;
+                if (random.nextInt(2) == 0) {
+                    Vec3 away = anywhere(-0.3).scale(between(1, 1.8) * breath);
+                    add(Bit.sprite(Ink.SPARK, body(attacker, 0.5).add(away), 9, random).speed(away.scale(-1 / 9.5)).color(magnet ? (random.nextBoolean() ? 0xFF7068 : 0x68A8FF) : Zap.YELLOW, 1).size(0.32 * breath, 0.1));
+                }
+                if (!started && time > charge) {
+                    started = true;
+                    burst(body(attacker, 0.5), style.tint, 1.2 * breath);
+                    Shake.at(feet, 0.4);
+                }
+            }
             case PHANTOM_CHARGE -> {
                 // Il s'enfonce dans son ombre, puis l'ombre s'efface
                 double hidden = ease((time - charge + 0.3) / 0.35);
@@ -227,7 +252,7 @@ final class BoostAttack extends Attack {
                 brush.color(0xFFFFFF, 1).sprite(Ink.GLOW, 0, front, 0.9 * size, 0);
                 brush.color(style.tint, 1).sprite(Ink.FLASH, 0, front, 1.5 * size, time * 1.5F);
             }
-            case FOCUS_ENERGY -> {
+            case FOCUS_ENERGY, SKY_CHARGE -> {
                 aura(brush, style.tint, shown, time);
                 Vec3 face = brush.closer(shown(attacker, 0.85, brush), 0.5 * breath);
                 double glint = pulse(time, charge - 0.1, 0.08, charge + 0.35, 0.2);
@@ -260,7 +285,7 @@ final class BoostAttack extends Attack {
                     brush.color(style.tint, 0.85 * shown * (1 - fall)).band(Ink.BEAM, feet.add(0, 0.05, 0), far * (0.6 + 1.2 * fall), far * (0.6 + 1.2 * fall), 0.14 * breath, 6, time);
                 }
             }
-            case BOUNCE_CHARGE -> {
+            case BOUNCE_CHARGE, FLY_CHARGE -> {
                 double done = jumped(time);
                 for (int i = 0; i < 3; i++) {
                     double ring = (time - charge - i * 0.07) / 0.35;
@@ -280,6 +305,31 @@ final class BoostAttack extends Attack {
                     }
                 }
             }
+            case CHARGE -> {
+                aura(brush, style.tint, shown, time);
+                brush.bright().color(style.tint, 0.5 * shown).sprite(Ink.GLOW, 0, middle, far * 3 * (0.7 + 0.3 * shown), 0);
+                Zap.crackle(brush, middle, far * 1.1, 5, 0.06 * breath, shown, Zap.YELLOW, Zap.flicker(time, 4));
+                Zap.ring(brush, feet.add(0, 0.1, 0), far * (1.5 - 0.5 * shown), 0.05 * breath, shown, Zap.YELLOW, Zap.flicker(time, 12));
+            }
+            case MAGNETIC_FLUX -> {
+                // Les lignes d'un aimant : elles sortent en haut et rentrent en bas
+                double size = (attacker.getBbHeight() * 0.8 + 0.5 * breath) * shown;
+                for (int k = 0; k < 8; k++) {
+                    double angle = k * Math.PI / 4 + time * 1.2;
+                    Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
+                    Vec3[] path = new Vec3[15];
+                    double[] wide = new double[15];
+                    for (int i = 0; i < 15; i++) {
+                        double turn = Math.PI * (0.06 + 0.88 * i / 14);
+                        double reach = size * 1.5 * Math.sin(turn) * Math.sin(turn);
+                        path[i] = middle.add(out.scale(reach * Math.sin(turn) + far * 0.25)).add(0, reach * Math.cos(turn) * 1.3, 0);
+                        wide[i] = 0.035 * breath * shown;
+                    }
+                    brush.bright().color(k % 2 == 0 ? 0xFF6058 : 0x58A0FF, 1).tube(Ink.BEAM_CORE, path, wide, 5, 1, -time * 5);
+                }
+                brush.color(style.tint, 0.4 * shown).sprite(Ink.GLOW, 0, middle, far * 3, 0);
+                Zap.crackle(brush, middle, far, 2, 0.04 * breath, shown, 0xB0D0FF, Zap.flicker(time, 6));
+            }
             case SKULL_CHARGE -> {
                 Vec3 head = shown(attacker, 0.75, brush).add(forward.scale(attacker.getBbWidth() * 0.45));
                 Vec3 front = brush.closer(head, 0.5 * breath);
@@ -292,6 +342,11 @@ final class BoostAttack extends Attack {
                 }
             }
         }
+    }
+
+    /** Vol : son milieu, là où il est en ce moment. */
+    private Vec3 shownUp() {
+        return attacker.position().add(0, attacker.getBbHeight() * 0.5, 0);
     }
 
     /** De combien il est monté pendant le saut de Rebond, de 0 à 1. */
@@ -307,7 +362,7 @@ final class BoostAttack extends Attack {
         // Il s'étire en montant et en descendant, et s'écrase en se ramassant
         double stretch = flying ? Math.abs(1 - 2 * done) : 0;
         Nudge.swell(attacker, 0.15 * crouch - 0.08 * stretch, -0.22 * crouch + 0.2 * stretch);
-        Nudge.move(attacker, new Vec3(0, (3.5 + 1.5 * breath) * 4 * done * (1 - done), 0));
+        Nudge.move(attacker, new Vec3(0, (3.5 + 1.5 * breath + (style == Style.FLY_CHARGE ? 1.5 : 0)) * 4 * done * (1 - done), 0));
         if (!started && time > charge) {
             started = true;
             dust(feet, far, 12);

@@ -107,6 +107,10 @@ public final class BattleCamera {
     /** Début de l'attaque en cours, ou 0. */
     private static long attackStart;
 
+    /** Jusqu'où l'attaque en cours monte dans le ciel, en blocs au-dessus du sol, et jusqu'à quand. */
+    private static double sky;
+    private static long skyUntil;
+
     /** Ce que le joueur a changé à la souris. */
     private static double turn;
     private static double tilt;
@@ -184,6 +188,16 @@ public final class BattleCamera {
         }
     }
 
+    /** Une attaque vient du ciel : la caméra recule et montre jusqu'à cette hauteur. À rappeler à chaque tick. */
+    public static void showSky(double height) {
+        sky = height;
+        skyUntil = Util.getMillis() + 200;
+    }
+
+    private static double sky() {
+        return Util.getMillis() < skyUntil ? sky : 0;
+    }
+
     /** Le nom que Cobblemon écrit dans ses messages : « Dracaufeu de Wonyu », ou « Dracaufeu » s'il est sauvage. */
     private static String nameOf(ClientBattleActor actor, ClientBattlePokemon pokemon) {
         return actor.getType() == ActorType.WILD ? pokemon.getDisplayName().getString()
@@ -233,7 +247,7 @@ public final class BattleCamera {
         double up = Math.toRadians(Math.clamp(angle + tilt, -10, 80));
         Vec3 flat = new Vec3(offset.x, 0, offset.z).normalize().yRot((float) Math.toRadians(turn + sway));
         // Plus haut il monte, plus la caméra recule pour garder les deux camps
-        double distance = offset.length() * zoom + 0.5 * (mine.rise + theirs.rise);
+        double distance = offset.length() * zoom + 0.5 * (mine.rise + theirs.rise) + 0.15 * sky();
         return framed(middle.add(flat.scale(Math.cos(up) * distance)).add(0, Math.sin(up) * distance, 0));
     }
 
@@ -253,9 +267,10 @@ public final class BattleCamera {
     /** Les deux camps de profil, pour voir l'attaque partir et toucher. */
     private static Shot wide(double s, double seconds) {
         Vec3 forward = direction(mine, theirs);
-        double distance = 2.5 + 0.55 * mine.feet.distanceTo(theirs.feet) + 0.9 * (mine.size() + theirs.size()) + 0.7 * (mine.rise + theirs.rise);
+        double distance = 2.5 + 0.55 * mine.feet.distanceTo(theirs.feet) + 0.9 * (mine.size() + theirs.size()) + 0.7 * (mine.rise + theirs.rise) + 0.35 * sky();
         Vec3 offset = right(forward).scale(s * distance).yRot((float) Math.toRadians(2 * seconds));
-        return framed(middle().add(offset).add(0, 0.5 + 0.2 * distance, 0));
+        // Sous l'orage, elle filme de plus bas
+        return framed(middle().add(offset).add(0, 0.5 + (sky() > 0 ? 0.1 : 0.2) * distance, 0));
     }
 
     private static Vec3 middle() {
@@ -265,7 +280,7 @@ public final class BattleCamera {
     /** Regarde juste entre les deux camps, pour qu'ils soient à la même distance du centre de l'image. */
     private static Shot framed(Vec3 eye) {
         Vec3 look = mine.at(0.5).subtract(eye).normalize().add(theirs.at(0.5).subtract(eye).normalize());
-        return new Shot(mine.at(0.9), eye, look.lengthSqr() < 0.01 ? middle() : eye.add(look.normalize().scale(eye.distanceTo(middle()))));
+        return new Shot(mine.at(0.9), eye, (look.lengthSqr() < 0.01 ? middle() : eye.add(look.normalize().scale(eye.distanceTo(middle())))).add(0, 0.12 * sky(), 0));
     }
 
     private static Vec3 direction(Team from, Team to) {

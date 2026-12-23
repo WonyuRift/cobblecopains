@@ -2,9 +2,10 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Plaquage, Rebond, Tacle Feu et Tacle Lourd : l'attaquant saute très haut et retombe de tout son poids sur la cible. */
+/** Plaquage, Rebond, Tacle Feu, Tacle Lourd, Vol et Draco-Ascension : l'attaquant saute très haut et retombe de tout son poids sur la cible. */
 final class SlamAttack extends RushAttack {
     private static final float STAY = 0.22F;
+    private static final int GREEN = 0x40E890;
 
     enum Style {
         BODY_SLAM,
@@ -13,7 +14,11 @@ final class SlamAttack extends RushAttack {
         /** Tacle Feu : il retombe en flammes, et le sol brûle. */
         HEAT_CRASH,
         /** Tacle Lourd : il retombe comme une enclume, le sol se fend. */
-        HEAVY_SLAM
+        HEAVY_SLAM,
+        /** Vol : il fond sur la cible du haut du ciel, dans un nuage de plumes. */
+        FLY,
+        /** Draco-Ascension : il monte très haut, puis tombe comme une comète verte. */
+        DRAGON_ASCENT
     }
 
     private final double height;
@@ -24,10 +29,15 @@ final class SlamAttack extends RushAttack {
         super(setup, STAY);
         this.style = style;
         this.bounce = style == Style.BOUNCE;
-        this.height = bounce ? 2.2 * breath + 1.6 + target.getBbHeight() * 0.5 : (style == Style.HEAT_CRASH ? 1.4 : style == Style.HEAVY_SLAM ? 1.3 : 1) * (breath + target.getBbHeight() * 0.4);
+        this.height = style == Style.FLY || style == Style.DRAGON_ASCENT ? 2.6 * breath + 2 + target.getBbHeight() * 0.5 : bounce ? 2.2 * breath + 1.6 + target.getBbHeight() * 0.5 : (style == Style.HEAT_CRASH ? 1.4 : style == Style.HEAVY_SLAM ? 1.3 : 1) * (breath + target.getBbHeight() * 0.4);
         if (hit) {
             lift(target.getBbHeight() * 0.6);
         }
+    }
+
+    /** Il pique la tête la première. */
+    private boolean diving() {
+        return style == Style.FLY || style == Style.DRAGON_ASCENT;
     }
 
     @Override
@@ -43,7 +53,12 @@ final class SlamAttack extends RushAttack {
             double done = (time - charge) / travel;
             double up = pulse(time, charge, travel * 0.3, charge + travel * 0.6, travel * 0.3);
             double flat = ease(done * 2 - 1) * (1 - ease((time - strike() - STAY * 0.6) / 0.3));
-            Nudge.tilt(attacker, side.reverse(), 35 * flat - 30 * up);
+            Nudge.tilt(attacker, side.reverse(), (diving() ? 70 : 35) * flat - 30 * up);
+        }
+        if (diving() && time > charge && time < strike() && random.nextInt(2) == 0) {
+            Vec3 spot = placed(time, 0.5).add(anywhere(-1).scale(bulk * 0.5));
+            add(style == Style.FLY ? Bit.flat(Ink.FEATHER, spot, 26, random).speed(anywhere(0).scale(0.03)).fall(0.004, 0.94).lit().size(0.3 * breath, 0.24 * breath)
+                    : Bit.sprite(Ink.SPARK, spot, 16, random).speed(anywhere(0).scale(0.04)).color(random.nextBoolean() ? GREEN : 0xFFE070, 1).size(0.4 * breath, 0.1));
         }
         if (style == Style.HEAT_CRASH && time > 0.2F && time < strike()) {
             // Le feu monte autour de lui, puis le suit dans sa chute
@@ -70,6 +85,25 @@ final class SlamAttack extends RushAttack {
             dust(ground, 1.3 * power + bulk * 0.3, 12);
             return;
         }
+        if (diving()) {
+            boolean dragon = style == Style.DRAGON_ASCENT;
+            if (hit) {
+                impact(dragon ? Look.DRAGON : Look.WIND, body(target, 0.8), dragon ? 2.4 : 1.8);
+                burst(body(target, 0.6), dragon ? GREEN : 0xE8F8FF, (dragon ? 1.6 : 1) * power);
+            }
+            Shake.at(ground, dragon ? 1.5 : 1);
+            dust(ground, 1.2 * power + bulk * 0.3, 14);
+            for (int i = 0; !dragon && i < 10; i++) {
+                add(Bit.flat(Ink.FEATHER, at, random.nextInt(24, 38), random).speed(anywhere(0.1).scale(between(0.08, 0.18) * power)).fall(0.006, 0.93).lit().size(0.32 * power, 0.26 * power));
+            }
+            if (dragon) {
+                add(new Mark(level, Ink.CRACK, null, ground, (hit ? target.getBbWidth() * 0.6 : 0.3) + 1.1 * power, 4, 90));
+                for (int i = 0; i < 14; i++) {
+                    add(Bit.sprite(Ink.SPARK, at, random.nextInt(12, 22), random).speed(anywhere(0).scale(between(0.12, 0.28) * power)).fall(0.005, 0.9).color(i % 3 == 0 ? 0xFFE070 : GREEN, 1).size(0.45 * power, 0.1));
+                }
+            }
+            return;
+        }
         if (style == Style.HEAVY_SLAM) {
             if (hit) {
                 impact(Look.STEEL, body(target, 0.8), 2.3);
@@ -94,6 +128,11 @@ final class SlamAttack extends RushAttack {
         double falling = pulse(time, charge + travel * 0.45, travel * 0.2, strike() + 0.06, 0.08);
         boolean hot = style == Style.HEAT_CRASH;
         boolean heavy = style == Style.HEAVY_SLAM;
+        boolean dragon = style == Style.DRAGON_ASCENT;
+        if (dragon) {
+            // Une aura d'émeraude, qui le suit comme une queue de comète
+            aura(brush, GREEN, pulse(time, 0.25, 0.3, strike() + 0.05, 0.1), time);
+        }
         if (hot) {
             aura(brush, 0xFF7A30, pulse(time, 0.25, 0.3, strike() + 0.05, 0.1), time);
         }
@@ -107,11 +146,11 @@ final class SlamAttack extends RushAttack {
             for (int i = 0; i < 5; i++) {
                 double angle = Math.PI * 2 * i / 5 + 0.4;
                 Vec3 head = back.add(Math.cos(angle) * bulk * 0.5, 0, Math.sin(angle) * bulk * 0.5);
-                brush.bright().color(hot ? 0xFFC060 : heavy ? 0xC8D8F0 : 0xFFFFFF, 0.9 * falling).streak(Ink.BEAM, head, head.add(0, (1.4 + 0.4 * (i % 2)) * breath * falling, 0), 0.16 * breath);
+                brush.bright().color(hot ? 0xFFC060 : dragon ? GREEN : heavy ? 0xC8D8F0 : 0xFFFFFF, 0.9 * falling).streak(Ink.BEAM, head, head.add(0, (1.4 + 0.4 * (i % 2)) * breath * falling, 0), 0.16 * breath);
             }
-            brush.color(0xFFFFFF, 0.7 * falling).band(hot ? Ink.FIRE_STREAM : Ink.WIND, back.add(0, -0.3 * attacker.getBbHeight(), 0), bulk * 0.75, bulk * 0.25, 1.5 * breath, 3, time * 3);
+            brush.color(dragon ? GREEN : 0xFFFFFF, 0.7 * falling).band(hot ? Ink.FIRE_STREAM : Ink.WIND, back.add(0, -0.3 * attacker.getBbHeight(), 0), bulk * 0.75, bulk * 0.25, 1.5 * breath, 3, time * 3);
         }
-        if (bounce) {
+        if (bounce || diving()) {
             // Il prend appui comme sur un ressort
             Vec3 feet = body(attacker, 0).add(0, 0.05, 0);
             for (int i = 0; i < 3; i++) {
@@ -128,7 +167,7 @@ final class SlamAttack extends RushAttack {
             double done = (time - strike() - i * 0.1) / 0.4;
             if (done > 0 && done < 1) {
                 double radius = bulk * 0.4 + (0.4 + 2 * ease(done)) * power;
-                brush.bright().color(hot ? 0xFFA040 : heavy ? 0xD8E4F4 : 0xFFF4DC, 1 - done).band(Ink.BEAM, ground, radius, radius * 1.08, 0.3 * power * (1 - done), 8, 0);
+                brush.bright().color(hot ? 0xFFA040 : dragon ? GREEN : heavy ? 0xD8E4F4 : 0xFFF4DC, 1 - done).band(Ink.BEAM, ground, radius, radius * 1.08, 0.3 * power * (1 - done), 8, 0);
             }
         }
     }

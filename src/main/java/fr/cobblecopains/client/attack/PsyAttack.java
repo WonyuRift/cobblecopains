@@ -19,6 +19,10 @@ final class PsyAttack extends Attack {
         FUTURE_SIGHT(0.9F),
         /** Zone Magique : une grande pièce de lumière enferme le combat. */
         MAGIC_ROOM(1.4F),
+        /** Distorsion : une pièce violette aux murs qui se tordent, les plus lents y passent devant. */
+        TRICK_ROOM(1.4F),
+        /** Échange Psy : ce qui le gênait part en bulles violettes sur la cible. */
+        PSYCHO_SHIFT(0.8F),
         /** Imitation : le visage de la cible vole jusqu'à lui. */
         ROLE_PLAY(0.8F),
         /** Passe-Passe : deux paquets lumineux se croisent. */
@@ -113,11 +117,19 @@ final class PsyAttack extends Attack {
                 Vec3 orb = sky(since);
                 add(Bit.sprite(Ink.SPARK, orb, 12, random).speed(anywhere(0).scale(0.03)).color(VIOLET, 1).size(0.3 * breath, 0.08));
             }
-            case MAGIC_ROOM -> {
+            case MAGIC_ROOM, TRICK_ROOM -> {
                 if (random.nextInt(2) == 0) {
                     Vec3 middle = room();
                     Vec3 spot = middle.add(between(-1, 1) * reach(), between(-0.4, 0), between(-1, 1) * reach());
-                    add(Bit.sprite(Ink.SPARK, new Vec3(spot.x, groundBelow(level, spot.add(0, 2, 0)) + 0.1, spot.z), 24, random).speed(new Vec3(0, 0.04, 0)).color(random.nextBoolean() ? 0x80D0FF : PINK, 1).size(0.3, 0.08));
+                    add(Bit.sprite(Ink.SPARK, new Vec3(spot.x, groundBelow(level, spot.add(0, 2, 0)) + 0.1, spot.z), 24, random).speed(new Vec3(0, 0.04, 0)).color(random.nextBoolean() ? roomTint() : PINK, 1).size(0.3, 0.08));
+                }
+            }
+            case PSYCHO_SHIFT -> {
+                if (hit) {
+                    shiver(0.02);
+                    if (random.nextInt(2) == 0) {
+                        add(Bit.sprite(Ink.BUBBLE, body(target, between(0.3, 1)).add(anywhere(-1).scale(girth(target) * 0.6)), 14, random).speed(new Vec3(0, 0.04, 0)).color(0xC070FF, 1).size(0.16 * power, 0.28 * power));
+                    }
                 }
             }
             case CONFUSION -> {
@@ -162,9 +174,15 @@ final class PsyAttack extends Attack {
                 }
             }
             case FUTURE_SIGHT -> burst(eyes(), VIOLET, 1.1 * breath);
-            case MAGIC_ROOM -> {
+            case MAGIC_ROOM, TRICK_ROOM -> {
                 Shake.at(room(), 0.4);
-                burst(room(), 0x80D0FF, 1.6);
+                burst(room(), roomTint(), 1.6);
+            }
+            case PSYCHO_SHIFT -> {
+                burst(spot(), 0xA040C0, (hit ? 1.1 : 0.6) * power);
+                if (hit) {
+                    knock(0.05);
+                }
             }
             case REFLECT_TYPE -> {
                 burst(body(attacker, 0.6), 0xFFFFFF, 1.2 * breath);
@@ -241,7 +259,8 @@ final class PsyAttack extends Attack {
             case PSYCHIC -> psychic(brush, time);
             case EXTRASENSORY -> eye(brush, time);
             case FUTURE_SIGHT -> future(brush, time);
-            case MAGIC_ROOM -> room(brush, time);
+            case MAGIC_ROOM, TRICK_ROOM -> room(brush, time);
+            case PSYCHO_SHIFT -> shift(brush, time);
             case ROLE_PLAY -> copy(brush, time);
             case REFLECT_TYPE -> reflect(brush, time);
             case SWITCHEROO, TRICK, POWER_SWAP, GUARD_SWAP, SKILL_SWAP -> swap(brush, time);
@@ -251,6 +270,28 @@ final class PsyAttack extends Attack {
             case PSYSTRIKE -> psystrike(brush, time);
             case DISABLE -> disable(brush, time);
             case TRANSFORM -> transform(brush, time);
+        }
+    }
+
+    private int roomTint() {
+        return style == Style.TRICK_ROOM ? 0xB070FF : 0x80D0FF;
+    }
+
+    /** Échange Psy : quatre bulles sombres passent de lui à la cible. */
+    private void shift(Brush brush, float time) {
+        Vec3 mine = shown(attacker, 0.6, brush);
+        Vec3 theirs = hit ? shown(target, 0.6, brush) : spot();
+        for (int i = 0; i < 4; i++) {
+            double done = (time - charge + 0.05 - i * 0.05) / travel;
+            if (done <= 0 || done >= 1) {
+                continue;
+            }
+            double angle = i * Math.PI / 2 + done * 6;
+            double wide = 0.45 * power * Math.sin(Math.PI * done);
+            Vec3 at = mine.lerp(theirs, ease(done)).add(side.scale(Math.cos(angle) * wide)).add(0, Math.sin(angle) * wide, 0);
+            brush.bright().color(0x9040C0, 0.7).sprite(Ink.GLOW, 0, at, 0.9 * power, 0);
+            brush.color(0x7030A0, 1).bubble(Ink.BEAM_CORE, at, 0.13 * power, 0.13 * power, 1, 2, time * 3);
+            brush.color(0xE0B0FF, 0.9).sprite(Ink.BUBBLE, 0, brush.closer(at, 0.2 * power), 0.4 * power, 0);
         }
     }
 
@@ -321,13 +362,27 @@ final class PsyAttack extends Attack {
         Vec3 bottom = new Vec3(middle.x, groundBelow(level, middle.add(0, 1, 0)) + 0.05, middle.z);
         Vec3[] corners = new Vec3[8];
         for (int i = 0; i < 8; i++) {
-            corners[i] = bottom.add((i & 1) == 0 ? -far : far, (i & 4) == 0 ? 0 : tall, (i & 2) == 0 ? -far : far);
+            // Distorsion : le haut tourne dans un sens, le bas dans l'autre
+            double twist = style == Style.TRICK_ROOM ? 0.3 * Math.sin((time - charge) * 2.4) * ((i & 4) == 0 ? 1 : -1) : 0;
+            corners[i] = bottom.add(new Vec3((i & 1) == 0 ? -far : far, (i & 4) == 0 ? 0 : tall, (i & 2) == 0 ? -far : far).yRot((float) twist));
         }
         int[][] edges = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
         for (int[] edge : edges) {
             Vec3[] path = {corners[edge[0]], corners[edge[1]]};
-            brush.bright().color(0xD8F0FF, 0.9 * shown).tube(Ink.BEAM_CORE, path, new double[]{0.03, 0.03}, 6, 1, time);
-            brush.color(0x80D0FF, 0.5 * shown).tube(Ink.HALO, path, new double[]{0.1, 0.1}, 6, 1, -time);
+            brush.bright().color(style == Style.TRICK_ROOM ? 0xE4B8FF : 0xD8F0FF, 0.9 * shown).tube(Ink.BEAM_CORE, path, new double[]{0.03, 0.03}, 6, 1, time);
+            brush.color(roomTint(), 0.5 * shown).tube(Ink.HALO, path, new double[]{0.1, 0.1}, 6, 1, -time);
+        }
+        if (style == Style.TRICK_ROOM) {
+            // Des carrés montent et descendent entre les murs
+            for (int k = 0; k < 3; k++) {
+                double part = 0.5 + 0.45 * Math.sin(time * 2.2 + k * 2.1);
+                int[] round = {0, 1, 3, 2, 0};
+                Vec3[] path = new Vec3[5];
+                for (int i = 0; i < 5; i++) {
+                    path[i] = corners[round[i]].lerp(corners[round[i] + 4], part);
+                }
+                brush.color(k == 1 ? PINK : 0xB070FF, 1).tube(Ink.BEAM_CORE, path, new double[]{0.02, 0.02, 0.02, 0.02, 0.02}, 5, 1, time);
+            }
         }
         brush.color(PINK, 0.5 * shown).band(Ink.RUNE, bottom, far * 0.7, far * 0.7, 0.4, 16, time * 2);
     }

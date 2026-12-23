@@ -76,7 +76,11 @@ final class PunchAttack extends RushAttack {
         /** Réveil Forcé : une grande gifle pour réveiller la cible. */
         WAKE_UP_SLAP(Look.FIGHT, 0xFFD0B0, Limb.HAND, Move.SIDE, 1, 0, 1.35, 1.6),
         /** Bluff : deux mains claquent devant le nez de la cible, qui sursaute. */
-        FAKE_OUT(Look.NORMAL, 0xFFE4C8, Limb.HAND, Move.SIDE, 2, 0.05F, 1.05, 1);
+        FAKE_OUT(Look.NORMAL, 0xFFE4C8, Limb.HAND, Move.SIDE, 2, 0.05F, 1.05, 1),
+        /** Casse-Brique : le tranchant de la main s'abat et brise tout, même un mur de lumière. */
+        BRICK_BREAK(Look.FIGHT, 0xFFB878, Limb.HAND, Move.DROP, 1, 0, 1.4, 1.6),
+        /** Coup Fulgurant : un coup de pied de foudre, la garde de la cible tombe. */
+        THUNDEROUS_KICK(Look.ELECTRIC, 0xFFD850, Limb.FOOT, Move.SWING, 1, 0, 1.45, 1.7);
 
         private final Look look;
         private final int tint;
@@ -289,6 +293,24 @@ final class PunchAttack extends RushAttack {
             case SKY_UPPERCUT -> {
                 for (int k = 0; k < 10; k++) {
                     add(smoke(Look.WIND, at.add(anywhere(-0.5).scale(0.4 * power)), 14).speed(new Vec3(0, between(0.12, 0.25), 0)).size(0.3 * power, 0.7 * power));
+                }
+            }
+            case BRICK_BREAK -> {
+                Shake.at(at, 1.2);
+                // Des briques volent
+                for (int k = 0; k < 16; k++) {
+                    add(Bit.cube(Ink.ROCK_CUBE, at, random.nextInt(20, 34), random).speed(anywhere(0).add(forward.scale(0.4)).scale(between(0.12, 0.26) * power)).fall(0.035, 0.97).floor(ground.y + 0.06).color(0xE88868, 1).lit().size(between(0.16, 0.32) * power, 0.08));
+                }
+                add(Bit.sprite(Ink.RING, at, 8, random).color(0xFFE0B0, 1).size(0.4 * power, 2.6 * power));
+            }
+            case THUNDEROUS_KICK -> {
+                Shake.at(at, 1.3);
+                burst(at, Zap.YELLOW, 1.5 * power);
+                for (int k = 0; k < 12; k++) {
+                    // Sa défense tombe
+                    double angle = between(0, Math.PI * 2);
+                    Vec3 spot = body(target, between(0.5, 1.1)).add(Math.cos(angle) * girth(target) * 0.9, 0, Math.sin(angle) * girth(target) * 0.9);
+                    add(Bit.sprite(Ink.SPARK, spot, random.nextInt(12, 20), random).speed(new Vec3(0, -0.06, 0)).color(0x80B0FF, 1).size(0.32 * power, 0.1));
                 }
             }
             case FORCE_PALM -> {
