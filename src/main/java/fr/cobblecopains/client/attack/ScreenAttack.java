@@ -9,15 +9,19 @@ final class ScreenAttack extends Attack {
     private static final int ROWS = 4;
 
     enum Style {
-        REFLECT(0x78B4FF, 0xE4F2FF),
-        LIGHT_SCREEN(0xFFD45A, 0xFFF8D8);
+        REFLECT(0x78B4FF, 0xE4F2FF, Ink.PANE),
+        LIGHT_SCREEN(0xFFD45A, 0xFFF8D8, Ink.PANE),
+        /** Prévention : un mur d'écailles qui se monte en un éclair. */
+        QUICK_GUARD(0xFFB45A, 0xFFF0D0, Ink.HEX);
 
         private final int tint;
         private final int shine;
+        private final Ink tile;
 
-        Style(int tint, int shine) {
+        Style(int tint, int shine, Ink tile) {
             this.tint = tint;
             this.shine = shine;
+            this.tile = tile;
         }
     }
 
@@ -98,7 +102,7 @@ final class ScreenAttack extends Attack {
                 // Un reflet le traverse
                 double light = Math.max(0, 1 - Math.abs(column + row - sweep) / 1.6);
                 double size = tile * 0.97 * grown;
-                brush.bright().color(style.tint, (0.8 + 0.2 * light) * gone).plate(Ink.PANE, at, out, size);
+                brush.bright().color(style.tint, (0.8 + 0.2 * light) * gone).plate(style.tile, at, out, size);
                 brush.color(style.tint, (style == Style.LIGHT_SCREEN ? 0.4 : 0.22) * gone).plate(Ink.HALO, at, out, size);
                 if (light > 0) {
                     brush.color(style.shine, 0.8 * light * gone).plate(Ink.HALO, at.add(out.scale(0.01)), out, size);

@@ -17,7 +17,11 @@ final class TackleAttack extends RushAttack {
         /** En zigzag, plus vite que l'œil. */
         QUICK_ATTACK(Look.NORMAL, Ink.WIND, 0xE4F6FF, 1.2),
         DOUBLE_EDGE(Look.NORMAL, Ink.WIND, 0xFFE9A8, 2),
-        FLAME_CHARGE(Look.FIRE, Ink.FIRE_STREAM, 0xFFFFFF, 1.3);
+        FLAME_CHARGE(Look.FIRE, Ink.FIRE_STREAM, 0xFFFFFF, 1.3),
+        /** Une ombre qui fond sur la cible. */
+        PURSUIT(Look.DARK, Ink.DARK_STREAM, 0xFFFFFF, 1.3),
+        /** Il monte, puis pique sur la cible, enveloppé d'un oiseau de flammes bleues. */
+        BRAVE_BIRD(Look.WIND, Ink.BEAM, 0x8CD0FF, 2.1);
 
         private final Look look;
         /** Ce qui enveloppe l'attaquant. */
@@ -47,6 +51,9 @@ final class TackleAttack extends RushAttack {
     @Override
     protected Vec3 path(Vec3 from, Vec3 to, double done) {
         Vec3 straight = super.path(from, to, done);
+        if (style == Style.BRAVE_BIRD) {
+            return straight.add(0, 1.5 * breath * Math.sin(Math.PI * Math.min(1, done * 1.3)), 0);
+        }
         return style != Style.QUICK_ATTACK ? straight
                 : straight.add(side.scale(Math.sin(done * Math.PI * 3) * (1 - done * 0.7) * (0.5 + 0.5 * bulk)));
     }
@@ -97,7 +104,7 @@ final class TackleAttack extends RushAttack {
         if (style == Style.FLARE_BLITZ) {
             fires(Ink.FLAME, ground, target.getBbWidth() * 0.6 + 0.5 * power, 12);
         }
-        if (style == Style.DOUBLE_EDGE) {
+        if (style == Style.DOUBLE_EDGE || style == Style.BRAVE_BIRD) {
             // Il se blesse aussi
             for (int i = 0; i < 10; i++) {
                 add(Bit.sprite(Ink.SPARK, middle(), 12, random).speed(anywhere(-0.2).scale(between(0.1, 0.22) * breath)).fall(0.01, 0.9).color(0xFFD870, 1).size(0.4 * breath, 0.1));
@@ -148,8 +155,11 @@ final class TackleAttack extends RushAttack {
         }
         if (element()) {
             brush.bright().color(style.look.glow, 0.3 * shown).sprite(Ink.GLOW, 0, center, bulk * 3.2, 0);
-            brush.color(0xFFFFFF, 0.5 * shown).tube(style.jacket, path, inside, 12, 2, time * 6, 2, time);
-            brush.color(0xFFFFFF, 0.7 * shown).tube(style.jacket, path, outside, 12, 3, time * 8, 2, -time);
+            brush.color(style.tint, 0.5 * shown).tube(style.jacket, path, inside, 12, 2, time * 6, 2, time);
+            brush.color(style.tint, 0.7 * shown).tube(style.jacket, path, outside, 12, 3, time * 8, 2, -time);
+            if (style == Style.BRAVE_BIRD) {
+                wings(brush, center, shown, time);
+            }
         } else {
             brush.bright().color(style.tint, Math.min(1, 0.45 + 0.3 * style.force) * shown).tube(style.jacket, path, outside, 12, 1.6, time * 7, 2, time * 1.5);
         }
@@ -159,6 +169,18 @@ final class TackleAttack extends RushAttack {
         if (style == Style.SKULL_BASH || style == Style.DOUBLE_EDGE) {
             brush.bright().color(style == Style.SKULL_BASH ? 0xE8F6FF : 0xFFF0C0, 0.9 * shown).sprite(Ink.FLASH, 0, nose, 1.1 * breath, time * 6);
         }
+    }
+
+    /** Rapace : deux ailes de flammes bleues, rabattues en arrière. */
+    private void wings(Brush brush, Vec3 center, double shown, float time) {
+        for (int way = -1; way <= 1; way += 2) {
+            for (int k = 0; k < 5; k++) {
+                Vec3 base = center.add(side.scale(way * (bulk * 0.3 + 0.32 * k * breath))).subtract(forward.scale(0.18 * k * breath)).add(0, 0.08 * k * breath, 0);
+                Vec3 tip = base.add(0, (0.8 - 0.1 * k) * breath * shown, 0).subtract(forward.scale(0.35 * breath));
+                brush.bright().color(style.tint, 0.9 * shown).crossed(Ink.AURA, (int) (time * 16) + k, base, tip, (0.65 - 0.06 * k) * breath, k);
+            }
+        }
+        brush.color(style.tint, 0.4 * shown).sprite(Ink.GLOW, 0, center, bulk * 3.4, 0);
     }
 
     /** Vive-Attaque : des traits de lumière suivent le zigzag, l'attaquant est déjà plus loin. */

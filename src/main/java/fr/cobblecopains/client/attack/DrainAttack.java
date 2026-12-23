@@ -2,17 +2,37 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Giga-Sangsue : l'énergie de la cible s'échappe en torsade et revient soigner l'attaquant. */
+/** Vole-Vie, Méga-Sangsue et Giga-Sangsue : l'énergie de la cible s'échappe et revient soigner l'attaquant. */
 final class DrainAttack extends Attack {
-    private static final float DURATION = 1.4F;
-    private static final int STRANDS = 4;
     private static final int GREEN = 0x9CF070;
+
+    enum Style {
+        /** Seulement des boules d'énergie, sans torsade. */
+        ABSORB(0, 6, 0.9F, 0.75),
+        MEGA_DRAIN(2, 7, 1.1F, 0.9),
+        GIGA_DRAIN(4, 8, 1.4F, 1);
+
+        private final int strands;
+        private final int orbs;
+        private final float duration;
+        private final double size;
+
+        Style(int strands, int orbs, float duration, double size) {
+            this.strands = strands;
+            this.orbs = orbs;
+            this.duration = duration;
+            this.size = size;
+        }
+    }
+
+    private final Style style;
 
     private boolean caught;
     private boolean healed;
 
-    DrainAttack(Setup setup) {
+    DrainAttack(Setup setup, Style style) {
         super(setup);
+        this.style = style;
     }
 
     /** Quand l'énergie commence à sortir. Si l'attaque rate, il n'y a presque rien à prendre. */
@@ -22,7 +42,7 @@ final class DrainAttack extends Attack {
 
     @Override
     protected float end() {
-        return start() + (hit ? DURATION : 0.5F);
+        return start() + (hit ? style.duration : 0.5F);
     }
 
     private Vec3 source() {
@@ -75,7 +95,7 @@ final class DrainAttack extends Attack {
         Vec3 source = source();
         double shown = pulse(time, start(), 0.15, end(), 0.25);
         if (hit) {
-            double around = girth(target) * (1.15 - 0.25 * (time - start()) / DURATION);
+            double around = girth(target) * (1.15 - 0.25 * (time - start()) / style.duration);
             brush.color(GREEN, 0.28 * shown).bubble(Ink.HALO, source, around, target.getBbHeight() * 0.6 + 0.2, 1, 3, time);
             brush.color(GREEN, 0.4 * ease((time - start() - 0.35) / 0.3) * shown).sprite(Ink.GLOW, 0, home, girth(attacker) * 3, 0);
         }
@@ -86,35 +106,36 @@ final class DrainAttack extends Attack {
             return;
         }
         int steps = 24;
-        for (int strand = 0; strand < STRANDS; strand++) {
+        double size = style.size * power;
+        for (int strand = 0; strand < style.strands; strand++) {
             Vec3[] path = new Vec3[steps + 1];
             double[] thin = new double[steps + 1];
             double[] wide = new double[steps + 1];
             for (int i = 0; i <= steps; i++) {
                 double part = tail + (head - tail) * i / steps;
                 path[i] = strand(source, home, strand, part, time);
-                thin[i] = (0.05 + 0.02 * Math.sin(part * 20 + time * 20)) * power * Math.min(1, (steps - i + 0.5) / 4);
+                thin[i] = (0.05 + 0.02 * Math.sin(part * 20 + time * 20)) * size * Math.min(1, (steps - i + 0.5) / 4);
                 wide[i] = thin[i] * 2.4;
             }
             brush.bright().color(strand % 2 == 0 ? GREEN : 0xE4FFB8, 1).tube(Ink.BEAM_CORE, path, thin, 6, 1.4, -time * 5);
             brush.color(GREEN, 0.55 * shown).tube(Ink.HALO, path, wide, 6, 2, -time * 6);
         }
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < style.orbs; i++) {
             // Des boules d'énergie glissent le long des brins
-            double part = (time * 1.1 + i / 8.0) % 1;
+            double part = (time * 1.1 + (double) i / style.orbs) % 1;
             if (part > tail && part < head) {
                 Vec3 at = strand(source, home, i, part, time);
-                double size = (0.16 + 0.05 * (i % 3)) * power * Math.min(1, (1 - part) * 5);
-                brush.color(GREEN, 0.7).sprite(Ink.GLOW, 0, at, size * 5, 0);
-                brush.color(0xB8FF80, 1).bubble(Ink.BEAM_CORE, at, size, size, 1, 2, time * 2);
+                double orb = (0.16 + 0.05 * (i % 3)) * size * Math.min(1, (1 - part) * 5);
+                brush.color(GREEN, 0.7).sprite(Ink.GLOW, 0, at, orb * 5, 0);
+                brush.color(0xB8FF80, 1).bubble(Ink.BEAM_CORE, at, orb, orb, 1, 2, time * 2);
             }
         }
     }
 
     /** Un point d'un brin, de la cible (0) à l'attaquant (1). */
     private Vec3 strand(Vec3 from, Vec3 to, int strand, double part, float time) {
-        double angle = Math.PI * 2 * strand / STRANDS + part * 7 - time * 5;
-        double far = 0.5 * power * Math.sin(Math.PI * part) + 0.15 * power * (1 - part);
+        double angle = Math.PI * 2 * strand / Math.max(3, style.strands) + part * 7 - time * 5;
+        double far = (0.5 * Math.sin(Math.PI * part) + 0.15 * (1 - part)) * style.size * power;
         return from.lerp(to, part).add(side.scale(Math.cos(angle) * far)).add(0, Math.sin(angle) * far, 0);
     }
 }

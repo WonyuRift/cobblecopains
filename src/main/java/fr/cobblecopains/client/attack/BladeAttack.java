@@ -12,7 +12,9 @@ final class BladeAttack extends VolleyAttack {
         RAZOR_LEAF(Look.GRASS, 11, 0.055F, 0.62, 0.02, 0.16),
         MAGICAL_LEAF(Look.MAGIC, 10, 0.06F, 0.6, 0.2, 0.42),
         SWIFT(Look.STAR, 12, 0.05F, 0.7, 0.1, 0.36),
-        AIR_SLASH(Look.WIND, 3, 0.17F, 1.9, 0.04, 0.04);
+        AIR_SLASH(Look.WIND, 3, 0.17F, 1.9, 0.04, 0.04),
+        /** Une poignée de feuilles lancée en cloche. */
+        LEAFAGE(Look.GRASS, 7, 0.06F, 0.75, 0.02, 0.12);
 
         private final Look look;
         private final int shots;
@@ -45,7 +47,7 @@ final class BladeAttack extends VolleyAttack {
 
     private int tint(int index) {
         return switch (style) {
-            case RAZOR_LEAF -> 0xC8F58A;
+            case RAZOR_LEAF, LEAFAGE -> 0xC8F58A;
             case SWIFT -> 0xFFE05A;
             case AIR_SLASH -> 0xBCE8FF;
             case MAGICAL_LEAF -> RAINBOW[index % RAINBOW.length];
@@ -81,6 +83,7 @@ final class BladeAttack extends VolleyAttack {
         double arch = switch (style) {
             case AIR_SLASH -> 0.02;
             case RAZOR_LEAF -> between(0, 0.1);
+            case LEAFAGE -> between(0.25, 0.4);
             // Elles s'écartent, puis reviennent sur la cible : on ne peut pas les éviter
             case MAGICAL_LEAF, SWIFT -> between(-0.05, 0.32);
         };
@@ -117,7 +120,7 @@ final class BladeAttack extends VolleyAttack {
         int tint = tint(shot.index);
         float turn = time * 26 + shot.index;
         switch (style) {
-            case RAZOR_LEAF -> leaf(brush.litAt(at).color(0xFFFFFF, 1), Ink.LEAF, at, size, turn);
+            case RAZOR_LEAF, LEAFAGE -> leaf(brush.litAt(at).color(0xFFFFFF, 1), Ink.LEAF, at, size, turn);
             case MAGICAL_LEAF -> leaf(brush.bright().color(tint, 1), Ink.MAGIC_LEAF, at, size, turn);
             case SWIFT -> brush.bright().color(0xFFFFFF, 1).sprite(Ink.STAR, 0, at, size, time * 16 + shot.index);
             case AIR_SLASH -> {

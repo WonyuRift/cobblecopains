@@ -2,15 +2,19 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Plaquage : l'attaquant saute très haut et retombe de tout son poids sur la cible. */
+/** Plaquage et Rebond : l'attaquant saute très haut et retombe de tout son poids sur la cible. */
 final class SlamAttack extends RushAttack {
     private static final float STAY = 0.22F;
 
     private final double height;
 
-    SlamAttack(Setup setup) {
+    /** Rebond : il redescend du ciel, où il a sauté au tour d'avant. */
+    private final boolean bounce;
+
+    SlamAttack(Setup setup, boolean bounce) {
         super(setup, STAY);
-        this.height = breath + target.getBbHeight() * 0.4;
+        this.bounce = bounce;
+        this.height = bounce ? 2.2 * breath + 1.6 + target.getBbHeight() * 0.5 : breath + target.getBbHeight() * 0.4;
         if (hit) {
             lift(target.getBbHeight() * 0.6);
         }
@@ -57,6 +61,17 @@ final class SlamAttack extends RushAttack {
                 brush.bright().color(0xFFFFFF, 0.9 * falling).streak(Ink.BEAM, head, head.add(0, (1.4 + 0.4 * (i % 2)) * breath * falling, 0), 0.16 * breath);
             }
             brush.color(0xFFFFFF, 0.7 * falling).band(Ink.WIND, back.add(0, -0.3 * attacker.getBbHeight(), 0), bulk * 0.75, bulk * 0.25, 1.5 * breath, 3, time * 3);
+        }
+        if (bounce) {
+            // Il prend appui comme sur un ressort
+            Vec3 feet = body(attacker, 0).add(0, 0.05, 0);
+            for (int i = 0; i < 3; i++) {
+                double done = (time - charge - i * 0.07) / 0.35;
+                if (done > 0 && done < 1) {
+                    double radius = (0.3 + 1.2 * ease(done)) * bulk;
+                    brush.bright().color(0xBCE8FF, 1 - done).band(Ink.WIND, feet.add(0, 0.25 * i * breath * done, 0), radius, radius * 1.1, 0.25 * breath, 4, time * 3);
+                }
+            }
         }
         // L'onde de choc court au ras du sol
         Vec3 ground = ground(hit ? aim() : shown(attacker, 0, brush)).add(0, 0.06, 0);

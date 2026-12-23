@@ -28,6 +28,13 @@ public final class Nudge {
     private double tilt;
     private double tiltNext;
     private boolean turning;
+    /** De combien le modèle est gonflé en largeur et en hauteur, 0 pour rien. */
+    private double wideBefore;
+    private double wide;
+    private double wideNext;
+    private double tallBefore;
+    private double tall;
+    private double tallNext;
     private float body;
     private float head;
     private boolean asked;
@@ -58,30 +65,48 @@ public final class Nudge {
         nudge.tiltNext = degrees;
     }
 
+    /** Gonfle ou écrase le modèle depuis ses pieds, en part de sa taille. À redemander à chaque tick. */
+    static void swell(Entity entity, double wide, double tall) {
+        Nudge nudge = of(entity);
+        nudge.wideNext += wide;
+        nudge.tallNext += tall;
+    }
+
     /** Juste avant que Minecraft dessine le modèle. */
     static void beforeRender(RenderLivingEvent.Pre<?, ?> event) {
         Nudge nudge = MOVED.get(event.getEntity());
-        if (nudge == null || !nudge.tilted()) {
+        if (nudge == null || !nudge.tilted() && !nudge.swollen()) {
             return;
         }
-        double middle = event.getEntity().getBbHeight() / 2;
-        float angle = (float) Math.toRadians(Mth.lerp(event.getPartialTick(), nudge.tiltBefore, nudge.tilt));
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
-        pose.translate(0, middle, 0);
-        pose.mulPose(new Quaternionf().rotationAxis(angle, (float) nudge.axis.x, (float) nudge.axis.y, (float) nudge.axis.z));
-        pose.translate(0, -middle, 0);
+        float partial = event.getPartialTick();
+        if (nudge.swollen()) {
+            float wide = (float) (1 + Mth.lerp(partial, nudge.wideBefore, nudge.wide));
+            pose.scale(wide, (float) (1 + Mth.lerp(partial, nudge.tallBefore, nudge.tall)), wide);
+        }
+        if (nudge.tilted()) {
+            double middle = event.getEntity().getBbHeight() / 2;
+            float angle = (float) Math.toRadians(Mth.lerp(partial, nudge.tiltBefore, nudge.tilt));
+            pose.translate(0, middle, 0);
+            pose.mulPose(new Quaternionf().rotationAxis(angle, (float) nudge.axis.x, (float) nudge.axis.y, (float) nudge.axis.z));
+            pose.translate(0, -middle, 0);
+        }
     }
 
     static void afterRender(RenderLivingEvent.Post<?, ?> event) {
         Nudge nudge = MOVED.get(event.getEntity());
-        if (nudge != null && nudge.tilted()) {
+        if (nudge != null && (nudge.tilted() || nudge.swollen())) {
             event.getPoseStack().popPose();
         }
     }
 
     private boolean tilted() {
         return tilt != 0 || tiltBefore != 0;
+    }
+
+    private boolean swollen() {
+        return wide != 0 || wideBefore != 0 || tall != 0 || tallBefore != 0;
     }
 
     /** Où se tient vraiment ce Pokémon. */
@@ -128,7 +153,13 @@ public final class Nudge {
         tiltBefore = tiltNext == 0 ? Math.IEEEremainder(tilt, 360) : tilt;
         tilt = tiltNext;
         tiltNext = 0;
-        boolean again = asked || !before.equals(Vec3.ZERO) || tilted();
+        wideBefore = wide;
+        wide = wideNext;
+        wideNext = 0;
+        tallBefore = tall;
+        tall = tallNext;
+        tallNext = 0;
+        boolean again = asked || !before.equals(Vec3.ZERO) || tilted() || swollen();
         asked = false;
         return again;
     }

@@ -9,7 +9,9 @@ final class PowderAttack extends Attack {
     enum Style {
         SLEEP(0x8FDDB0, 0xD8FFE4),
         POISON(0xB070DC, 0xF0C8FF),
-        SCENT(0xFFA8D4, 0xFFE8F4);
+        SCENT(0xFFA8D4, 0xFFE8F4),
+        /** Danse Plumes : il tourne sur lui-même et des plumes tombent sur la cible. */
+        FEATHER(0xF4F8FF, 0xFFFFFF);
 
         private final int cloud;
         private final int grain;
@@ -34,7 +36,15 @@ final class PowderAttack extends Attack {
         return charge + travel + RAIN;
     }
 
+    /** D'où part la poudre : la fleur, ou les ailes pour les plumes. */
+    private Vec3 source() {
+        return style == Style.FEATHER ? body(attacker, 0.75) : top();
+    }
+
     private Bit grain(Vec3 at, int life) {
+        if (style == Style.FEATHER) {
+            return Bit.flat(Ink.FEATHER, at, life + 10, random).color(0xFFFFFF, 1).lit().size(0.45 * power, 0.35 * power);
+        }
         if (random.nextInt(3) == 0) {
             return Bit.sprite(Ink.SPARK, at, life, random).color(style.grain, 1).size(0.24 * power, 0.1 * power);
         }
@@ -44,11 +54,17 @@ final class PowderAttack extends Attack {
 
     @Override
     protected void tick(float time) {
-        Vec3 top = top();
+        Vec3 top = source();
         double tall = target.getBbHeight();
+        boolean feathers = style == Style.FEATHER;
+        if (feathers && time > 0.2F && time < charge + 0.3F) {
+            Nudge.turn(attacker, 360 * ease((time - 0.2) / (charge + 0.1)) + 0.01);
+        }
         if (time > 0.3F && time < charge) {
             // Le nuage se forme au-dessus de la fleur
-            add(smoke(Look.NORMAL, top.add(anywhere(0).scale(0.2 * breath)), 14).speed(anywhere(0.2).scale(0.04)).color(style.cloud, 0.9).size(0.3 * breath, 0.7 * breath));
+            if (!feathers) {
+                add(smoke(Look.NORMAL, top.add(anywhere(0).scale(0.2 * breath)), 14).speed(anywhere(0.2).scale(0.04)).color(style.cloud, 0.9).size(0.3 * breath, 0.7 * breath));
+            }
             add(grain(top, 16).speed(anywhere(0.1).scale(0.09)).fall(0.004, 0.95));
         }
         if (time >= charge && time < charge + RAIN * 0.6F) {
@@ -60,7 +76,9 @@ final class PowderAttack extends Attack {
                 // Une courbe : il monte d'abord, puis retombe
                 double lift = 0.12;
                 Vec3 speed = way.scale(1.0 / life).add(0, lift, 0);
-                add(smoke(Look.NORMAL, from, life).speed(speed).fall(2 * lift / life, 1).color(style.cloud, 0.85).size(0.4 * power, 0.95 * power));
+                if (!feathers) {
+                    add(smoke(Look.NORMAL, from, life).speed(speed).fall(2 * lift / life, 1).color(style.cloud, 0.85).size(0.4 * power, 0.95 * power));
+                }
                 add(grain(from, life).speed(speed).fall(2 * lift / life, 1));
             }
         }
@@ -73,7 +91,7 @@ final class PowderAttack extends Attack {
                 double out = far * Math.sqrt(between(0, 1));
                 Vec3 spot = feet.add(Math.cos(angle) * out, drop + between(-0.3, 0.3) * power, Math.sin(angle) * out);
                 add(grain(spot, random.nextInt(18, 28)).speed(new Vec3(0, -drop / 20, 0)).whirl(feet, 0.04).fall(0.002, 0.98).floor(feet.y + 0.06));
-                if (i < 2) {
+                if (i < 2 && !feathers) {
                     add(smoke(Look.NORMAL, spot, 22).speed(new Vec3(0, -drop / 26, 0)).whirl(feet, 0.05).color(style.cloud, 0.8).size(0.7 * power, 1.1 * power));
                 }
             }
@@ -86,7 +104,7 @@ final class PowderAttack extends Attack {
     @Override
     protected void draw(Brush brush, float time) {
         double grown = pulse(time, 0.3, charge - 0.3, charge + 0.5, 0.3);
-        brush.bright().color(style.cloud, 0.55 * grown).sprite(Ink.GLOW, 0, top(), 1.7 * grown * breath, 0);
+        brush.bright().color(style.cloud, 0.55 * grown).sprite(Ink.GLOW, 0, source(), 1.7 * grown * breath, 0);
         double shown = pulse(time, charge + travel * 0.7, 0.3, end(), 0.4);
         if (hit && shown > 0) {
             Vec3 middle = feet.add(0, target.getBbHeight() * 0.6, 0);

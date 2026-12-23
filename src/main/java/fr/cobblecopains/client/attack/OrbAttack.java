@@ -13,7 +13,9 @@ final class OrbAttack extends VolleyAttack {
         FLAME_BURST(Look.FIRE, 0.42),
         DRAGON_RAGE(Look.DRAGON, 0.5),
         WATER_PULSE(Look.WATER, 0.45),
-        SMOKESCREEN(Look.DARK, 0.34);
+        SMOKESCREEN(Look.DARK, 0.34),
+        ENERGY_BALL(Look.GRASS, 0.48),
+        MUD_BOMB(Look.MUD, 0.46);
 
         private final Look look;
         private final double radius;
@@ -38,7 +40,7 @@ final class OrbAttack extends VolleyAttack {
 
     @Override
     protected float end() {
-        return super.end() + (style == Style.WATER_PULSE || style == Style.SMOKESCREEN ? AFTER : 0);
+        return super.end() + (style == Style.WATER_PULSE || style == Style.SMOKESCREEN || style == Style.MUD_BOMB && hit ? AFTER : 0);
     }
 
     @Override
@@ -69,7 +71,7 @@ final class OrbAttack extends VolleyAttack {
         for (int i = 0; i < 6; i++) {
             add(puff(style.look, from, 9).speed(forward.scale(between(0.05, 0.2)).add(anywhere(-0.5).scale(0.1))).size(0.35 * power, 0.5 * power));
         }
-        return shot(index, from, aim(), 0, style == Style.SMOKESCREEN ? 0.22 : 0.06);
+        return shot(index, from, aim(), 0, style == Style.SMOKESCREEN || style == Style.MUD_BOMB ? 0.22 : 0.06);
     }
 
     @Override
@@ -106,6 +108,19 @@ final class OrbAttack extends VolleyAttack {
                 fires(Ink.DRAGON_FLAME, ground, target.getBbWidth() * 0.6 + 0.5 * power, 11);
             }
             case WATER_PULSE -> impact(Look.WATER, burst, 1.4);
+            case ENERGY_BALL -> {
+                impact(Look.GRASS, burst, 1.5);
+                add(Bit.sprite(Ink.RING, burst, 10, random).color(0xB8FF80, 1).size(0.5 * power, 3 * power));
+                for (int i = 0; i < 10; i++) {
+                    add(Bit.sprite(Ink.SPARK, burst, random.nextInt(10, 18), random).speed(anywhere(-0.3).scale(between(0.1, 0.25) * power)).fall(0.005, 0.9).color(0xB8FF80, 1).size(0.45 * power, 0.1));
+                }
+            }
+            case MUD_BOMB -> {
+                impact(Look.MUD, burst, 1.5);
+                for (int i = 0; i < 14; i++) {
+                    add(Bit.cube(Ink.MUD_CUBE, burst, random.nextInt(18, 32), random).speed(anywhere(0.1).scale(between(0.1, 0.24) * power)).fall(0.035, 0.97).floor(ground.y + 0.06).lit().size(between(0.14, 0.28) * power, 0.08));
+                }
+            }
             case SMOKESCREEN -> {
                 for (int i = 0; i < 16; i++) {
                     add(smoke(Look.DARK, burst, random.nextInt(20, 34)).speed(anywhere(-0.3).scale(between(0.08, 0.16) * power)).fall(0, 0.85).color(SMOKE, 0.95).size(0.5 * power, 1.5 * power));
@@ -121,13 +136,29 @@ final class OrbAttack extends VolleyAttack {
             brush.litAt(at).color(0xFFFFFF, 1).cube(Ink.DARK_CUBE, at, radius, new Quaternionf().rotationXYZ(time * 9, time * 7, 0));
             return;
         }
-        brush.bright().color(style.look.glow, 0.75).sprite(Ink.GLOW, 0, at, radius * (4.2 + 0.4 * Mth.sin(time * 30)), 0);
+        if (style == Style.ENERGY_BALL) {
+            // Une boule de lumière verte, et des feuilles qui tournent autour
+            brush.bright().color(0x9CF070, 0.7).sprite(Ink.GLOW, 0, at, radius * (4.4 + 0.4 * Mth.sin(time * 30)), 0);
+            brush.color(0xB8FF80, 1).bubble(Ink.BEAM_CORE, at, radius, radius, 1, 2, time * 2);
+            brush.color(0x9CF070, 0.6).bubble(Ink.HALO, at, radius * 1.3, radius * 1.3, 1, 3, -time * 3);
+            for (int i = 0; i < 4; i++) {
+                double angle = time * 9 + i * Math.PI / 2;
+                Vec3 spot = at.add(side.scale(Math.cos(angle) * radius * 1.6)).add(0, Math.sin(angle) * radius * 1.6, 0);
+                brush.litAt(spot).color(0xFFFFFF, 1).tumbling(Ink.LEAF, spot, radius * 0.9, new Quaternionf().rotationXYZ(1.3F, 0, (float) angle * 2));
+            }
+            brush.bright();
+            return;
+        }
+        if (style.look != Look.MUD) {
+            brush.bright().color(style.look.glow, 0.75).sprite(Ink.GLOW, 0, at, radius * (4.2 + 0.4 * Mth.sin(time * 30)), 0);
+        }
         if (!shines) {
             brush.litAt(at);
         }
         brush.color(0xFFFFFF, 1).cube(style.look.shard, at, radius * 1.05, new Quaternionf().rotationXYZ(time * 8, time * 10, 0));
         brush.cube(style.look.shard, at, radius * 0.9, new Quaternionf().rotationXYZ(-time * 9, time * 6, 1));
-        brush.color(0xFFFFFF, 0.85).bubble(shines ? style == Style.DRAGON_RAGE ? Ink.DRAGON_STREAM : Ink.FIRE_STREAM : Ink.STREAM, at, radius, radius, 1, 2, time * 1.5);
+        Ink skin = shines ? style == Style.DRAGON_RAGE ? Ink.DRAGON_STREAM : Ink.FIRE_STREAM : style.look == Look.MUD ? Ink.MUD_STREAM : Ink.STREAM;
+        brush.color(0xFFFFFF, 0.85).bubble(skin, at, radius, radius, 1, 2, time * 1.5);
     }
 
     @Override
@@ -137,6 +168,15 @@ final class OrbAttack extends VolleyAttack {
             ball(brush, mouth(), grown * breath, time);
         }
         super.draw(brush, time);
+        if (burst != null && style == Style.MUD_BOMB && hit) {
+            // La boue colle à la cible et coule
+            double since = time - burstTime;
+            double shown = Math.min(1, (AFTER - since) * 3);
+            for (int i = 0; i < 3 && shown > 0; i++) {
+                Vec3 spot = body(target, 0.75 - 0.2 * i - 0.12 * since).add(side.scale((i - 1) * 0.35 * target.getBbWidth()));
+                brush.litAt(spot).color(0xFFFFFF, shown).sprite(Ink.MUD, 0, brush.closer(spot, girth(target) * 0.9), (0.6 + 0.15 * i) * power, i * 2.1F);
+            }
+        }
         if (burst != null && style == Style.WATER_PULSE) {
             // L'onde qui donne son nom à l'attaque
             Vec3 ground = ground(burst).add(0, 0.12, 0);

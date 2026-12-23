@@ -160,12 +160,12 @@ Une erreur dans un fichier est signalée dans la console, au démarrage ou aprè
 
 ## Attaques animées
 
-Les 79 attaques que les starters de Kanto et de Johto et leurs évolutions apprennent en montant de niveau ont nos propres effets. Elles marchent avec tous les Pokémon.
+Les 129 attaques que les starters de Kanto, de Johto et de Hoenn et leurs évolutions apprennent en montant de niveau ont nos propres effets. Elles marchent avec tous les Pokémon.
 
 Pour en ajouter une :
 
-1. Regarder si une famille existante convient, dans `client/attack`. Il suffit alors d'ajouter un `Style` : `TackleAttack` (charges), `RollAttack` (roulades), `FuryAttack` (coups répétés), `SlashAttack` (griffes), `BiteAttack` (crocs), `OrbAttack` (boules), `SeedAttack` (graines), `BladeAttack` (feuilles et étoiles), `StreamAttack` (jets et rayons), `WaveAttack` (vagues), `PowderAttack` (poudres), `GuardAttack` (défenses), `ScreenAttack` (murs), `BoostAttack` (soins et renforts), `TauntAttack` (intimidations).
-2. Sinon, créer sa classe. Les formes de base sont dans `Brush`, les morceaux qui volent dans `Bit`, les matières (feu, eau, plante…) dans `Look`. `RushAttack` fait bondir l'attaquant, `VolleyAttack` lance des projectiles, `Nudge` déplace, tourne ou fait rouler le modèle d'un Pokémon.
+1. Regarder si une famille existante convient, dans `client/attack`. Il suffit alors d'ajouter un `Style` : `TackleAttack` (charges), `RollAttack` (roulades), `FuryAttack` (coups répétés), `SlashAttack` (griffes), `BiteAttack` (crocs), `OrbAttack` (boules), `SeedAttack` (graines), `BladeAttack` (feuilles et étoiles), `StreamAttack` (jets et rayons), `WaveAttack` (vagues), `PowderAttack` (poudres), `GuardAttack` (défenses), `ScreenAttack` (murs), `BoostAttack` (soins et renforts), `TauntAttack` (intimidations), `PunchAttack` (poings, pieds et becs), `DrainAttack` (vols de vie), `MudAttack` (sable et boue), `RockAttack` (rochers), `SurfAttack` (déferlantes), `SightAttack` (regards).
+2. Sinon, créer sa classe. Les formes de base sont dans `Brush`, les morceaux qui volent dans `Bit`, les matières (feu, eau, plante…) dans `Look`. `RushAttack` fait bondir l'attaquant, `VolleyAttack` lance des projectiles, `Nudge` déplace, tourne, fait rouler, étire ou écrase le modèle d'un Pokémon. `Brush.copy` redessine un Pokémon ailleurs (pour ses doubles) et `Brush.block` un bloc du terrain (pour Séisme).
 3. Lui donner un nom dans `ClientAttacks`.
 4. Créer `data/cobblemon/action_effects/moves/<attaque>.json`, avec le nom que Cobblemon donne à l'attaque. C'est lui qui règle les sons et les pauses.
 

@@ -10,7 +10,9 @@ final class FuryAttack extends RushAttack {
         THRASH(Look.RAGE, 0xFF7848, 4, 0.2F, 1),
         FLAIL(Look.STAR, 0, 4, 0.18F, 1),
         CHIP_AWAY(Look.STEEL, 0, 3, 0.22F, 0.9),
-        SUPERPOWER(Look.ROCK, 0xFF9440, 1, 0.2F, 1.6);
+        SUPERPOWER(Look.ROCK, 0xFF9440, 1, 0.2F, 1.6),
+        /** Effort : il donne tout ce qui lui reste, en suant à grosses gouttes. */
+        ENDEAVOR(Look.NORMAL, 0xFFF4C8, 3, 0.22F, 0.9);
 
         private final Look look;
         /** La couleur de ce qui brûle autour de lui, ou 0. */
@@ -78,6 +80,13 @@ final class FuryAttack extends RushAttack {
                 Nudge.move(attacker, new Vec3(0, Math.abs(Math.sin(time * 12)) * 0.18 * breath * wriggle, 0));
             }
             case CHIP_AWAY -> Nudge.tilt(attacker, side.reverse(), 12 * acting);
+            case ENDEAVOR -> {
+                Nudge.tilt(attacker, side.reverse(), 10 * acting);
+                if (time > 0.3F && time < last() + 0.2F && random.nextBoolean()) {
+                    Vec3 head = body(attacker, 0.95).add(anywhere(-0.2).scale(girth(attacker) * 0.5));
+                    add(shard(Look.WATER, head, 16).speed(anywhere(0.3).scale(0.07 * breath)).fall(0.02, 0.97).floor(groundBelow(level, head) + 0.04).size(0.13 * breath, 0.06));
+                }
+            }
             case SUPERPOWER -> {
                 // Il se ramasse, puis se redresse en frappant
                 Nudge.tilt(attacker, side.reverse(), 16 * pulse(time, 0.3, 0.4, strike(), 0.15) - 20 * pulse(time, strike() - 0.05, 0.1, strike() + 0.4, 0.3));

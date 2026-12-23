@@ -4,7 +4,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Rugissement, Mimi-Queue, Grimace, Groz'Yeux et Grincement : rien ne touche la cible, mais elle perd ses moyens. */
 final class TauntAttack extends Attack {
-    enum Style { GROWL, TAIL_WHIP, SCARY_FACE, LEER, SCREECH }
+    enum Style { GROWL, TAIL_WHIP, SCARY_FACE, LEER, SCREECH, SUPERSONIC }
 
     private static final float SHOW = 0.9F;
 
@@ -41,6 +41,11 @@ final class TauntAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, tail.add(anywhere(-1).scale(0.4 * breath)), 14, random).speed(anywhere(0.2).scale(0.05)).color(0xFFF0A0, 1).size(0.3 * breath, 0.1));
                 }
             }
+            case SUPERSONIC -> {
+                if (acting && lead) {
+                    add(Bit.sprite(Ink.SPARK, mouth(), 8, random).speed(forward.scale(0.15).add(anywhere(-1).scale(0.05))).color(0xFFF07A, 1).size(0.25 * breath, 0.1));
+                }
+            }
             case SCARY_FACE -> {
                 if (time > charge - 0.6F && time < charge + travel) {
                     Vec3 at = face(time);
@@ -63,7 +68,7 @@ final class TauntAttack extends Attack {
                 knock(style == Style.TAIL_WHIP ? 0.05 : 0.18);
             }
             shiver(style == Style.TAIL_WHIP ? 0.012 : style == Style.SCREECH ? 0.06 : 0.035);
-            if (hit) {
+            if (hit && style != Style.SUPERSONIC) {
                 // Ses forces le quittent : de petites lumières tombent
                 double angle = between(0, Math.PI * 2);
                 double far = girth(target) * 0.8;
@@ -96,6 +101,18 @@ final class TauntAttack extends Attack {
         }
     }
 
+    /** Des étoiles qui tournent au-dessus de sa tête. */
+    private void dizzy(Brush brush, float time) {
+        double shown = pulse(time, charge + travel, 0.15, end(), 0.2);
+        Vec3 head = body(target, 1).add(0, 0.2, 0);
+        double far = Math.max(0.35, target.getBbWidth() * 0.5);
+        for (int i = 0; i < 4 && shown > 0; i++) {
+            double angle = time * 6 + i * Math.PI / 2;
+            Vec3 at = head.add(Math.cos(angle) * far, 0.08 * Math.sin(angle * 2), Math.sin(angle) * far);
+            brush.bright().color(0xFFFFFF, shown).sprite(Ink.STAR, 0, at, 0.35 * power * shown, (float) angle);
+        }
+    }
+
     private Vec3 tail() {
         Vec3 tail = locator("tail_tip", "tail");
         return tail != null ? tail : body(attacker, 0.4).subtract(forward.scale(attacker.getBbWidth() * 0.7));
@@ -113,6 +130,24 @@ final class TauntAttack extends Attack {
     protected void draw(Brush brush, float time) {
         switch (style) {
             case LEER -> leer(brush, time);
+            case SUPERSONIC -> {
+                // Des ondes en spirale, puis la cible voit des étoiles
+                Vec3 from = mouth();
+                Vec3 to = body(target, 0.6);
+                Vec3 half = to.subtract(from).normalize().scale(0.05 * power);
+                for (int i = 0; lead && i < 7; i++) {
+                    double done = (time - charge - i * 0.1) / (travel + 0.2);
+                    if (done > 0 && done < 1) {
+                        Vec3 at = from.lerp(to, done);
+                        double radius = (0.15 + 0.75 * done) * power * (1 + 0.15 * Math.sin(time * 50 + i));
+                        double shown = Math.min(1, (1 - done) * 3);
+                        brush.bright().color(i % 2 == 0 ? 0xFFF07A : 0x9CE8FF, 0.95 * shown).tube(Ink.BEAM, new Vec3[]{at.subtract(half), at.add(half)}, new double[]{radius, radius * 1.15}, 14, 0.5, 0, 4, time * 3);
+                    }
+                }
+                if (hit) {
+                    dizzy(brush, time);
+                }
+            }
             case SCREECH -> {
                 // Des ondes hérissées, qui tournent à l'envers l'une de l'autre
                 Vec3 from = mouth();

@@ -12,7 +12,17 @@ final class BoostAttack extends Attack {
         GROWTH(0xA8F070),
         AGILITY(0x8CDCFF),
         SOLAR_CHARGE(0xE8FFA0),
-        SKULL_CHARGE(0xD8F0FF);
+        SKULL_CHARGE(0xD8F0FF),
+        /** Puissance : toute son énergie se concentre. */
+        FOCUS_ENERGY(0xFFF2A8),
+        /** Gonflette : il gonfle ses muscles, trois fois. */
+        BULK_UP(0xFF8A50),
+        /** Amnésie : il oublie tout, des points d'interrogation plein la tête. */
+        AMNESIA(0xF0A8FF),
+        /** Patience : il se ramasse et encaisse, l'énergie monte en lui. */
+        BIDE(0xFF6048),
+        /** Le premier tour de Rebond : il saute très haut dans le ciel. */
+        BOUNCE_CHARGE(0xBCE8FF);
 
         private final int tint;
 
@@ -23,6 +33,9 @@ final class BoostAttack extends Attack {
 
     private final Style style;
     private boolean started;
+    private boolean landed;
+    /** Combien de temps dure le saut de Rebond. */
+    private static final float JUMP = 1.1F;
 
     BoostAttack(Setup setup, Style style) {
         super(setup);
@@ -31,7 +44,7 @@ final class BoostAttack extends Attack {
 
     @Override
     protected float end() {
-        return charge + SHOW;
+        return charge + (style == Style.BOUNCE_CHARGE ? JUMP + 0.4F : SHOW);
     }
 
     private double shown(float time) {
@@ -80,6 +93,35 @@ final class BoostAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, top.add(away), 14, random).speed(away.scale(-1 / 14.5)).color(i == 0 ? 0xFFFFFF : style.tint, 1).size(0.4 * breath, 0.14 * breath));
                 }
             }
+            case FOCUS_ENERGY -> {
+                // L'énergie converge vers lui
+                Vec3 away = anywhere(-0.4).scale(between(1.2, 2.2) * breath);
+                add(Bit.sprite(Ink.SPARK, body(attacker, 0.5).add(away), 10, random).speed(away.scale(-1 / 10.5)).color(style.tint, 1).size(0.4 * breath, 0.12));
+                if (!started && time > charge) {
+                    started = true;
+                    burst(body(attacker, 0.8), style.tint, 1.4 * breath);
+                    Shake.at(feet, 0.5);
+                }
+            }
+            case BULK_UP -> {
+                double flex = Math.max(0, Math.sin((time - 0.3) / (end() - 0.5) * Math.PI * 3)) * shown(time);
+                Nudge.swell(attacker, 0.16 * flex, 0.06 * flex);
+                if (random.nextInt(3) == 0) {
+                    add(smoke(Look.NORMAL, around.add(0, between(0.3, 0.9) * attacker.getBbHeight(), 0), 14).speed(new Vec3(0, 0.05, 0)).color(0xFFE0D0, 0.6).size(0.2 * breath, 0.6 * breath));
+                }
+                if (flex > 0.95) {
+                    Shake.at(feet, 0.3);
+                }
+            }
+            case AMNESIA -> Nudge.tilt(attacker, forward, 12 * Math.sin((time - 0.3) * 4) * shown(time));
+            case BIDE -> {
+                double hold = shown(time);
+                Nudge.swell(attacker, 0.08 * hold, -0.12 * hold);
+                Nudge.move(attacker, side.scale((random.nextBoolean() ? 1 : -1) * 0.025 * breath * hold));
+                add(Bit.sprite(Ink.SPARK, around.add(0, 0.05, 0), 14, random).speed(around.subtract(feet).scale(-0.05).add(0, 0.06, 0)).color(style.tint, 1).size(0.4 * breath, 0.12));
+                Shake.at(feet, 0.15 * hold);
+            }
+            case BOUNCE_CHARGE -> bounce(time, feet, far);
             case SKULL_CHARGE -> {
                 // Il rentre la tête et prend appui
                 Nudge.move(attacker, forward.scale(-0.3 * breath * shown(time)));
@@ -156,6 +198,59 @@ final class BoostAttack extends Attack {
                 brush.color(0xFFFFFF, 1).sprite(Ink.GLOW, 0, front, 0.9 * size, 0);
                 brush.color(style.tint, 1).sprite(Ink.FLASH, 0, front, 1.5 * size, time * 1.5F);
             }
+            case FOCUS_ENERGY -> {
+                aura(brush, style.tint, shown, time);
+                Vec3 face = brush.closer(shown(attacker, 0.85, brush), 0.5 * breath);
+                double glint = pulse(time, charge - 0.1, 0.08, charge + 0.35, 0.2);
+                brush.bright().color(0xFFFFFF, glint).sprite(Ink.FLASH, 0, face, 1.6 * breath * glint, time * 4);
+                rising(brush, feet, far, shown, time, 1.6);
+            }
+            case BULK_UP -> {
+                aura(brush, style.tint, shown, time);
+                rising(brush, feet, far, shown, time, 1.2);
+            }
+            case AMNESIA -> {
+                Vec3 head = shown(attacker, 1, brush).add(0, 0.25 * breath, 0);
+                for (int i = 0; i < 3; i++) {
+                    double since = time - 0.35 - i * 0.3;
+                    double pop = ease(since / 0.15) * ease((end() - 0.1 - time) / 0.25);
+                    if (pop <= 0) {
+                        continue;
+                    }
+                    Vec3 at = brush.closer(brush.slide(head, (i - 1) * 0.45 * breath, (0.15 * i + 0.08 * Math.sin(time * 5 + i)) * breath), 0.3);
+                    brush.bright().color(style.tint, 0.4 * pop).sprite(Ink.GLOW, 0, at, 1.1 * breath * pop, 0);
+                    double bump = 1 + 0.2 * Math.max(0, 1 - since * 6);
+                    brush.color(0xFFFFFF, 1).sprite(Ink.QUESTION, 0, at, (0.55 + 0.1 * i) * breath * pop * bump, 0.25F * (float) Math.sin(time * 3 + i));
+                }
+            }
+            case BIDE -> {
+                aura(brush, style.tint, shown * Math.min(1, (time - 0.3) / charge), time);
+                brush.color(style.tint, 0.5 * shown).sprite(Ink.GLOW, 0, middle, far * 2.6 * (0.6 + 0.4 * shown), 0);
+                for (int i = 0; i < 3; i++) {
+                    double fall = 1 - (time * 1.4 + i / 3.0) % 1;
+                    brush.color(style.tint, 0.85 * shown * (1 - fall)).band(Ink.BEAM, feet.add(0, 0.05, 0), far * (0.6 + 1.2 * fall), far * (0.6 + 1.2 * fall), 0.14 * breath, 6, time);
+                }
+            }
+            case BOUNCE_CHARGE -> {
+                double done = jumped(time);
+                for (int i = 0; i < 3; i++) {
+                    double ring = (time - charge - i * 0.07) / 0.35;
+                    if (ring > 0 && ring < 1) {
+                        double radius = (0.4 + 1.6 * ease(ring)) * far;
+                        brush.color(style.tint, 1 - ring).band(Ink.WIND, feet.add(0, 0.05 + 0.3 * i * breath * ring, 0), radius, radius * 1.1, 0.25 * breath, 4, time * 3);
+                    }
+                }
+                if (done > 0.03 && done < 0.97) {
+                    // Des traits de vitesse sous lui, ou au-dessus quand il redescend
+                    Vec3 center = shown(attacker, 0.5, brush);
+                    double way = done < 0.5 ? -1 : 1;
+                    for (int i = 0; i < 4; i++) {
+                        double angle = Math.PI * 2 * i / 4 + 0.4;
+                        Vec3 start = center.add(Math.cos(angle) * far * 0.5, way * attacker.getBbHeight() * 0.4, Math.sin(angle) * far * 0.5);
+                        brush.color(0xFFFFFF, 0.9).streak(Ink.BEAM, start, start.add(0, way * (1 + 0.3 * (i % 2)) * breath * Math.abs(1 - 2 * done), 0), 0.12 * breath);
+                    }
+                }
+            }
             case SKULL_CHARGE -> {
                 Vec3 head = shown(attacker, 0.75, brush).add(forward.scale(attacker.getBbWidth() * 0.45));
                 Vec3 front = brush.closer(head, 0.5 * breath);
@@ -170,10 +265,48 @@ final class BoostAttack extends Attack {
         }
     }
 
+    /** De combien il est monté pendant le saut de Rebond, de 0 à 1. */
+    private double jumped(float time) {
+        return Mth.clamp((time - charge) / JUMP, 0, 1);
+    }
+
+    /** Rebond : il se ramasse, s'envole très haut, puis redescend. */
+    private void bounce(float time, Vec3 feet, double far) {
+        double crouch = pulse(time, 0.3, charge - 0.3, charge + 0.04, 0.06);
+        double done = jumped(time);
+        boolean flying = done > 0 && done < 1;
+        // Il s'étire en montant et en descendant, et s'écrase en se ramassant
+        double stretch = flying ? Math.abs(1 - 2 * done) : 0;
+        Nudge.swell(attacker, 0.15 * crouch - 0.08 * stretch, -0.22 * crouch + 0.2 * stretch);
+        Nudge.move(attacker, new Vec3(0, (3.5 + 1.5 * breath) * 4 * done * (1 - done), 0));
+        if (!started && time > charge) {
+            started = true;
+            dust(feet, far, 12);
+            Shake.at(feet, 0.5);
+            add(Bit.sprite(Ink.RING, feet.add(0, 0.1, 0), 9, random).color(style.tint, 1).size(far, far * 3.4));
+        }
+        if (!landed && done >= 1) {
+            landed = true;
+            dust(feet, far * 1.2, 14);
+            Shake.at(feet, 0.6);
+        }
+        if (flying) {
+            add(smoke(Look.WIND, attacker.position(), 10).size(0.2 * breath, 0.6 * breath));
+        }
+    }
+
     /** Hâte : où il est, d'un côté ou de l'autre de sa place. */
     private Vec3 dash(float time) {
         double swing = Math.sin((time - 0.3) * 15);
         return side.scale(Math.signum(swing) * Math.pow(Math.abs(swing), 0.5) * 0.75 * breath * shown(time));
+    }
+
+    /** Des anneaux de lumière montent le long de son corps. */
+    private void rising(Brush brush, Vec3 feet, double far, double shown, float time, double speed) {
+        for (int i = 0; i < 3; i++) {
+            double rise = (time * speed + i / 3.0) % 1;
+            brush.color(style.tint, 0.85 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.3, 0), far, far, 0.14 * breath, 5, time);
+        }
     }
 
     /** Des pousses sortent de terre tout autour. */

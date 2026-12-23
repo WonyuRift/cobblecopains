@@ -1,16 +1,28 @@
 package fr.cobblecopains.client.attack;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
+import net.neoforged.neoforge.client.RenderTypeHelper;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Vector3f;
 
 /** Les formes simples dont toutes les attaques sont faites. Les positions sont celles du monde, les tailles sont en blocs. */
@@ -26,6 +38,8 @@ final class Brush {
     final float partialTick;
     private int color = -1;
     private int light = LightTexture.FULL_BRIGHT;
+    /** Vrai si des modèles de Minecraft attendent d'être dessinés. */
+    private boolean models;
 
     Brush(MultiBufferSource.BufferSource buffers, Level level, Camera camera, float partialTick) {
         this.buffers = buffers;
@@ -37,6 +51,11 @@ final class Brush {
     }
 
     void finish() {
+        // Les modèles d'abord : nos lumières n'écrivent pas la profondeur, elles doivent passer par-dessus
+        if (models) {
+            Minecraft.getInstance().renderBuffers().bufferSource().endBatch();
+            models = false;
+        }
         buffers.endBatch();
     }
 
@@ -117,14 +136,96 @@ final class Brush {
     }
 
     void cube(Ink ink, Vec3 center, double size, Quaternionf rotation) {
+        box(ink, center, turned(rotation, 1, 0, 0).scale(size / 2), turned(rotation, 0, 1, 0).scale(size / 2), turned(rotation, 0, 0, 1).scale(size / 2));
+    }
+
+    private static Vec3 turned(Quaternionf rotation, float x, float y, float z) {
+        return new Vec3(rotation.transform(new Vector3f(x, y, z)));
+    }
+
+    /** Un pavé : son milieu et ses trois demi-côtés. Les faces du dessus sont plus claires. */
+    void box(Ink ink, Vec3 center, Vec3 x, Vec3 y, Vec3 z) {
         Vec3[] corners = new Vec3[8];
         for (int i = 0; i < 8; i++) {
-            Vector3f corner = rotation.transform(new Vector3f((i & 1) - 0.5F, (i >> 1 & 1) - 0.5F, (i >> 2 & 1) - 0.5F));
-            corners[i] = center.add(corner.x * size, corner.y * size, corner.z * size);
+            corners[i] = center.add(x.scale((i & 1) * 2 - 1)).add(y.scale((i >> 1 & 1) * 2 - 1)).add(z.scale((i >> 2 & 1) * 2 - 1));
         }
         for (int[] face : CUBE_FACES) {
-            double height = (corners[face[0]].y + corners[face[2]].y) / 2 - center.y;
-            quad(ink, 0, corners[face[0]], corners[face[1]], corners[face[2]], corners[face[3]], shade(0.84 + height / size * 0.32));
+            Vec3 out = corners[face[0]].add(corners[face[2]]).scale(0.5).subtract(center);
+            double length = out.length();
+            quad(ink, 0, corners[face[0]], corners[face[1]], corners[face[2]], corners[face[3]], shade(0.84 + (length > 0 ? out.y / length * 0.16 : 0)));
+        }
+    }
+
+    /**
+     * Une nappe tendue entre des rangées de points, qui ont toutes autant de points. {@code light} : la clarté de chaque rangée.
+     * L'image se répète tous les {@code length} blocs, et glisse de {@code scroll} d'une rangée à l'autre.
+     */
+    void sheet(Ink ink, Vec3[][] rows, double[] light, double length, double scroll) {
+        VertexConsumer buffer = buffers.getBuffer(ink.type);
+        int columns = rows[0].length;
+        Vec3[] middle = rows[rows.length / 2];
+        float[] u = new float[columns];
+        for (int c = 1; c < columns; c++) {
+            u[c] = u[c - 1] + (float) (middle[c].distanceTo(middle[c - 1]) / length);
+        }
+        float v = (float) scroll;
+        for (int r = 1; r < rows.length; r++) {
+            float next = v + (float) (rows[r][columns / 2].distanceTo(rows[r - 1][columns / 2]) / length);
+            int before = shade(light[r - 1]);
+            int after = shade(light[r]);
+            for (int c = 1; c < columns; c++) {
+                vertex(buffer, rows[r - 1][c - 1], u[c - 1], v, before);
+                vertex(buffer, rows[r - 1][c], u[c], v, before);
+                vertex(buffer, rows[r][c], u[c], next, after);
+                vertex(buffer, rows[r][c - 1], u[c - 1], next, after);
+            }
+            v = next;
+        }
+    }
+
+    private MultiBufferSource.BufferSource models() {
+        models = true;
+        return Minecraft.getInstance().renderBuffers().bufferSource();
+    }
+
+    /** Le Pokémon dessiné une fois de plus, debout en {@code feet} : son double. */
+    void copy(Entity entity, Vec3 feet) {
+        EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+        Vec3 at = feet.subtract(camera);
+        PoseStack pose = new PoseStack();
+        pose.translate(at.x, at.y, at.z);
+        // Sans son nom au-dessus : Minecraft et Cobblemon ne l'écrivent pas quand l'interface est cachée
+        var options = Minecraft.getInstance().options;
+        boolean hidden = options.hideGui;
+        options.hideGui = true;
+        try {
+            dispatcher.getRenderer(entity).render(entity, Mth.lerp(partialTick, entity.yRotO, entity.getYRot()), partialTick, pose, models(), dispatcher.getPackedLightCoords(entity, partialTick));
+        } finally {
+            options.hideGui = hidden;
+        }
+    }
+
+    /** Un bloc du monde, déplacé : son milieu en {@code center}, penché de {@code rotation}. Rien si ce n'est pas un bloc ordinaire. */
+    void block(BlockPos pos, Vec3 center, Quaternionf rotation) {
+        BlockState state = level.getBlockState(pos);
+        if (state.getRenderShape() != RenderShape.MODEL) {
+            return;
+        }
+        Minecraft minecraft = Minecraft.getInstance();
+        BakedModel model = minecraft.getBlockRenderer().getBlockModel(state);
+        int tint = minecraft.getBlockColors().getColor(state, level, pos, 0);
+        float red = tint == -1 ? 1 : (tint >> 16 & 255) / 255F;
+        float green = tint == -1 ? 1 : (tint >> 8 & 255) / 255F;
+        float blue = tint == -1 ? 1 : (tint & 255) / 255F;
+        Vec3 at = center.subtract(camera);
+        PoseStack pose = new PoseStack();
+        pose.translate(at.x, at.y, at.z);
+        pose.mulPose(rotation);
+        pose.translate(-0.5F, -0.5F, -0.5F);
+        int lit = LevelRenderer.getLightColor(level, pos.above());
+        for (RenderType type : model.getRenderTypes(state, RandomSource.create(pos.asLong()), ModelData.EMPTY)) {
+            minecraft.getBlockRenderer().getModelRenderer().renderModel(pose.last(), models().getBuffer(RenderTypeHelper.getEntityRenderType(type, false)), state, model,
+                    red, green, blue, lit, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, type);
         }
     }
 
