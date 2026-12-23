@@ -256,6 +256,22 @@ public final class ClientAttacks {
         KINDS.put("double_slap", setup -> new PunchAttack(setup, PunchAttack.Style.DOUBLE_SLAP));
         KINDS.put("captivate", setup -> new TeaseAttack(setup, TeaseAttack.Style.CAPTIVATE));
         KINDS.put("sparkling_aria", setup -> new BubbleAttack(setup, BubbleAttack.Style.SPARKLING_ARIA));
+        KINDS.put("branch_poke", setup -> new PunchAttack(setup, PunchAttack.Style.BRANCH_POKE));
+        KINDS.put("knock_off", setup -> new PunchAttack(setup, PunchAttack.Style.KNOCK_OFF));
+        KINDS.put("uproar", setup -> new TauntAttack(setup, TauntAttack.Style.UPROAR));
+        KINDS.put("double_hit", setup -> new PunchAttack(setup, PunchAttack.Style.DOUBLE_HIT));
+        KINDS.put("drum_beating", DrumAttack::new);
+        KINDS.put("grassy_terrain", setup -> new MistAttack(setup, MistAttack.Style.GRASSY_TERRAIN));
+        KINDS.put("noble_roar", setup -> new TauntAttack(setup, TauntAttack.Style.NOBLE_ROAR));
+        KINDS.put("boomburst", setup -> new TauntAttack(setup, TauntAttack.Style.BOOMBURST));
+        KINDS.put("headbutt", setup -> new TackleAttack(setup, TackleAttack.Style.HEADBUTT));
+        KINDS.put("counter", setup -> new PunchAttack(setup, PunchAttack.Style.COUNTER));
+        KINDS.put("pyro_ball", setup -> new OrbAttack(setup, OrbAttack.Style.PYRO_BALL));
+        KINDS.put("court_change", CourtChangeAttack::new);
+        KINDS.put("tearful_look", setup -> new TeaseAttack(setup, TeaseAttack.Style.TEARFUL_LOOK));
+        KINDS.put("liquidation", setup -> new TackleAttack(setup, TackleAttack.Style.LIQUIDATION));
+        KINDS.put("snipe_shot", setup -> new BladeAttack(setup, BladeAttack.Style.SNIPE_SHOT));
+        KINDS.put("bind", setup -> new BindAttack(setup, BindAttack.Style.BIND));
         // Le premier tour des attaques qui en prennent deux
         KINDS.put("solar_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SOLAR_CHARGE));
         KINDS.put("skull_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKULL_CHARGE));

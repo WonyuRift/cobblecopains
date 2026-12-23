@@ -48,7 +48,15 @@ final class PunchAttack extends RushAttack {
         /** Coup Croix : les deux mains s'abattent en croix. */
         CROSS_CHOP(Look.FIGHT, 0xFF9050, Limb.HAND, Move.DROP, 2, 0.08F, 1.3, 1.6),
         /** Torgnoles : des gifles, l'une après l'autre. */
-        DOUBLE_SLAP(Look.NORMAL, 0xFFD8E0, Limb.HAND, Move.SIDE, 3, 0.16F, 1, 0.9);
+        DOUBLE_SLAP(Look.NORMAL, 0xFFD8E0, Limb.HAND, Move.SIDE, 3, 0.16F, 1, 0.9),
+        /** Tapotige : un coup de branche. */
+        BRANCH_POKE(Look.GRASS, 0xFFFFFF, Limb.STICK, Move.STRAIGHT, 1, 0, 1, 1),
+        /** Sabotage : une gifle d'ombre, et ce qu'elle tient vole au loin. */
+        KNOCK_OFF(Look.DARK, 0x6A50A8, Limb.HAND, Move.SWING, 1, 0, 1.2, 1.4),
+        /** Coup Double : deux coups, l'un après l'autre. */
+        DOUBLE_HIT(Look.NORMAL, 0xFFF0D0, Limb.HAND, Move.SIDE, 2, 0.16F, 1.1, 1.1),
+        /** Riposte : il encaisse, puis rend le coup deux fois plus fort. */
+        COUNTER(Look.FIGHT, 0xFF5040, Limb.FIST, Move.STRAIGHT, 1, 0, 1.35, 1.6);
 
         private final Look look;
         private final int tint;
@@ -209,6 +217,19 @@ final class PunchAttack extends RushAttack {
                 }
             }
             case REVERSAL -> Shake.at(at, 1.1);
+            case BRANCH_POKE -> scatter(Look.GRASS, at, 6, 0.12 * power, 0.2 * power);
+            case KNOCK_OFF -> {
+                // Ce qu'elle tenait vole au loin en tournant
+                Shake.at(at, 0.8);
+                add(Bit.sprite(Ink.STAR, at, 26, random).speed(forward.scale(0.16).add(side.scale(0.08)).add(0, 0.24, 0)).fall(0.02, 0.97).color(0xFFE070, 1).size(0.45 * power, 0.35 * power));
+                add(Bit.sprite(Ink.FLASH, at, 8, random).color(0xFFF0B0, 1).size(0.8 * power, 0.2));
+            }
+            case COUNTER -> {
+                // Le coup rendu : une onde rouge
+                Shake.at(at, 1.2);
+                burst(at, 0xFF5040, 1.3 * power);
+                add(Bit.sprite(Ink.RING, at, 9, random).color(0xFF7050, 1).size(0.5 * power, 2.8 * power));
+            }
             case NEEDLE_ARM -> {
                 // Les épines restent plantées un instant
                 for (int k = 0; k < 12; k++) {

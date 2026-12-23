@@ -53,7 +53,11 @@ final class TackleAttack extends RushAttack {
         /** Dark Lariat : il fonce en tournant, les bras tendus. */
         DARKEST_LARIAT(Look.DARK, Ink.DARK_STREAM, 0xFF6048, 1.7),
         /** Hantise : il sort de nulle part et frappe. */
-        PHANTOM_FORCE(Look.GHOST, Ink.WIND, 0x9070D0, 1.6);
+        PHANTOM_FORCE(Look.GHOST, Ink.WIND, 0x9070D0, 1.6),
+        /** Coup d'Boule : il fonce tête la première. */
+        HEADBUTT(Look.NORMAL, Ink.WIND, 0xFFFFFF, 1.3),
+        /** Aqua-Brèche : il fonce couvert d'eau, qui éclate sur la cible. */
+        LIQUIDATION(Look.WATER, Ink.STREAM, 0xBCE8FF, 1.6);
 
         private final Look look;
         /** Ce qui enveloppe l'attaquant. */
@@ -249,6 +253,18 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.RETALIATE) {
             burst(at, 0xFF8A50, 1.7 * power);
+        }
+        if (style == Style.HEADBUTT) {
+            // Des étoiles : elle voit trente-six chandelles
+            for (int k = 0; k < 5; k++) {
+                add(Bit.sprite(Ink.STAR, at.add(0, 0.3 * power, 0), 18, random).speed(anywhere(0.3).scale(0.08 * power)).fall(0.004, 0.9).color(0xFFE070, 1).size(0.3 * power, 0.1));
+            }
+        }
+        if (style == Style.LIQUIDATION) {
+            // L'eau éclate tout autour
+            Shake.at(at, 0.9);
+            scatter(Look.WATER, at, 14, 0.2 * power, 0.3 * power);
+            add(Bit.sprite(Ink.RING, at, 8, random).color(0xD8F4FF, 1).size(0.5 * power, 2.4 * power));
         }
         if (style == Style.ASTONISH) {
             // Un visage d'ombre surgit devant elle

@@ -2,7 +2,7 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Les taquineries : provoquer, tourmenter, charmer, se vanter, applaudir, faire les yeux doux, séduire, en vouloir. La cible s'énerve, se trouble, fond ou recommence. */
+/** Les taquineries : provoquer, tourmenter, charmer, se vanter, applaudir, faire les yeux doux, séduire, en vouloir, pleurer. La cible s'énerve, se trouble, fond ou recommence. */
 final class TeaseAttack extends Attack {
     private static final float SHOW = 1.1F;
     private static final int HEARTS = 5;
@@ -24,7 +24,9 @@ final class TeaseAttack extends Attack {
         /** Séduction : des cœurs tournent autour de lui, puis volent vers la cible. */
         CAPTIVATE,
         /** Dépit : une aura d'ombre, et les forces de la cible s'éteignent. */
-        SPITE
+        SPITE,
+        /** Larme à l'Œil : des yeux humides, des larmes, et la cible n'ose plus attaquer. */
+        TEARFUL_LOOK
     }
 
     private final Style style;
@@ -61,6 +63,12 @@ final class TeaseAttack extends Attack {
                     Nudge.turn(attacker, 25 * Math.sin((time - 0.2) * 9) * acting);
                 }
                 case CHARM, BABY_DOLL_EYES, CAPTIVATE -> Nudge.tilt(attacker, forward, 14 * Math.sin((time - 0.2) * 6) * acting);
+                case TEARFUL_LOOK -> {
+                    // Des larmes coulent de ses yeux
+                    Nudge.tilt(attacker, forward, 8 * Math.sin((time - 0.2) * 4) * acting);
+                    Vec3 eye = mouth().add(0, 0.12 * breath, 0).add(side.scale((random.nextBoolean() ? 1 : -1) * 0.15 * breath));
+                    add(Bit.sprite(Ink.BUBBLE, eye, 16, random).speed(new Vec3(0, -0.03, 0)).fall(0.008, 0.98).color(0x9CD8FF, 1).lit().size(0.16 * breath, 0.1 * breath));
+                }
                 case SPITE -> {
                     if (random.nextInt(2) == 0) {
                         add(smoke(Look.GHOST, body(attacker, between(0.2, 1)).add(anywhere(-1).scale(girth(attacker) * 0.6)), 14).speed(new Vec3(0, 0.04, 0)).size(0.3 * breath, 0.8 * breath));
@@ -99,6 +107,7 @@ final class TeaseAttack extends Attack {
                     case TORMENT -> 0xA060E0;
                     case CHARM, BABY_DOLL_EYES, CAPTIVATE -> 0xFF90C8;
                     case SPITE -> 0x8050D0;
+                    case TEARFUL_LOOK -> 0x80C0FF;
                     case ENCORE -> 0xFFE070;
                 }, 1.1 * power);
             }
@@ -125,6 +134,7 @@ final class TeaseAttack extends Attack {
                     add(Bit.sprite(Ink.STAR, spot, 16, random).speed(new Vec3(0, 0.03, 0)).whirl(body(target, 0), 0.25).color(0xFFE070, 1).size(0.28 * power, 0.1));
                 }
             }
+            case TEARFUL_LOOK -> add(Bit.sprite(Ink.SPARK, spot, 12, random).speed(new Vec3(0, -0.07, 0)).color(0x80B0FF, 1).size(0.28 * power, 0.1));
             case SPITE -> {
                 // Ses forces s'éteignent : des lueurs bleues montent et disparaissent
                 add(Bit.sprite(Ink.SPARK, spot, 16, random).speed(new Vec3(0, 0.05, 0)).color(0x80A8FF, 1).size(0.3 * power, 0.05));
@@ -144,6 +154,7 @@ final class TeaseAttack extends Attack {
             case TORMENT -> torment(brush, time);
             case CHARM, BABY_DOLL_EYES, CAPTIVATE -> charm(brush, time);
             case SPITE -> torment(brush, time);
+            case TEARFUL_LOOK -> tears(brush, time);
             case ENCORE -> encore(brush, time);
             case SWAGGER -> {
                 if (hit) {
@@ -199,6 +210,20 @@ final class TeaseAttack extends Attack {
             double shown = pulse(time, reach(), 0.2, end(), 0.3);
             brush.bright().color(0x9A60E0, 0.7 * shown).band(Ink.HALO, body(target, 0.85), far * 1.1, far * 1.3, 0.25 * power, 4, time * 3);
             anger(brush, time, 0xD8A8FF);
+        }
+    }
+
+    /** Larme à l'Œil : de grands yeux humides qui brillent. */
+    private void tears(Brush brush, float time) {
+        double wet = pulse(time, 0.3, 0.15, reach(), 0.2);
+        if (!lead || wet <= 0) {
+            return;
+        }
+        Vec3 face = brush.closer(shown(attacker, 0.85, brush), 0.5 * breath);
+        for (int eye = -1; eye <= 1; eye += 2) {
+            Vec3 at = brush.slide(face, eye * 0.13 * breath, 0.08 * breath);
+            brush.bright().color(0x80C8FF, 0.5 * wet).sprite(Ink.GLOW, 0, at, 0.45 * breath * wet, 0);
+            brush.color(0xE8F6FF, wet).sprite(Ink.FLASH, 0, at, (0.28 + 0.05 * Math.sin(time * 10)) * breath * wet, time * 3 + eye);
         }
     }
 

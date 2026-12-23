@@ -9,8 +9,10 @@ final class MistAttack extends Attack {
 
     /** Buée Noire : jusqu'où s'étend la brume noire. */
     private static final double HAZE = 3.5;
+    /** Le rayon d'un champ : il couvre tout le terrain. */
+    private static final double FIELD = 4.2;
 
-    enum Style { MIST, WATER_SPORT, HAZE, MISTY_TERRAIN }
+    enum Style { MIST, WATER_SPORT, HAZE, MISTY_TERRAIN, GRASSY_TERRAIN }
 
     private final Style style;
     private boolean splashed;
@@ -57,22 +59,27 @@ final class MistAttack extends Attack {
             }
             return;
         }
-        if (style == Style.MISTY_TERRAIN) {
+        if (style == Style.MISTY_TERRAIN || style == Style.GRASSY_TERRAIN) {
+            boolean grass = style == Style.GRASSY_TERRAIN;
             if (time < charge) {
-                gather(Look.MAGIC, body(attacker, 0.6), breath);
+                gather(grass ? Look.GRASS : Look.MAGIC, body(attacker, 0.6), breath);
                 return;
             }
-            // Une brume rose se pose sur tout le terrain, et des étincelles y brillent
-            Vec3 middle = feet.add(forward.scale(2));
+            // Une brume rose, ou verte pour Champ Herbu, se pose sur tout le terrain, et des étincelles y brillent
+            Vec3 middle = feet.add(forward.scale(2.5));
             for (int i = 0; i < 2; i++) {
                 double angle = between(0, Math.PI * 2);
                 Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
-                Vec3 spot = middle.add(out.scale(HAZE * Math.sqrt(between(0, 1))));
+                Vec3 spot = middle.add(out.scale(FIELD * Math.sqrt(between(0, 1))));
                 spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 2, 0)) + between(0.1, 0.5), spot.z);
-                add(Bit.sprite(Ink.PUFF, spot, random.nextInt(30, 46), random).speed(out.scale(0.008)).color(i % 2 == 0 ? 0xFFC8E8 : 0xF0D8FF, 0.3).lit().size(0.8, 1.6));
+                add(Bit.sprite(Ink.PUFF, spot, random.nextInt(30, 46), random).speed(out.scale(0.008)).color(grass ? (i % 2 == 0 ? 0xB8F0A0 : 0xD8F8B8) : i % 2 == 0 ? 0xFFC8E8 : 0xF0D8FF, 0.3).lit().size(0.8, 1.6));
             }
-            Vec3 spark = middle.add(anywhere(-1).multiply(1, 0, 1).scale(HAZE));
-            add(Bit.sprite(Ink.SPARK, new Vec3(spark.x, groundBelow(level, spark.add(0, 2, 0)) + 0.2, spark.z), 16, random).speed(new Vec3(0, 0.03, 0)).color(random.nextBoolean() ? 0xFFA8E0 : 0xFFFFFF, 1).size(0.3, 0.05));
+            Vec3 spark = middle.add(anywhere(-1).multiply(1, 0, 1).scale(FIELD));
+            add(Bit.sprite(Ink.SPARK, new Vec3(spark.x, groundBelow(level, spark.add(0, 2, 0)) + 0.2, spark.z), 16, random).speed(new Vec3(0, 0.03, 0)).color(random.nextBoolean() ? (grass ? 0xA8F070 : 0xFFA8E0) : 0xFFFFFF, 1).size(0.3, 0.05));
+            if (grass && random.nextInt(2) == 0) {
+                // Des brins d'herbe et des feuilles montent du sol
+                add(Bit.sprite(Ink.LEAF, new Vec3(spark.x, groundBelow(level, spark.add(0, 2, 0)) + 0.1, spark.z), 24, random).speed(new Vec3(0, 0.04, 0)).whirl(middle, 0.05).size(0.3, 0.2));
+            }
             return;
         }
         if (style == Style.HAZE) {
@@ -124,7 +131,7 @@ final class MistAttack extends Attack {
         if (style == Style.HAZE) {
             return;
         }
-        if (style == Style.MISTY_TERRAIN) {
+        if (style == Style.MISTY_TERRAIN || style == Style.GRASSY_TERRAIN) {
             terrain(brush, time);
             return;
         }
@@ -163,15 +170,15 @@ final class MistAttack extends Attack {
         brush.color(0xFFFFFF, 0.7 * shown).band(Ink.SPRAY, feet.add(0, 0.03, 0), reach * 0.85, reach * 1.1, 0.4 * breath, 6, time * 3);
     }
 
-    /** Champ Brumeux : un grand cercle rose se pose sur le sol. */
+    /** Champ Brumeux et Champ Herbu : un grand cercle rose ou vert se pose sur le sol. */
     private void terrain(Brush brush, float time) {
         double laid = pulse(time, charge, 0.4, end(), 0.4);
         if (laid <= 0) {
             return;
         }
-        Vec3 middle = shown(attacker, 0, brush).add(forward.scale(2));
+        Vec3 middle = shown(attacker, 0, brush).add(forward.scale(2.5));
         Vec3 ground = new Vec3(middle.x, groundBelow(level, middle.add(0, 2, 0)) + 0.05, middle.z);
-        brush.bright().color(0xFFA8E0, 0.35 * laid).band(Ink.HALO, ground, HAZE * laid, HAZE * laid * 1.05, 0.3, 24, time);
-        brush.color(0xFFD0F0, 0.5 * laid).band(Ink.BEAM, ground, HAZE * 0.98 * laid, HAZE * laid, 0.06, 24, -time);
+        brush.bright().color(style == Style.GRASSY_TERRAIN ? 0x90E060 : 0xFFA8E0, 0.35 * laid).band(Ink.HALO, ground, FIELD * laid, FIELD * laid * 1.05, 0.3, 24, time);
+        brush.color(style == Style.GRASSY_TERRAIN ? 0xD0F8B0 : 0xFFD0F0, 0.5 * laid).band(Ink.BEAM, ground, FIELD * 0.98 * laid, FIELD * laid, 0.06, 24, -time);
     }
 }

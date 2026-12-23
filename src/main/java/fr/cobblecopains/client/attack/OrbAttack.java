@@ -28,7 +28,9 @@ final class OrbAttack extends VolleyAttack {
         /** Ball'Ombre : une boule d'ombre violette. */
         SHADOW_BALL(Look.GHOST, 0.44),
         /** Pouvoir Lunaire : une lune pâle se forme au-dessus de lui. */
-        MOONBLAST(Look.MAGIC, 0.5);
+        MOONBLAST(Look.MAGIC, 0.5),
+        /** Ballon Brûlant : un caillou prend feu à ses pieds, et il l'envoie d'un coup de pied. */
+        PYRO_BALL(Look.FIRE, 0.34);
 
         private final Look look;
         private final double radius;
@@ -70,8 +72,11 @@ final class OrbAttack extends VolleyAttack {
         return arms;
     }
 
-    /** Où la boule se forme : devant la bouche, ou au-dessus de la tête pour la lune. */
+    /** Où la boule se forme : devant la bouche, au-dessus de la tête pour la lune, à ses pieds pour le ballon. */
     private Vec3 home() {
+        if (style == Style.PYRO_BALL) {
+            return body(attacker, 0.1).add(forward.scale(attacker.getBbWidth() * 0.5 + 0.3 * breath));
+        }
         return style == Style.MOONBLAST ? body(attacker, 1).add(0, 0.9 * breath, 0) : mouth();
     }
 
@@ -129,7 +134,7 @@ final class OrbAttack extends VolleyAttack {
         for (int i = 0; i < 6; i++) {
             add(puff(style.look, from, 9).speed(forward.scale(between(0.05, 0.2)).add(anywhere(-0.5).scale(0.1))).size(0.35 * power, 0.5 * power));
         }
-        return shot(index, from, aim(), 0, smoky() || style == Style.MUD_BOMB || style == Style.GASTRO_ACID ? 0.22 : style == Style.BRINE ? 0.45 : 0.06);
+        return shot(index, from, aim(), 0, style == Style.PYRO_BALL ? 0.1 : smoky() || style == Style.MUD_BOMB || style == Style.GASTRO_ACID ? 0.22 : style == Style.BRINE ? 0.45 : 0.06);
     }
 
     @Override
@@ -181,6 +186,14 @@ final class OrbAttack extends VolleyAttack {
                 Shake.at(burst, 0.6);
                 for (int i = 0; i < 10; i++) {
                     add(puff(Look.GHOST, burst, random.nextInt(10, 18)).speed(anywhere(-0.1).scale(between(0.06, 0.14) * power)).fall(-0.004, 0.9).size(0.6 * power, 0.12));
+                }
+            }
+            case PYRO_BALL -> {
+                impact(Look.FIRE, burst, 1.8);
+                Shake.at(burst, 0.9);
+                fires(Ink.FLAME, ground, target.getBbWidth() * 0.6 + 0.6 * power, 10);
+                for (int i = 0; i < 8; i++) {
+                    add(Bit.cube(Ink.MAGMA_CUBE, burst, random.nextInt(20, 32), random).speed(anywhere(0.2).scale(between(0.1, 0.2) * power)).fall(0.035, 0.97).floor(ground.y + 0.06).lit().size(0.2 * power, 0.08));
                 }
             }
             case MOONBLAST -> {
@@ -254,6 +267,17 @@ final class OrbAttack extends VolleyAttack {
                 double angle = time * 12 + i * Math.PI * 2 / 3;
                 Vec3 spot = at.add(side.scale(Math.cos(angle) * radius * 1.5)).add(0, Math.sin(angle) * radius * 1.5, 0);
                 brush.color(0x201030, 1).sprite(Ink.GLOW, 0, spot, radius * 0.9, 0);
+            }
+            return;
+        }
+        if (style == Style.PYRO_BALL) {
+            // Un caillou brûlant, et des flammes qui tournent autour
+            brush.bright().color(0xFF8030, 0.75).sprite(Ink.GLOW, 0, at, radius * (4.4 + 0.5 * Mth.sin(time * 30)), 0);
+            brush.color(0xFFFFFF, 1).bubble(Ink.FIRE_CORE, at, radius, radius, 1, 2, time * 4);
+            for (int i = 0; i < 5; i++) {
+                double angle = time * 9 + i * Math.PI * 2 / 5;
+                Vec3 spot = at.add(side.scale(Math.cos(angle) * radius * 1.1)).add(0, Math.sin(angle) * radius * 1.1, 0);
+                brush.color(0xFFFFFF, 1).sprite(Ink.FLAME, 0, spot, radius * 1.6, (float) angle);
             }
             return;
         }

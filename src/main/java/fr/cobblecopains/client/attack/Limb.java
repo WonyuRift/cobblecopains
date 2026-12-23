@@ -10,7 +10,9 @@ enum Limb {
     /** Un marteau de vraies bûches de chêne : on frappe avec le bout, où se voient les cernes. */
     HAMMER,
     /** Une épée, la lame vers le haut. */
-    SWORD;
+    SWORD,
+    /** Une branche, la pointe en avant, avec deux feuilles. */
+    STICK;
 
     /**
      * {@code center} : son milieu. {@code front} : vers où il frappe. {@code up} : à peu près son haut.
@@ -70,6 +72,11 @@ enum Limb {
                 frame.box(rgb, 0, 0, 0.32, 0.04, 0.14, 0.76);
                 frame.box(light, 0.012, 0, 0.32, 0.04, 0.045, 0.72);
                 frame.spike(rgb, 1.08, 1.42, 0.14);
+            }
+            case STICK -> {
+                brush.state(Blocks.OAK_LOG.defaultBlockState(), frame.at(-0.6, 0, 0), b.scale(0.09 * size), a.scale(0.75 * size), c.scale(0.09 * size));
+                frame.box(0x5A9A3A, -0.5, 0.17, 0.12, 0.07, 0.13, 0.07);
+                frame.box(0x6AB040, -0.85, -0.15, 0.1, 0.07, 0.11, 0.07);
             }
         }
     }

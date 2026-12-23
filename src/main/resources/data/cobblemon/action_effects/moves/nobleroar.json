@@ -1,0 +1,11 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "noble_roar", "charge": 0.6, "travel": 0.3 },
+    { "type": "animation", "animation": ["nobleroar", "cry"], "delay": 0.6 },
+    { "type": "pause", "pause": 0.3 },
+    { "type": "pause", "pause": 0.9 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

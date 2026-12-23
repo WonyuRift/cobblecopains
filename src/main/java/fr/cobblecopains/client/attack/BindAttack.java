@@ -3,7 +3,7 @@ package fr.cobblecopains.client.attack;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-/** Ligotage et Essorage : une liane file jusqu'à la cible, s'enroule autour d'elle et serre trois fois. */
+/** Ligotage, Essorage et Étreinte : une liane, ou un lien pâle pour Étreinte, file jusqu'à la cible, s'enroule autour d'elle et serre trois fois. */
 final class BindAttack extends Attack {
     /** Le temps qu'elle met à finir de s'enrouler, après le contact. */
     private static final float WRAP = 0.25F;
@@ -19,7 +19,9 @@ final class BindAttack extends Attack {
         /** Ligotage : elle serre. */
         WRAP,
         /** Essorage : elle serre et tord, l'eau gicle. */
-        WRING_OUT
+        WRING_OUT,
+        /** Étreinte : un lien pâle, sans feuilles. */
+        BIND
     }
 
     private final Style style;
@@ -99,7 +101,11 @@ final class BindAttack extends Attack {
 
     @Override
     protected void tick(float time) {
-        if (time > 0.1F && time < charge) {
+        if (time > 0.1F && time < charge && style == Style.BIND) {
+            double angle = time * 9;
+            double far = attacker.getBbWidth() * 0.5 + 0.5 * breath;
+            add(Bit.sprite(Ink.SPARK, body(attacker, 0).add(Math.cos(angle) * far, between(0.1, 0.5), Math.sin(angle) * far), 12, random).speed(new Vec3(0, 0.05, 0)).color(0xFFE8B0, 1).size(0.28 * breath, 0.06));
+        } else if (time > 0.1F && time < charge) {
             // Des feuilles tournent autour de l'attaquant
             double angle = time * 9;
             double far = attacker.getBbWidth() * 0.5 + 0.5 * breath;
@@ -135,7 +141,7 @@ final class BindAttack extends Attack {
                 // L'eau gicle de la cible tordue
                 add(shard(Look.WATER, at, random.nextInt(14, 24)).speed(out.scale(between(0.1, 0.2) * power).add(0, between(0.05, 0.15), 0)).fall(0.035, 0.97).floor(center().y + 0.05).size(0.12 * power, 0.06));
             } else {
-                add(Bit.sprite(Ink.SPARK, at, random.nextInt(8, 14), random).speed(out.scale(between(0.06, 0.14) * power)).fall(0.005, 0.9).color(i % 2 == 0 ? 0xFFFFFF : 0xC8F58A, 1).size(0.3 * power, 0.08));
+                add(Bit.sprite(Ink.SPARK, at, random.nextInt(8, 14), random).speed(out.scale(between(0.06, 0.14) * power)).fall(0.005, 0.9).color(i % 2 == 0 ? 0xFFFFFF : style == Style.BIND ? 0xFFE8B0 : 0xC8F58A, 1).size(0.3 * power, 0.08));
             }
         }
     }
@@ -154,10 +160,14 @@ final class BindAttack extends Attack {
             path[i] = point(s, time);
             radius[i] = Mth.lerp(s, 0.075 * breath, 0.06 * power) * (i == count - 1 ? 0.3 : 1);
         }
-        brush.litAt(path[count / 2]).color(0xFFFFFF, 1).tube(Ink.VINE, path, radius, 5, 0.7, 0);
+        if (style == Style.BIND) {
+            brush.litAt(path[count / 2]).color(0xF0DCB8, 1).tube(Ink.BEAM_CORE, path, radius, 5, 0.7, 0);
+        } else {
+            brush.litAt(path[count / 2]).color(0xFFFFFF, 1).tube(Ink.VINE, path, radius, 5, 0.7, 0);
+        }
         // Des feuilles poussent le long de la liane
         double leaf = 0.26 * breath;
-        for (int i = 3; i < count - 1; i += 4) {
+        for (int i = 3; i < count - 1 && style != Style.BIND; i += 4) {
             Vec3 along = path[i + 1].subtract(path[i - 1]).normalize();
             Vec3 out = Brush.across(along).scale(i % 8 == 3 ? 1 : -1).add(along.scale(0.5)).add(0, 0.3, 0).normalize();
             brush.crossed(Ink.LEAF, 0, path[i], path[i].add(out.scale(leaf)), leaf * 0.8, i);
@@ -165,7 +175,7 @@ final class BindAttack extends Attack {
         double squeeze = squeeze(time);
         if (hit && squeeze > 0) {
             Vec3 middle = brush.closer(center().add(0, tall() * 0.5, 0), girth(target) * 0.5);
-            brush.bright().color(style == Style.WRAP ? 0xC8F58A : 0xE4F6FF, 0.35 * squeeze).sprite(Ink.GLOW, 0, middle, girth(target) * 2.6, 0);
+            brush.bright().color(style == Style.WRAP ? 0xC8F58A : style == Style.BIND ? 0xFFF0D0 : 0xE4F6FF, 0.35 * squeeze).sprite(Ink.GLOW, 0, middle, girth(target) * 2.6, 0);
             if (style == Style.WRING_OUT) {
                 brush.color(0xFFFFFF, 0.8 * squeeze).band(Ink.WIND, center().add(0, tall() * 0.3, 0), radius(time) * 1.2, radius(time) * 1.4, tall() * 0.5, 3, time * 6);
             }

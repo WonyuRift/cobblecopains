@@ -15,7 +15,13 @@ final class TauntAttack extends Attack {
         /** Berceuse : il se balance en chantant, la cible s'endort. */
         SING,
         /** Mégaphone : un cri énorme, des ondes qui secouent tout. */
-        HYPER_VOICE
+        HYPER_VOICE,
+        /** Râle Mâle : un rugissement fier, des ondes dorées. */
+        NOBLE_ROAR,
+        /** Brouhaha : il crie à tue-tête en sautillant. */
+        UPROAR,
+        /** Bang Sonique : un boum qui balaie tout le terrain. */
+        BOOMBURST
     }
 
     private static final int[] NOTES = {0xFF90C8, 0x90D0FF, 0xFFE070, 0xA0F0A0};
@@ -55,7 +61,7 @@ final class TauntAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, tail.add(anywhere(-1).scale(0.4 * breath)), 14, random).speed(anywhere(0.2).scale(0.05)).color(0xFFF0A0, 1).size(0.3 * breath, 0.1));
                 }
             }
-            case ROAR -> {
+            case ROAR, NOBLE_ROAR -> {
                 if (lead && time > 0.2F) {
                     // Il se dresse pour prendre son souffle, puis se jette en avant
                     double rear = pulse(time, 0.2, 0.3, charge, 0.12);
@@ -100,6 +106,22 @@ final class TauntAttack extends Attack {
                     add(Bit.sprite(Ink.NOTE, start, life, random).speed(to.subtract(start).scale(1.0 / life).add(0, between(-0.01, 0.03), 0)).color(NOTES[random.nextInt(NOTES.length)], 1).lit().size(0.55 * breath, 0.45 * power));
                 }
             }
+            case UPROAR -> {
+                // Il crie à tue-tête en sautillant
+                if (acting && lead) {
+                    Nudge.move(attacker, new Vec3(0, 0.1 * breath * Math.abs(Math.sin((time - charge) * 18)), 0).add(side.scale(0.04 * breath * Math.sin((time - charge) * 31))));
+                    Shake.at(mouth(), 0.7);
+                    if (random.nextInt(2) == 0) {
+                        add(Bit.sprite(Ink.SPARK, mouth().add(anywhere(-0.5).scale(0.4 * breath)), 10, random).speed(anywhere(-0.5).scale(0.1)).color(0xFFE070, 1).size(0.35 * breath, 0.08));
+                    }
+                }
+            }
+            case BOOMBURST -> {
+                if (acting && lead) {
+                    Shake.at(mouth(), 1.6);
+                    add(smoke(Look.NORMAL, mouth(), 8).speed(anywhere(-0.3).scale(0.25)).color(0xFFFFFF, 0.6).size(0.3 * breath, 0.9 * breath));
+                }
+            }
             case HYPER_VOICE -> {
                 if (acting && lead) {
                     Shake.at(mouth(), 0.9);
@@ -130,7 +152,7 @@ final class TauntAttack extends Attack {
                     Shake.at(aim(), 1);
                     burst(aim(), Look.DARK.glow, 1.5 * power);
                 }
-                knock(style == Style.TAIL_WHIP || style == Style.SING ? 0.05 : style == Style.ROAR || style == Style.HYPER_VOICE ? 0.4 : 0.18);
+                knock(style == Style.TAIL_WHIP || style == Style.SING ? 0.05 : style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.BOOMBURST ? 0.4 : 0.18);
                 if (style == Style.ROAR && hit) {
                     burst(body(target, 0.6), 0xFFE8B0, 1.2 * power);
                 }
@@ -144,9 +166,16 @@ final class TauntAttack extends Attack {
                     burst(body(target, 0.6), 0xFFF4D0, 1.4 * power);
                     Shake.at(aim(), 0.8);
                 }
+                if (style == Style.UPROAR && hit) {
+                    burst(body(target, 0.6), 0xFFF0A0, 1.2 * power);
+                }
+                if (style == Style.BOOMBURST && hit) {
+                    burst(body(target, 0.6), 0xFFFFFF, 1.7 * power);
+                    Shake.at(aim(), 1.3);
+                }
             }
-            shiver(style == Style.TAIL_WHIP || style == Style.SING ? 0.012 : style == Style.SCREECH || style == Style.ROAR || style == Style.HYPER_VOICE ? 0.06 : 0.035);
-            if (hit && style != Style.SUPERSONIC && style != Style.ROAR && style != Style.ROUND && style != Style.DISARMING_VOICE && style != Style.SING && style != Style.HYPER_VOICE) {
+            shiver(style == Style.TAIL_WHIP || style == Style.SING ? 0.012 : style == Style.SCREECH || style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.UPROAR || style == Style.BOOMBURST ? 0.06 : 0.035);
+            if (hit && style != Style.SUPERSONIC && style != Style.ROAR && style != Style.ROUND && style != Style.DISARMING_VOICE && style != Style.SING && style != Style.HYPER_VOICE && style != Style.UPROAR && style != Style.BOOMBURST) {
                 // Ses forces le quittent : de petites lumières tombent
                 double angle = between(0, Math.PI * 2);
                 double far = girth(target) * 0.8;
@@ -179,6 +208,18 @@ final class TauntAttack extends Attack {
             if (done > 0 && done < 1) {
                 Vec3 at = brush.closer(from.lerp(body(target, 0.6), done), 0.4 * power);
                 brush.bright().color(0xFF5A48, 0.8 * (1 - done * done)).sprite(Ink.EYES, 0, at, (1.4 + 1.2 * done) * power, 0);
+            }
+        }
+    }
+
+    /** Bang Sonique : de grandes ondes au ras du sol, tout autour de lui. */
+    private void boom(Brush brush, float time) {
+        Vec3 feet = shown(attacker, 0, brush).add(0, 0.08, 0);
+        for (int k = 0; lead && k < 3; k++) {
+            double done = (time - charge - k * 0.12) / 0.6;
+            if (done > 0 && done < 1) {
+                double radius = girth(attacker) + 4 * ease(done);
+                brush.bright().color(0xFFFFFF, 0.8 * (1 - done)).band(Ink.WIND, feet, radius, radius * 1.05, 0.9 * breath * (1 - done), 16, time * 3);
             }
         }
     }
@@ -286,6 +327,12 @@ final class TauntAttack extends Attack {
                 }
             }
             case HYPER_VOICE -> voice(brush, time, 7, 0.08, 1.3, 0xFFFFFF, 0xFFE8A0);
+            case NOBLE_ROAR -> voice(brush, time, 6, 0.11, 0.9, 0xFFE8A0, 0xFFC040);
+            case UPROAR -> voice(brush, time, 8, 0.07, 1, 0xFFF0A0, 0xFFC040);
+            case BOOMBURST -> {
+                voice(brush, time, 9, 0.06, 1.6, 0xFFFFFF, 0xC8E8FF);
+                boom(brush, time);
+            }
             case DISARMING_VOICE -> voice(brush, time, 5, 0.12, 0.9, 0xFFB8E0, 0xFF80C0);
             case GROWL -> {
                 Vec3 from = mouth();
