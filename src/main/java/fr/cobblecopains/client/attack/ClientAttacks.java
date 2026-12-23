@@ -353,6 +353,23 @@ public final class ClientAttacks {
         KINDS.put("recover", setup -> new CareAttack(setup, CareAttack.Style.RECOVER));
         KINDS.put("baton_pass", setup -> new CareAttack(setup, CareAttack.Style.BATON_PASS));
         KINDS.put("metronome", setup -> new MindAttack(setup, MindAttack.Style.METRONOME));
+        // Les familles de Ronflex et de Rondoudou
+        KINDS.put("recycle", setup -> new CareAttack(setup, CareAttack.Style.RECYCLE));
+        KINDS.put("covet", setup -> new TackleAttack(setup, TackleAttack.Style.COVET));
+        KINDS.put("stockpile", setup -> new BellyAttack(setup, BellyAttack.Style.STOCKPILE));
+        KINDS.put("swallow", setup -> new BellyAttack(setup, BellyAttack.Style.SWALLOW));
+        KINDS.put("spit_up", setup -> new BellyAttack(setup, BellyAttack.Style.SPIT_UP));
+        KINDS.put("belch", setup -> new BellyAttack(setup, BellyAttack.Style.BELCH));
+        KINDS.put("last_resort", setup -> new TackleAttack(setup, TackleAttack.Style.LAST_RESORT));
+        KINDS.put("block", BlockAttack::new);
+        KINDS.put("rest", setup -> new SleepAttack(setup, SleepAttack.Style.REST));
+        KINDS.put("sleep_talk", setup -> new SleepAttack(setup, SleepAttack.Style.SLEEP_TALK));
+        KINDS.put("snore", setup -> new SleepAttack(setup, SleepAttack.Style.SNORE));
+        KINDS.put("heavy_slam", setup -> new SlamAttack(setup, SlamAttack.Style.HEAVY_SLAM));
+        KINDS.put("high_horsepower", setup -> new TackleAttack(setup, TackleAttack.Style.HIGH_HORSEPOWER));
+        KINDS.put("wake_up_slap", setup -> new PunchAttack(setup, PunchAttack.Style.WAKE_UP_SLAP));
+        KINDS.put("echoed_voice", setup -> new TauntAttack(setup, TauntAttack.Style.ECHOED_VOICE));
+        KINDS.put("mimic", setup -> new MirrorAttack(setup, MirrorAttack.Style.MIMIC));
         // Le premier tour des attaques qui en prennent deux
         KINDS.put("solar_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SOLAR_CHARGE));
         KINDS.put("skull_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKULL_CHARGE));

@@ -17,7 +17,9 @@ final class MirrorAttack extends Attack {
         /** Photocopie : une lumière de photocopieuse passe sur lui, un double sort à côté puis s'efface. */
         COPYCAT,
         /** Moi d'Abord : il fonce devant la cible, lui prend son attaque et revient avec. */
-        ME_FIRST
+        ME_FIRST,
+        /** Copie : un miroir rose apparaît devant lui, la lumière de la cible vient s'y graver. */
+        MIMIC
     }
 
     private final Style style;
@@ -38,7 +40,7 @@ final class MirrorAttack extends Attack {
     @Override
     protected float end() {
         return switch (style) {
-            case MIRROR_MOVE -> charge + travel + SHOW;
+            case MIRROR_MOVE, MIMIC -> charge + travel + SHOW;
             case COPYCAT -> charge + 0.55F;
             case ME_FIRST -> charge + travel + 0.35F;
         };
@@ -156,6 +158,11 @@ final class MirrorAttack extends Attack {
         }
     }
 
+    /** La couleur du verre : rose pour Copie. */
+    private int glass() {
+        return style == Style.MIMIC ? 0xFFC8EC : GLASS;
+    }
+
     private Vec3 middle() {
         return body(attacker, 0).add(forward.scale(girth(attacker) + 0.35)).add(0, tall / 2 + 0.1, 0);
     }
@@ -172,15 +179,17 @@ final class MirrorAttack extends Attack {
         }
         if (time > 0.2F && time < charge) {
             Vec3 away = anywhere(-0.4).scale(between(0.6, 1.2) * breath);
-            add(Bit.sprite(Ink.SPARK, middle().add(away), 9, random).speed(away.scale(-1 / 9.5)).color(GLASS, 1).size(0.3 * breath, 0.1));
+            add(Bit.sprite(Ink.SPARK, middle().add(away), 9, random).speed(away.scale(-1 / 9.5)).color(glass(), 1).size(0.3 * breath, 0.1));
         }
+        boolean copy = style == Style.MIMIC;
         if (!shone && time >= charge) {
+            // Copie : la lumière part de la cible ; Mimique : du miroir
             shone = true;
-            burst(middle(), 0xFFFFFF, 1.3 * breath);
+            burst(copy ? body(target, 0.55) : middle(), copy ? glass() : 0xFFFFFF, copy ? 0.9 * power : 1.3 * breath);
         }
         if (!reached && time >= charge + travel) {
             reached = true;
-            burst(body(target, 0.5), 0xE4F6FF, 0.8 * power);
+            burst(copy ? middle() : body(target, 0.5), copy ? 0xFFFFFF : 0xE4F6FF, copy ? 1.3 * breath : 0.8 * power);
         }
     }
 
@@ -206,8 +215,8 @@ final class MirrorAttack extends Attack {
         Vec3 middle = middle();
         double halfWide = wide / 2 * grown;
         double halfTall = tall / 2 * grown;
-        brush.bright().color(GLASS, 0.6).box(Ink.PANE, middle, across.scale(halfWide), up.scale(halfTall), normal.scale(0.02));
-        brush.color(GLASS, 0.25).box(Ink.HALO, middle, across.scale(halfWide), up.scale(halfTall), normal.scale(0.025));
+        brush.bright().color(glass(), 0.6).box(Ink.PANE, middle, across.scale(halfWide), up.scale(halfTall), normal.scale(0.02));
+        brush.color(glass(), 0.25).box(Ink.HALO, middle, across.scale(halfWide), up.scale(halfTall), normal.scale(0.025));
         double bar = 0.06 * breath;
         brush.litAt(middle).color(FRAME, 1);
         for (int way = -1; way <= 1; way += 2) {
@@ -224,9 +233,10 @@ final class MirrorAttack extends Attack {
         double head = ease((time - charge) / travel);
         double tail = ease((time - charge - 0.15) / travel);
         if (head - tail > 0.02) {
-            Vec3 to = body(target, 0.55);
-            brush.bright().color(GLASS, 0.9).streak(Ink.HALO, middle.lerp(to, head), middle.lerp(to, tail), 0.5 * breath);
-            brush.color(0xFFFFFF, 1).streak(Ink.BEAM, middle.lerp(to, head), middle.lerp(to, tail), 0.15 * breath);
+            Vec3 from = style == Style.MIMIC ? body(target, 0.55) : middle;
+            Vec3 to = style == Style.MIMIC ? middle : body(target, 0.55);
+            brush.bright().color(glass(), 0.9).streak(Ink.HALO, from.lerp(to, head), from.lerp(to, tail), 0.5 * breath);
+            brush.color(0xFFFFFF, 1).streak(Ink.BEAM, from.lerp(to, head), from.lerp(to, tail), 0.15 * breath);
         }
     }
 }

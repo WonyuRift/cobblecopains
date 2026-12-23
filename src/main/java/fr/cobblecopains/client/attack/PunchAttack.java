@@ -72,7 +72,9 @@ final class PunchAttack extends RushAttack {
         /** Poing Météore : un poing d'acier qui tombe comme une comète. */
         METEOR_MASH(Look.STEEL, 0xC8DCF0, Limb.FIST, Move.DROP, 1, 0, 1.3, 1.7),
         /** Charge Os : un os d'aura, plusieurs coups de suite. */
-        BONE_RUSH(Look.AURA, 0x9CCBFF, Limb.BONE, Move.STRAIGHT, 4, 0.16F, 1.1, 1.1);
+        BONE_RUSH(Look.AURA, 0x9CCBFF, Limb.BONE, Move.STRAIGHT, 4, 0.16F, 1.1, 1.1),
+        /** Réveil Forcé : une grande gifle pour réveiller la cible. */
+        WAKE_UP_SLAP(Look.FIGHT, 0xFFD0B0, Limb.HAND, Move.SIDE, 1, 0, 1.35, 1.6);
 
         private final Look look;
         private final int tint;

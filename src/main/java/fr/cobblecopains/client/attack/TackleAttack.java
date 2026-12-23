@@ -73,7 +73,13 @@ final class TackleAttack extends RushAttack {
         /** Draco-Charge : il fonce dans une aura de dragon. */
         DRAGON_RUSH(Look.DRAGON, Ink.DRAGON_STREAM, 0xFFFFFF, 2),
         /** Cascade : il fonce enveloppé d'eau, une chute d'eau s'abat sur la cible. */
-        WATERFALL(Look.WATER, Ink.STREAM, 0xFFFFFF, 1.7);
+        WATERFALL(Look.WATER, Ink.STREAM, 0xFFFFFF, 1.7),
+        /** Cavalerie Lourde : il charge en martelant le sol, la terre gicle sous ses pas. */
+        HIGH_HORSEPOWER(Look.MUD, Ink.MUD_STREAM, 0xFFFFFF, 1.9),
+        /** Dernier Recours : il met toutes ses forces dans une charge dorée, pleine d'étoiles. */
+        LAST_RESORT(Look.STAR, Ink.BEAM, 0xFFE878, 2.1),
+        /** Implore : il s'approche tout mignon, des cœurs autour de lui, et lui prend son objet. */
+        COVET(Look.NORMAL, Ink.WIND, 0xFFD8EC, 1.1);
 
         private final Look look;
         /** Ce qui enveloppe l'attaquant. */
@@ -230,6 +236,36 @@ final class TackleAttack extends RushAttack {
                     for (int i = 0; i < 2; i++) {
                         add(Bit.sprite(Ink.BUBBLE, back.add(anywhere(-1).scale(0.3 * bulk)), 14, random).speed(forward.scale(-0.05).add(0, 0.02, 0)).size(0.25 * breath, 0.1));
                     }
+                }
+            }
+            case HIGH_HORSEPOWER -> {
+                if (running) {
+                    // Il galope : il se cabre et retombe, la terre gicle sous ses pas
+                    Nudge.tilt(attacker, side, -10 * Math.sin(done * Math.PI * 8));
+                    Vec3 feet = placed(time, 0).add(0, 0.1, 0);
+                    for (int i = 0; i < 2; i++) {
+                        Vec3 way = forward.scale(-between(0.05, 0.15)).add(side.scale(between(-0.12, 0.12))).add(0, between(0.14, 0.28), 0);
+                        add(Bit.cube(Ink.MUD_CUBE, feet, random.nextInt(18, 28), random).speed(way.scale(breath)).fall(0.035, 0.97).floor(feet.y - 0.04).lit().size(between(0.12, 0.26) * breath, 0.06));
+                    }
+                    if (random.nextInt(3) == 0) {
+                        Shake.at(feet, 0.25);
+                        dust(ground(feet), 0.5 * bulk, 3);
+                    }
+                }
+            }
+            case LAST_RESORT -> {
+                if (running && random.nextInt(2) == 0) {
+                    add(Bit.sprite(Ink.STAR, placed(time, 0.5).add(anywhere(-1).scale(bulk * 0.5)), 16, random).speed(forward.scale(-0.04).add(anywhere(0).scale(0.03))).color(0xFFE070, 1).size(0.3 * breath, 0.1));
+                }
+            }
+            case COVET -> {
+                // Il fait les yeux doux : il se dandine, des cœurs montent autour de lui
+                if (time > 0.15F && time < strike() && random.nextInt(2) == 0) {
+                    Vec3 at = placed(time, between(0.5, 1)).add(anywhere(-1).scale(bulk * 0.5));
+                    add(Bit.sprite(Ink.HEART, at, 16, random).speed(new Vec3(0, 0.04, 0)).color(0xFFFFFF, 1).size(0.3 * breath, 0.15));
+                }
+                if (lead && time > 0.1F && time < charge) {
+                    Nudge.tilt(attacker, forward, 10 * Math.sin(time * 9));
                 }
             }
             default -> { }
@@ -401,6 +437,25 @@ final class TackleAttack extends RushAttack {
             Shake.at(at, 1);
             scatter(Look.WATER, at, 14, 0.2 * power, 0.3 * power);
         }
+        if (style == Style.HIGH_HORSEPOWER) {
+            Shake.at(at, 1.3);
+            dust(ground, 1.2 * power, 14);
+            add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + 0.7 * power, 4, 80));
+        }
+        if (style == Style.LAST_RESORT) {
+            Shake.at(at, 1.3);
+            burst(at, 0xFFE070, 1.7 * power);
+            add(Bit.sprite(Ink.RING, at, 9, random).color(0xFFF4C0, 1).size(0.5 * power, 3 * power));
+            for (int k = 0; k < 10; k++) {
+                add(Bit.sprite(Ink.STAR, at, random.nextInt(14, 22), random).speed(anywhere(-0.2).scale(between(0.1, 0.2) * power)).fall(0.006, 0.92).color(0xFFE070, 1).size(0.4 * power, 0.1));
+            }
+        }
+        if (style == Style.COVET) {
+            burst(at, 0xFFB0D8, 1.1 * power);
+            for (int k = 0; k < 5; k++) {
+                add(Bit.sprite(Ink.HEART, at, 18, random).speed(anywhere(0.3).scale(0.09 * power)).fall(0.004, 0.9).color(0xFFFFFF, 1).size(0.32 * power, 0.1));
+            }
+        }
         if (style == Style.FINAL_GAMBIT) {
             Shake.at(at, 1.6);
             burst(at, 0xFF5040, 2 * power);
@@ -444,6 +499,21 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.WATERFALL && hit) {
             cascade(brush, time);
+        }
+        if (style == Style.HIGH_HORSEPOWER) {
+            aura(brush, 0xD0A060, pulse(time, 0.15, 0.3, strike() + 0.1, 0.15), time);
+        }
+        if (style == Style.LAST_RESORT) {
+            aura(brush, 0xFFD860, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
+        }
+        if (style == Style.COVET && hit) {
+            // Il lui prend son objet : une petite lumière revient avec lui
+            double back = ease((time - strike() - 0.05) / 0.35);
+            if (back > 0 && back < 1) {
+                Vec3 at = body(target, 0.6).lerp(shown(attacker, 0.7, brush), back).add(0, 0.4 * Math.sin(Math.PI * back) * breath, 0);
+                brush.bright().color(0xFFE070, 0.8).sprite(Ink.GLOW, 0, at, 0.8 * breath, 0);
+                brush.color(0xFFFFFF, 1).sprite(Ink.FLASH, 0, at, 0.4 * breath, time * 6);
+            }
         }
         if (style == Style.FINAL_GAMBIT) {
             aura(brush, 0xFF3828, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);

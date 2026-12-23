@@ -2,8 +2,9 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
 
-/** Les attaques qui soignent ou qui aident : Vibra Soin, Fontaine de Vie, Coup d'Main, Atterrissage, Soin et Relais. */
+/** Les attaques qui soignent ou qui aident : Vibra Soin, Fontaine de Vie, Coup d'Main, Atterrissage, Soin, Relais et Recyclage. */
 final class CareAttack extends Attack {
     private static final int PINK = 0xFF9CD0;
     private static final int GREEN = 0x90F0A0;
@@ -21,7 +22,9 @@ final class CareAttack extends Attack {
         /** Soin : la lumière se rassemble sur lui, il se soigne. */
         RECOVER(1.1F),
         /** Relais : il lève un bâton de relais, le lance en l'air, puis rentre pour laisser sa place. */
-        BATON_PASS(0.9F);
+        BATON_PASS(0.9F),
+        /** Recyclage : des flèches vertes tournent au-dessus de lui, et l'objet qu'il avait utilisé revient. */
+        RECYCLE(0.8F);
 
         /** Combien de temps l'effet reste après son arrivée. */
         private final float hold;
@@ -33,6 +36,7 @@ final class CareAttack extends Attack {
 
     private final Style style;
     private boolean reached;
+    private boolean popped;
 
     CareAttack(Setup setup, Style style) {
         super(setup);
@@ -105,6 +109,15 @@ final class CareAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, baton(time).add(anywhere(-1).scale(0.25 * breath)), 12, random).speed(new Vec3(0, 0.02, 0)).color(random.nextBoolean() ? PINK : GOLD, 1).size(0.22 * breath, 0.06));
                 }
             }
+            case RECYCLE -> {
+                if (time > 0.25F && time < end() - 0.2F && random.nextInt(2) == 0) {
+                    add(Bit.sprite(Ink.SPARK, above().add(anywhere(-1).scale(0.6 * breath)), 12, random).speed(new Vec3(0, 0.02, 0)).color(random.nextBoolean() ? GREEN : 0xFFFFFF, 1).size(0.22 * breath, 0.06));
+                }
+                if (!popped && time >= arrive()) {
+                    popped = true;
+                    burst(above(), 0xFFF0B0, 0.9 * breath);
+                }
+            }
             case HELPING_HAND -> {
                 // Il sautille deux fois pour encourager
                 double hop = Math.abs(Math.sin((time - 0.2) * Math.PI * 2.4)) * pulse(time, 0.2, 0.1, arrive() + 0.3, 0.1);
@@ -142,8 +155,44 @@ final class CareAttack extends Attack {
         return switch (style) {
             case HEAL_PULSE -> hit ? target : null;
             case LIFE_DEW, ROOST, RECOVER -> attacker;
-            case HELPING_HAND, BATON_PASS -> null;
+            case HELPING_HAND, BATON_PASS, RECYCLE -> null;
         };
+    }
+
+    /** Recyclage : au-dessus de sa tête. */
+    private Vec3 above() {
+        return top().add(0, 0.6 * breath, 0);
+    }
+
+    /** Recyclage : trois flèches vertes qui tournent en rond, puis l'objet au milieu. */
+    private void recycle(Brush brush, float time) {
+        double shown = pulse(time, 0.2, 0.25, end(), 0.25);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 center = brush.closer(above(), 0.3 * breath);
+        double radius = 0.55 * breath;
+        double spin = time * 5;
+        brush.bright().color(0x48D070, 1);
+        double thick = 0.05 * breath * shown;
+        for (int k = 0; k < 3; k++) {
+            // Le corps de la flèche, puis sa pointe : deux points au même endroit, l'un mince, l'autre large
+            Vec3[] path = new Vec3[11];
+            double[] width = new double[11];
+            for (int s = 0; s < 11; s++) {
+                double angle = spin + k * Math.PI * 2 / 3 + (s < 9 ? s * 0.16 : s == 9 ? 1.29 : 1.7);
+                path[s] = brush.slide(center, Math.cos(angle) * radius, Math.sin(angle) * radius);
+                width[s] = s < 9 ? thick : s == 9 ? 2.8 * thick : 0;
+            }
+            brush.tube(Ink.BEAM_CORE, path, width, 6, 0.5, 0);
+        }
+        // L'objet revient au milieu
+        double back = ease((time - arrive() + 0.1) / 0.25);
+        if (back > 0) {
+            brush.bright().color(0xFFF0B0, 0.5 * shown).sprite(Ink.GLOW, 0, center, 0.9 * breath * back, 0);
+            float turn = time * 3;
+            brush.litAt(center).color(0xFFFFFF, 1).cube(Ink.BERRY, center, 0.3 * breath * back * shown, new Quaternionf().rotationXYZ(turn, turn * 0.8F, 0));
+        }
     }
 
     /** Relais : le bâton, levé au-dessus de sa tête, puis lancé en l'air. */
@@ -186,6 +235,7 @@ final class CareAttack extends Attack {
             }
             case RECOVER -> aura(brush, GREEN, 0.8 * pulse(time, 0.2, 0.3, arrive() + 0.2, 0.3), time);
             case BATON_PASS -> baton(brush, time);
+            case RECYCLE -> recycle(brush, time);
         }
         Entity healed = healed();
         if (healed != null) {

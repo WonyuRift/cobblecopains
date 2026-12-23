@@ -27,7 +27,9 @@ final class TauntAttack extends Attack {
         /** Chant Flamboyant : il chante à pleine voix, des notes de feu brûlent la cible. */
         TORCH_SONG,
         /** Strido-Son : un crissement de métal, des ondes carrées et grises. */
-        METAL_SOUND
+        METAL_SOUND,
+        /** Écho : sa voix part vers la cible, puis revient en écho, plus pâle. */
+        ECHOED_VOICE
     }
 
     private static final int[] NOTES = {0xFF90C8, 0x90D0FF, 0xFFE070, 0xA0F0A0};
@@ -168,6 +170,12 @@ final class TauntAttack extends Attack {
                     add(smoke(Look.NORMAL, mouth(), 8).speed(forward.scale(0.3).add(anywhere(-1).scale(0.08))).color(0xFFFFFF, 0.6).size(0.25 * breath, 0.7 * breath));
                 }
             }
+            case ECHOED_VOICE -> {
+                if (acting && lead && random.nextInt(2) == 0) {
+                    Shake.at(mouth(), 0.4);
+                    add(smoke(Look.NORMAL, mouth(), 8).speed(forward.scale(0.2).add(anywhere(-1).scale(0.06))).color(0xFFFFFF, 0.5).size(0.15 * breath, 0.45 * breath));
+                }
+            }
             case SUPERSONIC -> {
                 if (acting && lead) {
                     add(Bit.sprite(Ink.SPARK, mouth(), 8, random).speed(forward.scale(0.15).add(anywhere(-1).scale(0.05))).color(0xFFF07A, 1).size(0.25 * breath, 0.1));
@@ -206,6 +214,9 @@ final class TauntAttack extends Attack {
                     burst(body(target, 0.6), 0xFFF4D0, 1.4 * power);
                     Shake.at(aim(), 0.8);
                 }
+                if (style == Style.ECHOED_VOICE && hit) {
+                    burst(body(target, 0.6), 0xD8E8FF, 1.1 * power);
+                }
                 if (style == Style.UPROAR && hit) {
                     burst(body(target, 0.6), 0xFFF0A0, 1.2 * power);
                 }
@@ -222,7 +233,7 @@ final class TauntAttack extends Attack {
                 }
             }
             shiver(style == Style.TAIL_WHIP || style == Style.SING ? 0.012 : style == Style.SCREECH || style == Style.METAL_SOUND || style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.UPROAR || style == Style.BOOMBURST ? 0.06 : 0.035);
-            if (hit && style != Style.SUPERSONIC && style != Style.ROAR && style != Style.ROUND && style != Style.DISARMING_VOICE && style != Style.SING && style != Style.HYPER_VOICE && style != Style.UPROAR && style != Style.BOOMBURST && style != Style.TORCH_SONG) {
+            if (hit && style != Style.SUPERSONIC && style != Style.ROAR && style != Style.ROUND && style != Style.DISARMING_VOICE && style != Style.SING && style != Style.HYPER_VOICE && style != Style.UPROAR && style != Style.BOOMBURST && style != Style.TORCH_SONG && style != Style.ECHOED_VOICE) {
                 // Ses forces le quittent : de petites lumières tombent
                 double angle = between(0, Math.PI * 2);
                 double far = girth(target) * 0.8;
@@ -267,6 +278,23 @@ final class TauntAttack extends Attack {
             if (done > 0 && done < 1) {
                 double radius = girth(attacker) + 4 * ease(done);
                 brush.bright().color(0xFFFFFF, 0.8 * (1 - done)).band(Ink.WIND, feet, radius, radius * 1.05, 0.9 * breath * (1 - done), 16, time * 3);
+            }
+        }
+    }
+
+    /** Écho : trois ondes vers la cible, puis leur écho qui revient, plus pâle et plus large. */
+    private void echo(Brush brush, float time) {
+        voice(brush, time, 3, 0.14, 1, 0xFFFFFF, 0xA8C8FF);
+        Vec3 from = body(target, 0.5);
+        Vec3 to = mouth();
+        Vec3 half = to.subtract(from).normalize().scale(0.06 * power);
+        for (int i = 0; lead && i < 3; i++) {
+            double done = (time - charge - travel - 0.1 - i * 0.14) / (travel + 0.2);
+            if (done > 0 && done < 1) {
+                Vec3 at = from.lerp(to, done * 0.7);
+                double radius = (0.6 + 0.8 * done) * power;
+                double shown = Math.min(1, (1 - done) * 2) * 0.6;
+                brush.bright().color(0xA8C8FF, shown).tube(Ink.BEAM, new Vec3[]{at.subtract(half), at.add(half)}, new double[]{radius, radius * 1.15}, 16, 0.5, 0, 4, time);
             }
         }
     }
@@ -392,6 +420,7 @@ final class TauntAttack extends Attack {
                 }
             }
             case HYPER_VOICE -> voice(brush, time, 7, 0.08, 1.3, 0xFFFFFF, 0xFFE8A0);
+            case ECHOED_VOICE -> echo(brush, time);
             case NOBLE_ROAR -> voice(brush, time, 6, 0.11, 0.9, 0xFFE8A0, 0xFFC040);
             case UPROAR -> voice(brush, time, 8, 0.07, 1, 0xFFF0A0, 0xFFC040);
             case BOOMBURST -> {
