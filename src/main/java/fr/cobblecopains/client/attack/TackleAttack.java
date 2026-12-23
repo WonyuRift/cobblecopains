@@ -79,7 +79,9 @@ final class TackleAttack extends RushAttack {
         /** Dernier Recours : il met toutes ses forces dans une charge dorée, pleine d'étoiles. */
         LAST_RESORT(Look.STAR, Ink.BEAM, 0xFFE878, 2.1),
         /** Implore : il s'approche tout mignon, des cœurs autour de lui, et lui prend son objet. */
-        COVET(Look.NORMAL, Ink.WIND, 0xFFD8EC, 1.1);
+        COVET(Look.NORMAL, Ink.WIND, 0xFFD8EC, 1.1),
+        /** Tête de Fer : la tête en avant, durcie comme du métal. */
+        IRON_HEAD(Look.STEEL, Ink.WIND, 0xD8E4F4, 1.8);
 
         private final Look look;
         /** Ce qui enveloppe l'attaquant. */
@@ -175,7 +177,7 @@ final class TackleAttack extends RushAttack {
                     Nudge.tilt(attacker, side, 360 * flip);
                 }
             }
-            case HEAD_SMASH, MEGAHORN -> {
+            case HEAD_SMASH, MEGAHORN, IRON_HEAD -> {
                 // La tête en avant
                 double down = pulse(time, charge - 0.15, 0.15, strike() + 0.1, 0.15);
                 Nudge.tilt(attacker, side, (style == Style.HEAD_SMASH ? -20 : -12) * down);
@@ -437,6 +439,11 @@ final class TackleAttack extends RushAttack {
             Shake.at(at, 1);
             scatter(Look.WATER, at, 14, 0.2 * power, 0.3 * power);
         }
+        if (style == Style.IRON_HEAD) {
+            Shake.at(at, 1.1);
+            burst(at, 0xE0ECFF, 1.4 * power);
+            add(Bit.sprite(Ink.RING, at, 8, random).color(0xFFFFFF, 1).size(0.4 * power, 2.4 * power));
+        }
         if (style == Style.HIGH_HORSEPOWER) {
             Shake.at(at, 1.3);
             dust(ground, 1.2 * power, 14);
@@ -518,7 +525,7 @@ final class TackleAttack extends RushAttack {
         if (style == Style.FINAL_GAMBIT) {
             aura(brush, 0xFF3828, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
         }
-        if (style == Style.HEAD_SMASH) {
+        if (style == Style.HEAD_SMASH || style == Style.IRON_HEAD) {
             helmet(brush, time);
         }
         if (style == Style.MEGAHORN) {
@@ -615,11 +622,12 @@ final class TackleAttack extends RushAttack {
         }
         Vec3 head = shown(attacker, 0.85, brush).add(forward.scale(bulk * 0.35));
         double far = (0.25 + 0.4 * (1 - ease((time - charge + 0.2) / 0.3))) * breath;
-        brush.bright().color(0xFFD9A0, 0.45 * shown).sprite(Ink.GLOW, 0, head, 1.6 * breath * shown, 0);
+        boolean iron = style == Style.IRON_HEAD;
+        brush.bright().color(iron ? 0xD0E4FF : 0xFFD9A0, 0.45 * shown).sprite(Ink.GLOW, 0, head, 1.6 * breath * shown, 0);
         for (int i = 0; i < 4; i++) {
             double angle = time * 8 + i * Math.PI / 2;
             Vec3 spot = head.add(side.scale(Math.cos(angle) * far)).add(0, Math.sin(angle) * far, 0);
-            brush.litAt(spot).color(0xFFFFFF, 1).cube(Ink.ROCK_CUBE, spot, 0.16 * breath * shown, new org.joml.Quaternionf().rotationXYZ(time * 5 + i, time * 3, 0));
+            brush.litAt(spot).color(0xFFFFFF, 1).cube(iron ? Ink.STEEL_CUBE : Ink.ROCK_CUBE, spot, 0.16 * breath * shown, new org.joml.Quaternionf().rotationXYZ(time * 5 + i, time * 3, 0));
         }
         brush.bright();
     }

@@ -7,7 +7,7 @@ import org.joml.Quaternionf;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Séisme : l'attaquant frappe le sol, et des vagues de terre courent jusqu'à la cible en soulevant les vrais blocs du terrain. */
+/** Séisme et Piétisol : l'attaquant frappe le sol, et des vagues de terre courent jusqu'à la cible en soulevant les vrais blocs du terrain. */
 final class QuakeAttack extends Attack {
     /** La largeur d'une vague, et l'écart entre les deux vagues, en blocs. */
     private static final double WIDTH = 1.7;
@@ -26,12 +26,16 @@ final class QuakeAttack extends Attack {
     private boolean landed;
     private boolean shaken;
 
-    QuakeAttack(Setup setup) {
+    /** Piétisol : il piétine deux fois, une seule vague, plus basse. */
+    private final boolean stomp;
+
+    QuakeAttack(Setup setup, boolean stomp) {
         super(setup);
+        this.stomp = stomp;
         this.feet = body(attacker, 0);
         Vec3 there = body(target, 0);
         this.far = Math.max(1, Math.hypot(there.x - feet.x, there.z - feet.z));
-        this.reach = Math.min(12, far + girth(target) + 2.5);
+        this.reach = Math.min(12, far + girth(target) + (stomp ? 1.2 : 2.5));
         if (lead) {
             findCells();
         }
@@ -76,7 +80,8 @@ final class QuakeAttack extends Attack {
     protected void tick(float time) {
         if (lead) {
             if (time > charge - JUMP && time < charge) {
-                Nudge.move(attacker, new Vec3(0, 0.9 * breath * Math.sin(Math.PI * (time - charge + JUMP) / JUMP), 0));
+                double jump = (time - charge + JUMP) / JUMP;
+                Nudge.move(attacker, new Vec3(0, stomp ? 0.35 * breath * Math.abs(Math.sin(2 * Math.PI * jump)) : 0.9 * breath * Math.sin(Math.PI * jump), 0));
             }
             if (!landed && time >= charge) {
                 landed = true;
@@ -127,13 +132,13 @@ final class QuakeAttack extends Attack {
             return;
         }
         double front = front(time);
-        double height = 0.4 + 0.18 * power;
+        double height = (0.4 + 0.18 * power) * (stomp ? 0.7 : 1);
         Vec3 there = body(target, 0);
         double since = time - arrival();
         for (Cell cell : cells) {
             double lift = 0;
             double tilt = 0;
-            for (int wave = 0; wave < 2; wave++) {
+            for (int wave = 0; wave < (stomp ? 1 : 2); wave++) {
                 double phase = (front - wave * BEHIND - cell.distance) / WIDTH;
                 if (phase > 0 && phase < 1) {
                     double rise = Math.sin(Math.PI * phase) * (wave == 0 ? 1 : 0.55);

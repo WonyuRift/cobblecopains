@@ -14,7 +14,9 @@ final class DrainAttack extends Attack {
         /** Balance : les deux partagent leurs PV, l'énergie va et vient. */
         PAIN_SPLIT(2, 6, 1.2F, 0.85),
         /** Dévorêve : il mange les rêves de la cible, une énergie rose et violette. */
-        DREAM_EATER(3, 7, 1.3F, 0.95);
+        DREAM_EATER(3, 7, 1.3F, 0.95),
+        /** Vampibaiser : un baiser vole vers la cible, et ses forces reviennent en rose. */
+        DRAINING_KISS(2, 6, 1.1F, 0.85);
 
         private final int strands;
         private final int orbs;
@@ -42,9 +44,10 @@ final class DrainAttack extends Attack {
         this.style = style;
         boolean split = style == Style.PAIN_SPLIT;
         boolean dream = style == Style.DREAM_EATER;
-        this.tint = split ? 0xC070FF : dream ? 0xE070FF : GREEN;
-        this.light = split ? 0xFFB8E8 : dream ? 0xFFC8F0 : 0xE4FFB8;
-        this.look = split || dream ? Look.MAGIC : Look.GRASS;
+        boolean kiss = style == Style.DRAINING_KISS;
+        this.tint = split ? 0xC070FF : dream ? 0xE070FF : kiss ? 0xFF70B8 : GREEN;
+        this.light = split ? 0xFFB8E8 : dream ? 0xFFC8F0 : kiss ? 0xFFD8EC : 0xE4FFB8;
+        this.look = split || dream ? Look.MAGIC : kiss ? Look.PETAL : Look.GRASS;
     }
 
     /** Quand l'énergie commence à sortir. Si l'attaque rate, il n'y a presque rien à prendre. */
@@ -101,6 +104,14 @@ final class DrainAttack extends Attack {
         Vec3 home = shown(attacker, 0.55, brush);
         double charging = pulse(time, 0.2, 0.4, start(), 0.2);
         brush.bright().color(tint, 0.5 * charging).sprite(Ink.GLOW, 0, home, girth(attacker) * 3 * charging, 0);
+        if (style == Style.DRAINING_KISS && time > charge - 0.2F && time < start() + 0.2F) {
+            // Le baiser : un cœur qui grandit devant sa bouche, puis s'envole
+            double fly = ease((time - charge) / travel);
+            Vec3 at = brush.closer(mouth().add(forward.scale(0.2 * breath)).lerp(source(), fly), 0.3 * power);
+            double beat = ease((time - charge + 0.2) / 0.2) * (1 - ease((time - start()) / 0.2));
+            brush.bright().color(0xFF90D0, 0.5 * beat).sprite(Ink.GLOW, 0, at, 1.2 * power, 0);
+            brush.color(0xFFFFFF, 1).sprite(Ink.HEART, 0, at, 0.6 * power * beat * (1 + 0.12 * Math.sin(time * 25)), 0);
+        }
         if (time < start()) {
             return;
         }

@@ -125,7 +125,7 @@ public final class ClientAttacks {
         KINDS.put("rain_dance", RainDanceAttack::new);
         KINDS.put("absorb", setup -> new DrainAttack(setup, DrainAttack.Style.ABSORB));
         KINDS.put("mega_drain", setup -> new DrainAttack(setup, DrainAttack.Style.MEGA_DRAIN));
-        KINDS.put("earthquake", QuakeAttack::new);
+        KINDS.put("earthquake", setup -> new QuakeAttack(setup, false));
         KINDS.put("surf", setup -> new SurfAttack(setup, SurfAttack.Style.SURF));
         KINDS.put("muddy_water", setup -> new SurfAttack(setup, SurfAttack.Style.MUDDY_WATER));
         KINDS.put("feather_dance", setup -> new PowderAttack(setup, PowderAttack.Style.FEATHER));
@@ -370,11 +370,42 @@ public final class ClientAttacks {
         KINDS.put("wake_up_slap", setup -> new PunchAttack(setup, PunchAttack.Style.WAKE_UP_SLAP));
         KINDS.put("echoed_voice", setup -> new TauntAttack(setup, TauntAttack.Style.ECHOED_VOICE));
         KINDS.put("mimic", setup -> new MirrorAttack(setup, MirrorAttack.Style.MIMIC));
+        // Les familles de Miaouss et de Carchacrok
+        KINDS.put("fake_out", setup -> new PunchAttack(setup, PunchAttack.Style.FAKE_OUT));
+        KINDS.put("pay_day", setup -> new RockAttack(setup, RockAttack.Style.PAY_DAY));
+        KINDS.put("power_gem", setup -> new StreamAttack(setup, StreamAttack.Style.POWER_GEM));
+        KINDS.put("quash", setup -> new TeaseAttack(setup, TeaseAttack.Style.QUASH));
+        KINDS.put("iron_head", setup -> new TackleAttack(setup, TackleAttack.Style.IRON_HEAD));
+        KINDS.put("metal_burst", MetalBurstAttack::new);
+        KINDS.put("sand_tomb", setup -> new VortexAttack(setup, VortexAttack.Style.SAND_TOMB));
+        KINDS.put("bulldoze", setup -> new QuakeAttack(setup, true));
+        KINDS.put("dig", DigAttack::new);
+        KINDS.put("sandstorm", setup -> new StormAttack(setup, StormAttack.Style.SANDSTORM));
+        // Évoli et ses évolutions
+        KINDS.put("refresh", setup -> new CareAttack(setup, CareAttack.Style.REFRESH));
+        KINDS.put("aqua_ring", setup -> new CareAttack(setup, CareAttack.Style.AQUA_RING));
+        KINDS.put("morning_sun", setup -> new CareAttack(setup, CareAttack.Style.MORNING_SUN));
+        KINDS.put("moonlight", setup -> new CareAttack(setup, CareAttack.Style.MOONLIGHT));
+        KINDS.put("trump_card", setup -> new RockAttack(setup, RockAttack.Style.TRUMP_CARD));
+        KINDS.put("aurora_beam", setup -> new StreamAttack(setup, StreamAttack.Style.AURORA_BEAM));
+        KINDS.put("acid_armor", setup -> new GuardAttack(setup, GuardAttack.Style.ACID_ARMOR));
+        KINDS.put("thunder_fang", setup -> new BiteAttack(setup, BiteAttack.Style.THUNDER_FANG));
+        KINDS.put("psych_up", setup -> new PsyAttack(setup, PsyAttack.Style.PSYCH_UP));
+        KINDS.put("skill_swap", setup -> new PsyAttack(setup, PsyAttack.Style.SKILL_SWAP));
+        KINDS.put("grass_whistle", setup -> new TauntAttack(setup, TauntAttack.Style.GRASS_WHISTLE));
+        KINDS.put("ice_shard", setup -> new BladeAttack(setup, BladeAttack.Style.ICE_SHARD));
+        KINDS.put("snowscape", setup -> new StormAttack(setup, StormAttack.Style.SNOWSCAPE));
+        KINDS.put("freeze_dry", FreezeAttack::new);
+        KINDS.put("mirror_coat", setup -> new MirrorAttack(setup, MirrorAttack.Style.MIRROR_COAT));
+        KINDS.put("blizzard", setup -> new WaveAttack(setup, WaveAttack.Style.BLIZZARD));
+        KINDS.put("fairy_wind", setup -> new WaveAttack(setup, WaveAttack.Style.FAIRY_WIND));
+        KINDS.put("draining_kiss", setup -> new DrainAttack(setup, DrainAttack.Style.DRAINING_KISS));
         // Le premier tour des attaques qui en prennent deux
         KINDS.put("solar_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SOLAR_CHARGE));
         KINDS.put("skull_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKULL_CHARGE));
         KINDS.put("bounce_charge", setup -> new BoostAttack(setup, BoostAttack.Style.BOUNCE_CHARGE));
         KINDS.put("phantom_charge", setup -> new BoostAttack(setup, BoostAttack.Style.PHANTOM_CHARGE));
+        KINDS.put("dig_charge", setup -> new BoostAttack(setup, BoostAttack.Style.DIG_CHARGE));
     }
 
     private static final List<Attack> RUNNING = new ArrayList<>();

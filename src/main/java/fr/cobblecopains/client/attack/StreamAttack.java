@@ -37,7 +37,11 @@ final class StreamAttack extends Attack {
         /** Draco-Choc : une onde de dragon qui jaillit de sa bouche, entourée d'anneaux violets. */
         DRAGON_PULSE(Look.DRAGON, Ink.DRAGON_CORE, Ink.DRAGON_STREAM, 0xFFFFFF, 0.26, 0.9, 0, 1F, 1.5),
         /** Ultralaser : un énorme rayon orangé. */
-        HYPER_BEAM(Look.NORMAL, Ink.BEAM_CORE, Ink.BEAM, 0xFF8C20, 0.3, 0.35, 0, 1.2F, 2.2);
+        HYPER_BEAM(Look.NORMAL, Ink.BEAM_CORE, Ink.BEAM, 0xFF8C20, 0.3, 0.35, 0, 1.2F, 2.2),
+        /** Rayon Gemme : trois gemmes brillent devant lui, un rayon sort de chacune. */
+        POWER_GEM(Look.ROCK, Ink.BEAM_CORE, Ink.BEAM, 0xFF70B8, 0.1, 0.4, 0, 0.9F, 1.4),
+        /** Onde Boréale : un rayon froid, entouré d'anneaux aux couleurs de l'arc-en-ciel. */
+        AURORA_BEAM(Look.ICE, Ink.BEAM_CORE, Ink.BEAM, 0x70D8FF, 0.18, 0.4, 0, 0.9F, 1.3);
 
         private final Look look;
         private final Ink core;
@@ -87,6 +91,12 @@ final class StreamAttack extends Attack {
 
     /** D'où part le flot : les deux canons de Tortank, la fleur de Florizarre, ou la bouche. */
     private List<Vec3> muzzles() {
+        if (style == Style.POWER_GEM) {
+            // Un triangle de gemmes
+            Vec3 front = body(attacker, 0.6).add(forward.scale(girth(attacker) + 0.35 * breath));
+            double far = 0.45 * breath;
+            return List.of(front.add(0, far, 0), front.add(side.scale(far)).add(0, -0.5 * far, 0), front.add(side.scale(-far)).add(0, -0.5 * far, 0));
+        }
         if (style == Style.SOLAR_BEAM) {
             return List.of(top().add(0, 0.1 * breath, 0));
         }
@@ -238,18 +248,37 @@ final class StreamAttack extends Attack {
         }
     }
 
+    /** Rayon Gemme : les trois gemmes, taillées en pointe des deux côtés. */
+    private void gems(Brush brush, float time) {
+        double shown = pulse(time, 0.15, 0.3, end(), 0.2);
+        if (shown <= 0) {
+            return;
+        }
+        int[] colors = {0xFF5AA8, 0x58C8FF, 0xFFC840};
+        List<Vec3> spots = muzzles();
+        for (int i = 0; i < spots.size(); i++) {
+            Vec3 at = spots.get(i);
+            Vec3 tall = new Vec3(0, 0.24 * breath * shown, 0);
+            brush.bright().color(colors[i], 0.5 * shown).sprite(Ink.GLOW, 0, at, 0.9 * breath, 0);
+            brush.color(colors[i], 1).tube(Ink.BEAM_CORE, new Vec3[]{at.subtract(tall), at.add(tall.scale(0.25)), at.add(tall)}, new double[]{0, 0.14 * breath * shown, 0}, 4, 1, 0, 1, time);
+        }
+    }
+
     @Override
     protected void draw(Brush brush, float time) {
         double grown = ease((time - 0.25) / (charge - 0.25)) * (1 - ease((time - charge) / 0.15));
         if (grown > 0) {
             muzzles().forEach(muzzle -> ball(brush, muzzle, grown, time));
         }
+        if (style == Style.POWER_GEM) {
+            gems(brush, time);
+        }
         double head = head(time);
         double tail = tail(time);
         if (head - tail >= 0.02) {
             from.forEach(start -> flow(brush, start, head, tail, time));
         }
-        if ((style == Style.PSYBEAM || style == Style.MYSTICAL_FIRE || style == Style.DARK_PULSE || style == Style.NIGHT_SHADE || style == Style.DRAGON_PULSE) && head - tail >= 0.02) {
+        if ((style == Style.AURORA_BEAM || style == Style.PSYBEAM || style == Style.MYSTICAL_FIRE || style == Style.DARK_PULSE || style == Style.NIGHT_SHADE || style == Style.DRAGON_PULSE) && head - tail >= 0.02) {
             Vec3 start = from.getFirst();
             Vec3 way = to.subtract(start).normalize();
             Vec3 up = way.cross(side).normalize();
@@ -260,8 +289,8 @@ final class StreamAttack extends Attack {
                     continue;
                 }
                 Vec3 at = start.lerp(to, part);
-                if (style == Style.PSYBEAM) {
-                    brush.bright().color(colors[i % colors.length], 0.9).hoop(Ink.BEAM, at, side, up, (0.3 + 0.1 * Math.sin(time * 9 + i)) * power, 0.035 * power, 1, time * 3);
+                if (style == Style.PSYBEAM || style == Style.AURORA_BEAM) {
+                    brush.bright().color(colors[i % colors.length], 0.9).hoop(Ink.BEAM, at, side, up, (0.3 + (style == Style.AURORA_BEAM ? 0.25 * part : 0) + 0.1 * Math.sin(time * 9 + i)) * power, (style == Style.AURORA_BEAM ? 0.05 : 0.035) * power, 1, time * 3);
                 } else if (style == Style.DARK_PULSE) {
                     brush.bright().color(i % 2 == 0 ? 0x6030A0 : 0xC090FF, 0.9).hoop(Ink.DARK_STREAM, at, side, up, (0.35 + 0.08 * Math.sin(time * 9 + i)) * power, 0.06 * power, 1, time * 3);
                 } else if (style == Style.DRAGON_PULSE) {

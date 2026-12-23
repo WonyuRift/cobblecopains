@@ -22,7 +22,9 @@ final class GuardAttack extends Attack {
         /** Pico-Défense : une bulle hérissée d'épines. */
         SPIKY_SHIELD(0x9CE060, 0xE8FFC0, null),
         /** Air Veinard : des signes dorés tournent autour de lui, des étoiles tombent. */
-        LUCKY_CHANT(0xFFD860, 0xFFF4B0, null);
+        LUCKY_CHANT(0xFFD860, 0xFFF4B0, null),
+        /** Acidarmure : il fond en flaque, puis se reforme sous une couche liquide. */
+        ACID_ARMOR(0xB070E8, 0xE8D0FF, null);
 
         private final int tint;
         private final int shine;
@@ -81,6 +83,16 @@ final class GuardAttack extends Attack {
                     Vec3 way = anywhere(-0.2);
                     add(Bit.sprite(Ink.SPARK, middle().add(way.scale(radius)), 14, random).speed(way.scale(0.06)).color(style.shine, 1).size(0.35 * breath, 0.1));
                 }
+            }
+        }
+        if (style == Style.ACID_ARMOR) {
+            double melted = pulse(time, 0.2, 0.35, ready() + 0.15, 0.3);
+            Nudge.swell(attacker, 0.55 * melted, -0.72 * melted);
+            if (melted > 0.2 && time < ready() + 0.1F) {
+                Vec3 at = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)) + 0.03, feet.z);
+                add(Bit.flat(Ink.PUDDLE, at, 10, random).color(0x9050D0, 0.8).size(radius * 2.6 * melted, radius * 2.2 * melted));
+                double angle = between(0, Math.PI * 2);
+                add(Bit.sprite(Ink.BUBBLE, at.add(Math.cos(angle) * radius * 0.9, 0.05, Math.sin(angle) * radius * 0.9), 14, random).speed(new Vec3(0, 0.04, 0)).color(0xD0A0FF, 1).size(0.2 * breath, 0.08));
             }
         }
         if (style == Style.DEFENSE_CURL) {
@@ -146,7 +158,7 @@ final class GuardAttack extends Attack {
             double tall = tall() * 1.3 * pop;
             brush.bright();
             if (style != Style.SAFEGUARD && style != Style.DEFENSE_CURL && style != Style.LUCKY_CHANT) {
-                brush.color(style.tint, 0.85 * gone * flicker).bubble(Ink.HEX, middle, radius * 1.25 * pop, tall, dome, 4, time * 0.15);
+                brush.color(style.tint, 0.85 * gone * flicker).bubble(style == Style.ACID_ARMOR ? Ink.STREAM : Ink.HEX, middle, radius * 1.25 * pop, tall, dome, 4, time * 0.15);
             }
             brush.color(style.tint, 0.28 * gone).bubble(Ink.HALO, middle, radius * 1.2 * pop, tall * 0.96, dome, 2, -time * 0.3);
             if (style == Style.SPIKY_SHIELD) {

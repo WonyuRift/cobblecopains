@@ -1,9 +1,10 @@
 package fr.cobblecopains.client.attack;
 
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Jet-Pierres, Éboulement, Anti-Air et Pouvoir Antique : des rochers sortent du sol et sont lancés, ou tombent du ciel. Dégommage lance un objet, Picots sème des pointes. */
+/** Jet-Pierres, Éboulement, Anti-Air et Pouvoir Antique : des rochers sortent du sol et sont lancés, ou tombent du ciel. Dégommage lance un objet, Picots sème des pointes, Jackpot lance des pièces, Atout lance des cartes. */
 final class RockAttack extends VolleyAttack {
     enum Style {
         ROCK_THROW(3, 0.15F),
@@ -15,7 +16,11 @@ final class RockAttack extends VolleyAttack {
         /** Picots : des pointes lancées en cloche se plantent autour de la cible. */
         SPIKES(6, 0.06F),
         /** Pouvoir Antique : des rochers dorés s'élèvent en cercle autour de lui, puis filent vers la cible. */
-        ANCIENT_POWER(5, 0.08F);
+        ANCIENT_POWER(5, 0.08F),
+        /** Jackpot : une pluie de pièces d'or, qui restent un moment par terre. */
+        PAY_DAY(8, 0.06F),
+        /** Atout : des cartes à jouer, lancées en éventail. */
+        TRUMP_CARD(5, 0.09F);
 
         private final int count;
         private final float gap;
@@ -52,6 +57,8 @@ final class RockAttack extends VolleyAttack {
             case SMACK_DOWN -> 0.75 * power;
             case FLING -> 0.32 * power;
             case SPIKES -> 0.22 * power;
+            case PAY_DAY -> 0.34 * power;
+            case TRUMP_CARD -> 0.4 * power;
             case ANCIENT_POWER -> 0.32 * power;
             case ROCK_SLIDE -> (0.45 + 0.2 * (index % 3)) * power;
         };
@@ -104,6 +111,12 @@ final class RockAttack extends VolleyAttack {
         if (thrown()) {
             return shot(index, waiting(index, charge + index * gap), 0.05, 0.12);
         }
+        if (style == Style.TRUMP_CARD) {
+            return shot(index, body(attacker, 0.65).add(forward.scale(attacker.getBbWidth() * 0.5)), 0.12, 0.06);
+        }
+        if (style == Style.PAY_DAY) {
+            return shot(index, body(attacker, 0.65).add(forward.scale(attacker.getBbWidth() * 0.5)), 0.04, between(0.1, 0.25));
+        }
         if (style == Style.FLING) {
             return shot(index, body(attacker, 0.65).add(forward.scale(attacker.getBbWidth() * 0.5)), 0, 0.25);
         }
@@ -131,6 +144,10 @@ final class RockAttack extends VolleyAttack {
 
     @Override
     protected void trail(Shot shot, Vec3 at) {
+        if (style == Style.PAY_DAY || style == Style.TRUMP_CARD) {
+            add(Bit.sprite(Ink.SPARK, at, 8, random).color(0xFFE070, 1).size(0.2 * power, 0.05));
+            return;
+        }
         if (style == Style.FLING || style == Style.SPIKES) {
             add(Bit.sprite(Ink.SPARK, at, 8, random).color(0xFFFFFF, 0.8).size(0.18 * power, 0.05));
             return;
@@ -149,6 +166,33 @@ final class RockAttack extends VolleyAttack {
                 add(Bit.spike(Ink.CRYSTAL, new Vec3(shot.to.x, groundBelow(level, shot.to.add(0, 1, 0)) - 0.02, shot.to.z), way, random.nextInt(50, 70), random).color(0xB0A088, 1).lit());
             }
             dust(ground, 0.3 * power, 4);
+            return;
+        }
+        if (style == Style.TRUMP_CARD) {
+            if (last) {
+                impact(Look.STAR, shot.to, 1.5);
+            } else {
+                burst(shot.to, 0xFFF0D0, 0.7 * power);
+                knock(0.06);
+            }
+            Ink sign = shot.index % 2 == 0 ? Ink.HEART : Ink.STAR;
+            for (int i = 0; i < 4; i++) {
+                add(Bit.sprite(sign, shot.to, random.nextInt(12, 20), random).speed(anywhere(0).scale(between(0.07, 0.14) * power)).fall(0.008, 0.92).color(sign == Ink.HEART ? 0xFFFFFF : 0xFFE070, 1).size(0.28 * power, 0.08));
+            }
+            return;
+        }
+        if (style == Style.PAY_DAY) {
+            if (last) {
+                impact(Look.STAR, shot.to, 1.3);
+            } else {
+                burst(shot.to, 0xFFE070, 0.6 * power);
+                knock(0.04);
+            }
+            // Les pièces rebondissent et restent par terre
+            for (int i = 0; i < 3; i++) {
+                add(Bit.cube(Ink.KNUCKLE, shot.to, random.nextInt(35, 55), random).speed(anywhere(0.3).scale(between(0.08, 0.18) * power)).fall(0.035, 0.96)
+                        .floor(ground.y + 0.05).color(0xFFCC30, 1).lit().size(0.12 * power, 0.1 * power));
+            }
             return;
         }
         if (style == Style.FLING) {
@@ -190,6 +234,25 @@ final class RockAttack extends VolleyAttack {
         }
     }
 
+    /** Atout : une carte blanche, avec un cœur ou une étoile sur chaque face. */
+    private static void card(Brush brush, Vec3 at, double size, double turn, boolean heart) {
+        Vec3 out = new Vec3(Math.cos(turn), 0.25, Math.sin(turn)).normalize();
+        Vec3 across = Brush.across(out);
+        Vec3 up = across.cross(out).normalize();
+        brush.litAt(at).color(0xFFFFFF, 1).box(Ink.KNUCKLE, at, across.scale(size * 0.36), up.scale(size * 0.5), out.scale(size * 0.025));
+        for (int face = -1; face <= 1; face += 2) {
+            brush.bright().color(heart ? 0xFFFFFF : 0xFFC030, 1).plate(heart ? Ink.HEART : Ink.STAR, at.add(out.scale(face * size * 0.05)), out.scale(face), size * 0.5);
+        }
+    }
+
+    /** Jackpot : une pièce d'or qui tourne sur sa tranche. */
+    private static void coin(Brush brush, Vec3 at, double size, double turn) {
+        Vec3 out = new Vec3(Math.cos(turn), 0, Math.sin(turn));
+        double half = size / 2;
+        brush.state(Blocks.GOLD_BLOCK.defaultBlockState(), at, new Vec3(-out.z, 0, out.x).scale(half), new Vec3(0, half, 0), out.scale(half * 0.22));
+        brush.bright().color(0xFFE070, 0.35).sprite(Ink.GLOW, 0, at, size * 2.4, 0);
+    }
+
     private static void boulder(Brush brush, Vec3 at, double size, float turn) {
         brush.litAt(at).color(0xFFFFFF, 1);
         brush.cube(Ink.ROCK_CUBE, at, size, new Quaternionf().rotationXYZ(turn, turn * 0.7F, 0.3F));
@@ -220,6 +283,15 @@ final class RockAttack extends VolleyAttack {
             brush.bright().color(0xFFF4C0, 0.6).sprite(Ink.GLOW, 0, at, size * 3, 0);
             brush.color(0xFFE08A, 1).bubble(Ink.BEAM_CORE, at, size * 0.55, size * 0.55, 1, 2, time * 3);
             brush.color(0xFFFFFF, 0.9).sprite(Ink.FLASH, 0, at, size * 1.6, time * 14);
+            return;
+        }
+        if (style == Style.TRUMP_CARD) {
+            card(brush, at, size(shot.index), time * 12 + shot.index, shot.index % 2 == 0);
+            brush.bright().color(0xFFF0D0, 0.6).streak(Ink.HALO, at, at.subtract(way.scale(1.2 * power)), 0.3 * power);
+            return;
+        }
+        if (style == Style.PAY_DAY) {
+            coin(brush, at, size(shot.index), time * 16 + shot.index);
             return;
         }
         if (style == Style.SPIKES) {

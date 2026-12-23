@@ -1,0 +1,11 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "aqua_ring", "charge": 0.8, "travel": 0 },
+    { "type": "animation", "animation": ["aquaring", "status"], "delay": 0.8 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.watersport.actor');"] },
+    { "type": "pause", "pause": 1.1 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

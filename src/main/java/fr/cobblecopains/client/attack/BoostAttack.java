@@ -24,7 +24,9 @@ final class BoostAttack extends Attack {
         /** Le premier tour de Rebond : il saute très haut dans le ciel. */
         BOUNCE_CHARGE(0xBCE8FF),
         /** Le premier tour de Hantise : il s'enfonce dans son ombre et disparaît. */
-        PHANTOM_CHARGE(0x9070D0);
+        PHANTOM_CHARGE(0x9070D0),
+        /** Tunnel, premier tour : il s'enfonce dans le sol en tournant sur lui-même. */
+        DIG_CHARGE(0xC8A070);
 
         private final int tint;
 
@@ -131,6 +133,22 @@ final class BoostAttack extends Attack {
                 add(Bit.flat(Ink.PUDDLE, feet.add(0, 0.03, 0), 6, random).color(0x2A1E44, 0.85 * (1 - 0.6 * hidden)).size(far * 2.2, far * 0.4));
                 if (hidden < 1) {
                     add(smoke(Look.GHOST, feet.add(anywhere(-1).multiply(1, 0, 1).scale(far)), 16).speed(new Vec3(0, 0.05, 0)).size(0.5 * breath, 1.1 * breath));
+                }
+            }
+            case DIG_CHARGE -> {
+                double sunk = ease((time - 0.3) / (charge + 0.1));
+                Nudge.move(attacker, new Vec3(0, -(attacker.getBbHeight() + 0.4) * sunk, 0));
+                Nudge.turn(attacker, 900 * (time - 0.3));
+                if (!started) {
+                    started = true;
+                    add(new Mark(level, Ink.MUD, null, new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), far * 1.4, 8, 80));
+                }
+                for (int i = 0; sunk < 1 && i < 2; i++) {
+                    Vec3 spot = around.add(0, 0.1, 0);
+                    add(Bit.cube(Ink.MUD_CUBE, spot, random.nextInt(18, 28), random).speed(around.subtract(feet).scale(0.12).add(0, between(0.16, 0.28), 0)).fall(0.035, 0.97).floor(feet.y + 0.05).lit().size(between(0.12, 0.26) * breath, 0.06));
+                }
+                if (sunk < 1) {
+                    add(smoke(Look.MUD, around.add(0, 0.1, 0), 16).speed(new Vec3(0, 0.04, 0)).size(0.35 * breath, 0.9 * breath));
                 }
             }
             case SKULL_CHARGE -> {

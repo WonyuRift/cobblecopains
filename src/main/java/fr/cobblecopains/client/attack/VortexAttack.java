@@ -4,7 +4,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Danse Flammes, Feu d'Enfer, Siphon, Phytomixeur, Ouragan et Vent Violent : le feu, l'eau ou les feuilles entourent la cible en tournant, ou le feu jaillit du sol sous elle. */
+/** Danse Flammes, Feu d'Enfer, Siphon, Phytomixeur, Ouragan, Vent Violent et Tourbi-Sable : le feu, l'eau, les feuilles ou le sable entourent la cible en tournant, ou le feu jaillit du sol sous elle. */
 final class VortexAttack extends Attack {
     private static final float DURATION = 1.15F;
 
@@ -19,15 +19,18 @@ final class VortexAttack extends Attack {
         /** Ouragan : une tornade verte, des flammes de dragon y tournent. */
         TWISTER,
         /** Vent Violent : une énorme tornade grise qui enferme la cible. */
-        HURRICANE
+        HURRICANE,
+        /** Tourbi-Sable : un entonnoir de sable qui l'aspire vers le bas. */
+        SAND_TOMB
     }
 
     private final Style style;
     private final boolean pillar;
     private final boolean water;
     private final boolean leaf;
-    /** Ouragan et Vent Violent : du vent seul. */
+    /** Ouragan, Vent Violent et Tourbi-Sable : du vent seul, ou chargé de sable. */
     private final boolean wind;
+    private final boolean sand;
     private final Look look;
     private Vec3 feet;
     private boolean lit;
@@ -39,8 +42,9 @@ final class VortexAttack extends Attack {
         this.pillar = style == Style.INFERNO;
         this.water = style == Style.WHIRLPOOL;
         this.leaf = style == Style.LEAF_TORNADO;
-        this.wind = style == Style.TWISTER || style == Style.HURRICANE;
-        this.look = water ? Look.WATER : leaf ? Look.GRASS : wind ? Look.WIND : Look.FIRE;
+        this.sand = style == Style.SAND_TOMB;
+        this.wind = style == Style.TWISTER || style == Style.HURRICANE || sand;
+        this.look = water ? Look.WATER : leaf ? Look.GRASS : sand ? Look.SAND : wind ? Look.WIND : Look.FIRE;
     }
 
     /** Quand le feu se referme sur la cible. */
@@ -58,16 +62,16 @@ final class VortexAttack extends Attack {
     }
 
     private double height() {
-        return pillar ? target.getBbHeight() + 2.4 * power : leaf || wind ? target.getBbHeight() * 1.2 + (style == Style.HURRICANE ? 0.8 : 0.7) * power : target.getBbHeight() * (water ? 1.1 : 0.9) + 0.5 * power;
+        return sand ? target.getBbHeight() * 0.7 + 0.35 * power : pillar ? target.getBbHeight() + 2.4 * power : leaf || wind ? target.getBbHeight() * 1.2 + (style == Style.HURRICANE ? 0.8 : 0.7) * power : target.getBbHeight() * (water ? 1.1 : 0.9) + 0.5 * power;
     }
 
     /** La couleur du vent : verte pour Ouragan, grise pour Vent Violent. */
     private int windTint() {
-        return style == Style.TWISTER ? 0x70E8C8 : 0x56668A;
+        return sand ? 0xD0AC68 : style == Style.TWISTER ? 0x70E8C8 : 0x56668A;
     }
 
     private int windCore() {
-        return style == Style.TWISTER ? 0xE8FFF8 : 0x8494B0;
+        return sand ? 0xE8CC90 : style == Style.TWISTER ? 0xE8FFF8 : 0x8494B0;
     }
 
     @Override
@@ -127,6 +131,17 @@ final class VortexAttack extends Attack {
             }
         }
         shiver(pillar ? 0.06 : 0.035);
+        if (sand) {
+            // Le sable l'aspire vers le bas
+            if (hit) {
+                Nudge.move(target, new Vec3(0, -0.3 * target.getBbHeight() * pulse(time, start(), 0.3, end() - 0.05, 0.25), 0));
+            }
+            for (int i = 0; i < 3; i++) {
+                double angle = between(0, Math.PI * 2);
+                double far = radius() * between(0.8, 1.6);
+                add(Bit.cube(Ink.DUST_CUBE, feet.add(Math.cos(angle) * far, between(0.05, 0.5) * height(), Math.sin(angle) * far), random.nextInt(12, 20), random).whirl(feet, 0.45).color(0xE8CC88, 1).lit().size(0.12 * power, 0.05));
+            }
+        }
         Shake.at(feet, pillar ? 0.8 : 0.3);
         for (int i = 0; i < (pillar ? 6 : 4); i++) {
             double angle = between(0, Math.PI * 2);
@@ -198,10 +213,11 @@ final class VortexAttack extends Attack {
         boolean funnel = water || leaf || wind;
         boolean airy = leaf || wind;
         int count = style == Style.HURRICANE ? 5 : funnel ? 4 : 3;
-        Ink core = water ? Ink.STREAM_CORE : airy ? Ink.WIND : Ink.FIRE_CORE;
-        Ink jacket = water ? Ink.STREAM : airy ? Ink.HALO : Ink.FIRE_STREAM;
-        if (style == Style.HURRICANE) {
-            // Un vent gris et opaque : la lumière ne s'additionne pas en blanc
+        // Le sable est opaque : de la lumière le rendrait blanc
+        Ink core = water ? Ink.STREAM_CORE : sand ? Ink.BEAM_CORE : airy ? Ink.WIND : Ink.FIRE_CORE;
+        Ink jacket = water ? Ink.STREAM : sand ? Ink.WIND : airy ? Ink.HALO : Ink.FIRE_STREAM;
+        if (style == Style.HURRICANE || sand) {
+            // Un vent gris ou du sable, opaque : la lumière ne s'additionne pas en blanc
             brush.litAt(feet.add(0, height() * 0.5, 0));
         }
         for (int ring = 0; ring < count; ring++) {

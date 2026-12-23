@@ -74,7 +74,9 @@ final class PunchAttack extends RushAttack {
         /** Charge Os : un os d'aura, plusieurs coups de suite. */
         BONE_RUSH(Look.AURA, 0x9CCBFF, Limb.BONE, Move.STRAIGHT, 4, 0.16F, 1.1, 1.1),
         /** Réveil Forcé : une grande gifle pour réveiller la cible. */
-        WAKE_UP_SLAP(Look.FIGHT, 0xFFD0B0, Limb.HAND, Move.SIDE, 1, 0, 1.35, 1.6);
+        WAKE_UP_SLAP(Look.FIGHT, 0xFFD0B0, Limb.HAND, Move.SIDE, 1, 0, 1.35, 1.6),
+        /** Bluff : deux mains claquent devant le nez de la cible, qui sursaute. */
+        FAKE_OUT(Look.NORMAL, 0xFFE4C8, Limb.HAND, Move.SIDE, 2, 0.05F, 1.05, 1);
 
         private final Look look;
         private final int tint;
@@ -184,6 +186,11 @@ final class PunchAttack extends RushAttack {
                 if (hit) {
                     double squash = pulse(time, strike() - 0.02, 0.05, strike() + 0.3, 0.2);
                     Nudge.swell(target, 0.25 * squash, -0.3 * squash);
+                }
+            }
+            case FAKE_OUT -> {
+                if (hit) {
+                    Nudge.move(target, new Vec3(0, 0.35 * power * pulse(time, strike(), 0.07, strike() + 0.25, 0.15), 0));
                 }
             }
             case CLOSE_COMBAT -> {

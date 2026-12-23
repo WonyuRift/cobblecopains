@@ -19,7 +19,9 @@ final class MirrorAttack extends Attack {
         /** Moi d'Abord : il fonce devant la cible, lui prend son attaque et revient avec. */
         ME_FIRST,
         /** Copie : un miroir rose apparaît devant lui, la lumière de la cible vient s'y graver. */
-        MIMIC
+        MIMIC,
+        /** Voile Miroir : son corps devient un miroir, qui renvoie l'attaque en rayons de couleur. */
+        MIRROR_COAT
     }
 
     private final Style style;
@@ -40,7 +42,7 @@ final class MirrorAttack extends Attack {
     @Override
     protected float end() {
         return switch (style) {
-            case MIRROR_MOVE, MIMIC -> charge + travel + SHOW;
+            case MIRROR_MOVE, MIMIC, MIRROR_COAT -> charge + travel + SHOW;
             case COPYCAT -> charge + 0.55F;
             case ME_FIRST -> charge + travel + 0.35F;
         };
@@ -158,6 +160,50 @@ final class MirrorAttack extends Attack {
         }
     }
 
+    /** Voile Miroir : l'éclat des coups reçus se rassemble sur lui, puis repart. */
+    private void coat(float time) {
+        if (time > 0.15F && time < charge) {
+            Vec3 away = anywhere(-0.4).scale(girth(attacker) * 1.8);
+            add(Bit.sprite(Ink.SPARK, body(attacker, 0.5).add(away), 9, random).speed(away.scale(-1 / 9.5)).color(random.nextBoolean() ? 0xFFB0E8 : GLASS, 1).size(0.3 * breath, 0.1));
+        }
+        if (!shone && time >= charge) {
+            shone = true;
+            burst(body(attacker, 0.5), 0xC0A0FF, 0.7 * breath);
+            Shake.at(body(attacker, 0.5), 0.5);
+        }
+        if (!reached && time >= charge + travel) {
+            reached = true;
+            if (hit) {
+                impact(Look.MAGIC, body(target, 0.5), 1.4);
+                Shake.at(aim(), 1);
+            }
+        }
+    }
+
+    /** Voile Miroir : un voile de verre autour de lui, puis trois rayons vers la cible. */
+    private void drawCoat(Brush brush, float time) {
+        double shown = pulse(time, 0.15, 0.3, charge + travel + 0.15, 0.25);
+        Vec3 middle = shown(attacker, 0.5, brush);
+        double far = girth(attacker) * 1.2;
+        if (shown > 0) {
+            double tall = attacker.getBbHeight() * 0.62 + 0.1;
+            brush.bright().color(0xE0F0FF, 0.75 * shown).bubble(Ink.PANE, middle, far, tall, shown, 5, time * 0.25);
+            brush.color(0xFFC8F0, 0.3 * shown).bubble(Ink.HALO, middle, far * 1.03, tall * 1.03, shown, 3, -time * 0.4);
+        }
+        Vec3 to = hit ? body(target, 0.5) : aim();
+        int[] colors = {0xFF50C0, 0xFFD050, 0x40B0FF};
+        for (int i = 0; i < 3; i++) {
+            double head = ease((time - charge) / travel);
+            double tail = ease((time - charge - 0.2) / travel);
+            if (head - tail > 0.02) {
+                Vec3 from = middle.add(side.scale((i - 1) * far * 0.6)).add(0, (i == 1 ? 0.25 : 0) * attacker.getBbHeight(), 0);
+                Vec3[] ray = {from.lerp(to, tail), from.lerp(to, head)};
+                brush.bright().color(colors[i], 1).tube(Ink.BEAM_CORE, ray, new double[]{0.02, 0.09 * power}, 6, 1, -time * 6);
+                brush.color(colors[i], 0.35).tube(Ink.HALO, ray, new double[]{0.05, 0.2 * power}, 6, 1, -time * 6);
+            }
+        }
+    }
+
     /** La couleur du verre : rose pour Copie. */
     private int glass() {
         return style == Style.MIMIC ? 0xFFC8EC : GLASS;
@@ -171,6 +217,10 @@ final class MirrorAttack extends Attack {
     protected void tick(float time) {
         if (style == Style.COPYCAT) {
             copycat(time);
+            return;
+        }
+        if (style == Style.MIRROR_COAT) {
+            coat(time);
             return;
         }
         if (style == Style.ME_FIRST) {
@@ -197,6 +247,10 @@ final class MirrorAttack extends Attack {
     protected void draw(Brush brush, float time) {
         if (style == Style.COPYCAT) {
             drawCopycat(brush, time);
+            return;
+        }
+        if (style == Style.MIRROR_COAT) {
+            drawCoat(brush, time);
             return;
         }
         if (style == Style.ME_FIRST) {

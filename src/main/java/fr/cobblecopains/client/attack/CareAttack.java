@@ -4,7 +4,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Les attaques qui soignent ou qui aident : Vibra Soin, Fontaine de Vie, Coup d'Main, Atterrissage, Soin, Relais et Recyclage. */
+/** Les attaques qui soignent ou qui aident : Vibra Soin, Fontaine de Vie, Coup d'Main, Atterrissage, Soin, Relais, Recyclage, Régénération, Anneau Hydro, Aurore et Rayon Lune. */
 final class CareAttack extends Attack {
     private static final int PINK = 0xFF9CD0;
     private static final int GREEN = 0x90F0A0;
@@ -24,7 +24,15 @@ final class CareAttack extends Attack {
         /** Relais : il lève un bâton de relais, le lance en l'air, puis rentre pour laisser sa place. */
         BATON_PASS(0.9F),
         /** Recyclage : des flèches vertes tournent au-dessus de lui, et l'objet qu'il avait utilisé revient. */
-        RECYCLE(0.8F);
+        RECYCLE(0.8F),
+        /** Régénération : une eau claire le rince de bas en haut, ce qui le gênait s'envole. */
+        REFRESH(0.9F),
+        /** Anneau Hydro : un anneau d'eau tourne autour de lui et le soigne. */
+        AQUA_RING(1.1F),
+        /** Aurore : le soleil du matin se lève au-dessus de lui, ses rayons le soignent. */
+        MORNING_SUN(1.2F),
+        /** Rayon Lune : un croissant de lune brille au-dessus de lui, sa lumière le soigne. */
+        MOONLIGHT(1.2F);
 
         /** Combien de temps l'effet reste après son arrivée. */
         private final float hold;
@@ -109,6 +117,25 @@ final class CareAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, baton(time).add(anywhere(-1).scale(0.25 * breath)), 12, random).speed(new Vec3(0, 0.02, 0)).color(random.nextBoolean() ? PINK : GOLD, 1).size(0.22 * breath, 0.06));
                 }
             }
+            case REFRESH -> {
+                // Ce qui le gênait s'en va en fumée
+                if (time > 0.25F && time < arrive() + 0.1F) {
+                    Vec3 way = anywhere(0.1);
+                    add(smoke(Look.DARK, body(attacker, 0.5).add(way.scale(far * 0.8)), 12).speed(way.scale(0.08)).size(0.3 * breath, 0.1));
+                }
+            }
+            case AQUA_RING -> {
+                if (time > 0.25F && time < end() - 0.3F && random.nextInt(2) == 0) {
+                    double angle = between(0, Math.PI * 2);
+                    add(Bit.sprite(Ink.BUBBLE, body(attacker, 0.45).add(Math.cos(angle) * far * 1.35, 0, Math.sin(angle) * far * 1.35), 16, random).speed(new Vec3(0, 0.03, 0)).size(0.16 * breath, 0.08));
+                }
+            }
+            case MORNING_SUN, MOONLIGHT -> {
+                // Des poussières de lumière descendent sur lui
+                if (time > charge * 0.6F && time < end() - 0.3F) {
+                    add(Bit.sprite(Ink.SPARK, star(time).add(anywhere(-1).multiply(1, 0.3, 1).scale(far)), 18, random).speed(new Vec3(0, -0.06, 0)).color(random.nextBoolean() ? tint() : 0xFFFFFF, 1).size(0.24 * breath, 0.08));
+                }
+            }
             case RECYCLE -> {
                 if (time > 0.25F && time < end() - 0.2F && random.nextInt(2) == 0) {
                     add(Bit.sprite(Ink.SPARK, above().add(anywhere(-1).scale(0.6 * breath)), 12, random).speed(new Vec3(0, 0.02, 0)).color(random.nextBoolean() ? GREEN : 0xFFFFFF, 1).size(0.22 * breath, 0.06));
@@ -146,7 +173,7 @@ final class CareAttack extends Attack {
         if (healed != null && time > arrive() && time < end() - 0.2F && random.nextInt(2) == 0) {
             double angle = between(0, Math.PI * 2);
             Vec3 at = body(healed, 0).add(Math.cos(angle) * girth(healed) * 0.8, between(0, 0.6) * healed.getBbHeight(), Math.sin(angle) * girth(healed) * 0.8);
-            add(Bit.sprite(Ink.SPARK, at, 16, random).speed(new Vec3(0, 0.06, 0)).color(style == Style.LIFE_DEW ? 0x9CE0FF : GREEN, 1).size(0.28 * power, 0.08));
+            add(Bit.sprite(Ink.SPARK, at, 16, random).speed(new Vec3(0, 0.06, 0)).color(tint(), 1).size(0.28 * power, 0.08));
         }
     }
 
@@ -154,9 +181,105 @@ final class CareAttack extends Attack {
     private Entity healed() {
         return switch (style) {
             case HEAL_PULSE -> hit ? target : null;
-            case LIFE_DEW, ROOST, RECOVER -> attacker;
+            case LIFE_DEW, ROOST, RECOVER, REFRESH, AQUA_RING, MORNING_SUN, MOONLIGHT -> attacker;
             case HELPING_HAND, BATON_PASS, RECYCLE -> null;
         };
+    }
+
+    /** La couleur de ce qui le soigne. */
+    private int tint() {
+        return switch (style) {
+            case LIFE_DEW, REFRESH, AQUA_RING -> 0x9CE0FF;
+            case MORNING_SUN -> 0xFFE070;
+            case MOONLIGHT -> 0xE4DCFF;
+            default -> GREEN;
+        };
+    }
+
+    /** Aurore et Rayon Lune : là où brille l'astre, qui monte au-dessus de lui. */
+    private Vec3 star(float time) {
+        return top().add(0, (0.2 + 0.75 * ease((time - 0.15) / (charge - 0.1))) * breath, 0).subtract(forward.scale(0.3 * breath));
+    }
+
+    /** Régénération : deux anneaux d'eau montent le long de son corps. */
+    private void rinse(Brush brush, float time) {
+        Vec3 feet = shown(attacker, 0, brush);
+        double far = girth(attacker) * 1.05;
+        for (int k = 0; k < 2; k++) {
+            double done = (time - 0.2 - k * 0.25) / 0.7;
+            if (done > 0 && done < 1) {
+                Vec3 at = feet.add(0, done * attacker.getBbHeight() * 1.05, 0);
+                double shown = Math.min(1, 3 * Math.sin(Math.PI * done));
+                brush.bright().color(0xFFFFFF, shown).band(Ink.STREAM, at, far, far * 1.06, 0.35 * breath, 5, time * 2);
+                brush.color(0x80D0FF, 0.5 * shown).band(Ink.HALO, at, far * 1.03, far * 1.1, 0.5 * breath, 5, time * 2);
+            }
+        }
+    }
+
+    /** Anneau Hydro : un anneau d'eau qui penche en tournant. */
+    private void ring(Brush brush, float time) {
+        double shown = pulse(time, 0.15, 0.4, end(), 0.3);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 middle = shown(attacker, 0.45, brush);
+        Vec3 a = side.add(0, 0.25 * Math.sin(time * 3), 0).normalize();
+        Vec3 b = forward.add(0, 0.25 * Math.cos(time * 3), 0).normalize();
+        double radius = girth(attacker) * (1.35 + 0.6 * (1 - shown));
+        brush.bright().color(0xFFFFFF, 1).hoop(Ink.STREAM_CORE, middle, a, b, radius, 0.08 * breath * shown, 1.2, time * 2);
+        brush.color(0xFFFFFF, 0.8 * shown).hoop(Ink.STREAM, middle, a, b, radius, 0.15 * breath * shown, 1.6, time * 3);
+    }
+
+    /** Aurore : un petit soleil, et ses rayons qui descendent sur lui. */
+    private void sun(Brush brush, float time) {
+        double shown = pulse(time, 0.15, 0.4, end(), 0.3);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 at = star(time);
+        double size = 0.26 * breath * shown;
+        brush.bright().color(0xFFB040, 0.7 * shown).sprite(Ink.GLOW, 0, at, size * 7, 0);
+        brush.color(0xFFD050, 1).bubble(Ink.BEAM_CORE, at, size, size, 1, 2, time);
+        for (int i = 0; i < 8; i++) {
+            // Des rayons pleins tout autour, qui se voient sur le ciel
+            double angle = time * 1.5 + i * Math.PI / 4;
+            Vec3 in = brush.slide(at, Math.cos(angle) * size * 1.35, Math.sin(angle) * size * 1.35);
+            Vec3 out = brush.slide(at, Math.cos(angle) * size * 2, Math.sin(angle) * size * 2);
+            brush.color(0xFFC040, 1).tube(Ink.BEAM_CORE, new Vec3[]{in, out}, new double[]{size * 0.17, 0}, 4, 0.5, 0);
+        }
+        beams(brush, at, 0xFFE8A0, shown, time);
+    }
+
+    /** Rayon Lune : un croissant de lune, et sa lumière douce. */
+    private void moon(Brush brush, float time) {
+        double shown = pulse(time, 0.15, 0.4, end(), 0.3);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 at = star(time);
+        double size = 0.36 * breath * shown;
+        // La lueur reste derrière la lune, sinon elle la noie
+        brush.bright().color(0xB0A0FF, 0.35 * shown).sprite(Ink.GLOW, 0, brush.closer(at, -0.6 * breath), size * 5, 0);
+        Vec3[] path = new Vec3[13];
+        double[] thick = new double[13];
+        for (int i = 0; i < 13; i++) {
+            double angle = Math.toRadians(75 + 210 * i / 12.0);
+            path[i] = brush.slide(at, Math.cos(angle) * size, Math.sin(angle) * size);
+            thick[i] = size * 0.34 * Math.sin(Math.PI * i / 12);
+        }
+        brush.color(0xFFE48A, 1).tube(Ink.BEAM_CORE, path, thick, 6, 0.8, 0);
+        beams(brush, at.subtract(0, 1.3 * size, 0), 0xA898FF, shown, time);
+    }
+
+    /** La lumière qui descend de l'astre jusqu'à lui. */
+    private void beams(Brush brush, Vec3 at, int rgb, double shown, float time) {
+        double down = ease((time - charge + 0.25) / 0.35) * shown;
+        Vec3 feet = shown(attacker, 0, brush);
+        for (int i = 0; i < 4; i++) {
+            double angle = i * Math.PI / 2 + 0.5 * Math.sin(time + i);
+            Vec3 foot = feet.add(Math.cos(angle) * girth(attacker) * 0.8, 0, Math.sin(angle) * girth(attacker) * 0.8);
+            brush.bright().color(rgb, 0.55 * down * (0.75 + 0.25 * Math.sin(time * 6 + i * 2))).crossed(Ink.RAY, 0, foot, at, 0.5 * breath, i);
+        }
     }
 
     /** Recyclage : au-dessus de sa tête. */
@@ -236,6 +359,10 @@ final class CareAttack extends Attack {
             case RECOVER -> aura(brush, GREEN, 0.8 * pulse(time, 0.2, 0.3, arrive() + 0.2, 0.3), time);
             case BATON_PASS -> baton(brush, time);
             case RECYCLE -> recycle(brush, time);
+            case REFRESH -> rinse(brush, time);
+            case AQUA_RING -> ring(brush, time);
+            case MORNING_SUN -> sun(brush, time);
+            case MOONLIGHT -> moon(brush, time);
         }
         Entity healed = healed();
         if (healed != null) {
@@ -306,7 +433,7 @@ final class CareAttack extends Attack {
         if (shown <= 0) {
             return;
         }
-        int rgb = style == Style.LIFE_DEW ? 0x9CE0FF : GREEN;
+        int rgb = tint();
         Vec3 feet = shown(healed, 0, brush);
         double far = girth(healed);
         double size = healed == attacker ? breath : power;

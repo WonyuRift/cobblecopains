@@ -37,6 +37,10 @@ final class PsyAttack extends Attack {
         POWER_SWAP(0.7F),
         /** Permugarde : deux boules bleues se croisent, la défense s'échange. */
         GUARD_SWAP(0.7F),
+        /** Échange : deux boules violettes se croisent, chacun prend le talent de l'autre. */
+        SKILL_SWAP(0.7F),
+        /** Boost : des anneaux tournent sur la cible, et ses forces sont copiées sur lui. */
+        PSYCH_UP(0.9F),
         /** Entrave : un sceau se referme autour de la cible, puis une croix rouge. */
         DISABLE(0.8F),
         /** Morphing : des anneaux le parcourent, un éclair, puis il a la forme de la cible. */
@@ -192,7 +196,7 @@ final class PsyAttack extends Attack {
             }
             // Les éclats de Frappe Psy apparaissent autour de la cible
             case PSYSTRIKE -> burst(spot(), VIOLET, 0.7 * power);
-            case POWER_SWAP, GUARD_SWAP -> {
+            case POWER_SWAP, GUARD_SWAP, SKILL_SWAP -> {
                 burst(body(attacker, 0.5), swapTint(), 0.9 * breath);
                 burst(spot(), swapTint(), 0.9 * power);
             }
@@ -202,6 +206,7 @@ final class PsyAttack extends Attack {
                     Shake.at(spot(), 0.3);
                 }
             }
+            case PSYCH_UP -> burst(spot(), PINK, (hit ? 1 : 0.6) * power);
             case TRANSFORM -> {
                 burst(body(attacker, 0.6), 0xFFFFFF, 1.3 * breath);
                 add(Bit.sprite(Ink.RING, body(attacker, 0.5), 10, random).color(0xFFD0F0, 1).size(girth(attacker), girth(attacker) * 3));
@@ -239,7 +244,8 @@ final class PsyAttack extends Attack {
             case MAGIC_ROOM -> room(brush, time);
             case ROLE_PLAY -> copy(brush, time);
             case REFLECT_TYPE -> reflect(brush, time);
-            case SWITCHEROO, TRICK, POWER_SWAP, GUARD_SWAP -> swap(brush, time);
+            case SWITCHEROO, TRICK, POWER_SWAP, GUARD_SWAP, SKILL_SWAP -> swap(brush, time);
+            case PSYCH_UP -> psychUp(brush, time);
             case CONFUSION -> confusion(brush, time);
             case PSYWAVE -> psywave(brush, time);
             case PSYSTRIKE -> psystrike(brush, time);
@@ -377,10 +383,10 @@ final class PsyAttack extends Attack {
         double lift = Math.sin(Math.PI * going) * 1.2 * power;
         Vec3 a = mine.lerp(theirs, ease(going)).add(side.scale(lift * 0.5)).add(0, lift, 0);
         Vec3 b = theirs.lerp(mine, ease(going)).add(side.scale(-lift * 0.5)).add(0, lift * 0.4, 0);
-        double size = (style == Style.POWER_SWAP || style == Style.GUARD_SWAP ? 0.3 : 0.22) * power;
+        double size = (style == Style.POWER_SWAP || style == Style.GUARD_SWAP || style == Style.SKILL_SWAP ? 0.3 : 0.22) * power;
         boolean trick = style == Style.TRICK;
         // Permuforce et Permugarde : deux boules de la même couleur
-        boolean stats = style == Style.POWER_SWAP || style == Style.GUARD_SWAP;
+        boolean stats = style == Style.POWER_SWAP || style == Style.GUARD_SWAP || style == Style.SKILL_SWAP;
         // Tour de Magie : des paquets violets, et des points d'interrogation à la place des étoiles
         Ink mark = trick ? Ink.QUESTION : Ink.STAR;
         int glow = stats ? swapTint() : trick ? VIOLET : 0xFFE070;
@@ -395,7 +401,32 @@ final class PsyAttack extends Attack {
 
     /** Permuforce : rouge comme l'attaque. Permugarde : bleu comme la défense. */
     private int swapTint() {
-        return style == Style.POWER_SWAP ? 0xFF5040 : 0x4890FF;
+        return style == Style.POWER_SWAP ? 0xFF5040 : style == Style.SKILL_SWAP ? 0xB060FF : 0x4890FF;
+    }
+
+    /** Boost : des anneaux hypnotiques sur la cible, puis trois lueurs lui volent une copie de ses forces. */
+    private void psychUp(Brush brush, float time) {
+        Vec3 there = hit ? shown(target, 0.5, brush) : spot();
+        double read = pulse(time, charge - 0.3, 0.2, arrive() + 0.25, 0.2);
+        for (int i = 0; read > 0 && i < 3; i++) {
+            double in = 1 - (time * 1.6 + i / 3.0) % 1;
+            double size = girth(target) * (0.6 + 1.6 * in);
+            brush.bright().color(i % 2 == 0 ? PINK : 0xFFE070, 0.9 * read * Math.sin(Math.PI * in)).sprite(Ink.RING, 0, brush.closer(there, girth(target)), size * 1.6, time * 2);
+        }
+        int[] colors = {0xFF6048, 0x58A0FF, 0xFFD850};
+        Vec3 home = shown(attacker, 0.55, brush);
+        for (int i = 0; i < 3; i++) {
+            double done = (time - arrive() - i * 0.09) / 0.45;
+            if (done > 0 && done < 1) {
+                double angle = i * Math.PI * 2 / 3 + done * 5;
+                double wide = 0.45 * power * Math.sin(Math.PI * done);
+                Vec3 at = there.lerp(home, ease(done)).add(side.scale(Math.cos(angle) * wide)).add(0, Math.sin(angle) * wide, 0);
+                brush.bright().color(colors[i], 0.8).sprite(Ink.GLOW, 0, at, 0.9 * power, 0);
+                brush.color(colors[i], 1).bubble(Ink.BEAM_CORE, at, 0.13 * power, 0.13 * power, 1, 2, time * 3);
+            }
+        }
+        double strong = pulse(time, arrive() + 0.45, 0.15, end(), 0.2);
+        aura(brush, 0xFFD860, strong, time);
     }
 
     /** Choc Mental : des ondes roses, puis la cible tangue dans deux anneaux. */

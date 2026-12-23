@@ -30,7 +30,9 @@ final class TeaseAttack extends Attack {
         /** Doux Baiser : il envoie un baiser, un gros cœur vole vers la cible, qui voit des étoiles. */
         SWEET_KISS,
         /** Camaraderie : il sautille gentiment, des cœurs et des étoiles volent vers la cible, qui se radoucit. */
-        PLAY_NICE
+        PLAY_NICE,
+        /** À la Queue : une grande main d'ombre appuie sur la tête de la cible, qui passera la dernière. */
+        QUASH
     }
 
     private final Style style;
@@ -115,7 +117,7 @@ final class TeaseAttack extends Attack {
                     case TAUNT, SWAGGER -> 0xFF5040;
                     case TORMENT -> 0xA060E0;
                     case CHARM, BABY_DOLL_EYES, CAPTIVATE, SWEET_KISS, PLAY_NICE -> 0xFF90C8;
-                    case SPITE -> 0x8050D0;
+                    case SPITE, QUASH -> 0x8050D0;
                     case TEARFUL_LOOK -> 0x80C0FF;
                     case ENCORE -> 0xFFE070;
                 }, 1.1 * power);
@@ -144,6 +146,12 @@ final class TeaseAttack extends Attack {
                 }
             }
             case TEARFUL_LOOK -> add(Bit.sprite(Ink.SPARK, spot, 12, random).speed(new Vec3(0, -0.07, 0)).color(0x80B0FF, 1).size(0.28 * power, 0.1));
+            case QUASH -> {
+                // Écrasée par la main, elle attend son tour
+                double squash = pulse(time, reach(), 0.08, end() - 0.35, 0.2);
+                Nudge.swell(target, 0.22 * squash, -0.3 * squash);
+                add(smoke(Look.DARK, body(target, 0).add(Math.cos(angle) * far * 1.4, 0.1, Math.sin(angle) * far * 1.4), 14).speed(new Vec3(Math.cos(angle) * 0.04, 0.01, Math.sin(angle) * 0.04)).size(0.3 * power, 0.7 * power));
+            }
             case SPITE -> {
                 // Ses forces s'éteignent : des lueurs bleues montent et disparaissent
                 add(Bit.sprite(Ink.SPARK, spot, 16, random).speed(new Vec3(0, 0.05, 0)).color(0x80A8FF, 1).size(0.3 * power, 0.05));
@@ -175,6 +183,7 @@ final class TeaseAttack extends Attack {
                 }
             }
             case SPITE -> torment(brush, time);
+            case QUASH -> quash(brush, time);
             case TEARFUL_LOOK -> tears(brush, time);
             case ENCORE -> encore(brush, time);
             case SWAGGER -> {
@@ -185,6 +194,26 @@ final class TeaseAttack extends Attack {
                     dizzy(brush, time);
                 }
             }
+        }
+    }
+
+    /** À la Queue : la main descend, paume vers le bas, et appuie. */
+    private void quash(Brush brush, float time) {
+        double shown = pulse(time, charge - 0.25, 0.2, end() - 0.3, 0.15);
+        if (shown <= 0) {
+            return;
+        }
+        double size = (0.35 * power + 0.35 * girth(target)) * shown;
+        double down = ease((time - charge) / travel);
+        Vec3 head = hit ? shown(target, 1, brush) : aim().add(0, 0.3, 0);
+        Vec3 at = head.add(0, (1 - down) * 1.8 * power + 0.15 * size - 0.25 * target.getBbHeight() * (hit ? pulse(time, reach(), 0.08, end() - 0.35, 0.2) : 0), 0);
+        brush.bright();
+        Limb.HAND.draw(brush, 0x8A68C8, at, new Vec3(0, -1, 0), forward, size);
+        brush.bright().color(0x8050D0, 0.4 * shown).sprite(Ink.GLOW, 0, at, size * 3.5, 0);
+        for (int i = 0; i < 3; i++) {
+            double x = (i - 1) * 0.7 * size;
+            Vec3 top = at.add(side.scale(x)).add(0, 0.2 * size, 0);
+            brush.color(0xB090FF, 0.8 * shown * (1 - down)).streak(Ink.BEAM, top, top.add(0, 1.2 * power, 0), 0.12 * power);
         }
     }
 

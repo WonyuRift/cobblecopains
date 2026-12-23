@@ -14,7 +14,9 @@ final class BiteAttack extends RushAttack {
         FIRE_FANG(Look.FIRE, 1, 1, 0xFFD090, 0xFF8030),
         ICE_FANG(Look.ICE, 1, 1, 0xDCF6FF, 0x68BCF0),
         /** Deux fois, et plus fort. */
-        CRUNCH(Look.DARK, 2, 1.25, 0xFFE8E8, 0x5A2C92);
+        CRUNCH(Look.DARK, 2, 1.25, 0xFFE8E8, 0x5A2C92),
+        /** Crocs Éclair : des éclairs courent entre les crocs. */
+        THUNDER_FANG(Look.ELECTRIC, 1, 1, 0xFFF8C0, 0xFFD020);
 
         private final Look look;
         private final int chomps;
@@ -74,6 +76,18 @@ final class BiteAttack extends RushAttack {
         }
     }
 
+    /** Crocs Éclair : des arcs entre les deux mâchoires, puis sur la cible. */
+    private void zaps(Brush brush, float time, double size) {
+        for (int i = 0; i < 4; i++) {
+            double angle = i * Math.PI / 2 + time * 3;
+            Vec3 at = middle().add(Math.cos(angle) * radius(), 0, Math.sin(angle) * radius());
+            Zap.bolt(brush, at.add(0, gap(time), 0), at.subtract(0, lowGap(time), 0), 0.07 * scale, size, Zap.YELLOW, Zap.flicker(time, i));
+        }
+        if (hit && time > strike()) {
+            Zap.crackle(brush, middle(), radius() * 1.2, 4, 0.06 * scale, size, Zap.YELLOW, Zap.flicker(time, 9));
+        }
+    }
+
     /** De combien les mâchoires sont écartées du milieu. */
     private double gap(float time) {
         double open = target.getBbHeight() * 0.5 + 0.75 * scale;
@@ -121,6 +135,9 @@ final class BiteAttack extends RushAttack {
         double tooth = 0.5 * scale * size;
         int tiles = Math.max(2, (int) Math.round(Math.PI * 2 * radius() / scale));
         brush.bright().color(style.look.glow, 0.65 * size).sprite(Ink.GLOW, 0, brush.closer(middle, radius), radius * 3.4, 0);
+        if (style == Style.THUNDER_FANG) {
+            zaps(brush, time, size);
+        }
         for (int jaw = -1; jaw <= 1; jaw += 2) {
             Vec3 gum = middle.add(0, jaw > 0 ? gap(time) : -lowGap(time), 0);
             brush.bright().color(style.tooth, 1).band(Ink.JAW, gum, radius, radius * 0.86, -jaw * tooth, tiles, jaw > 0 ? 0 : 0.5);

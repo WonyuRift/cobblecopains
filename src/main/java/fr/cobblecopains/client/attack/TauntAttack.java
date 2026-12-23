@@ -29,7 +29,9 @@ final class TauntAttack extends Attack {
         /** Strido-Son : un crissement de métal, des ondes carrées et grises. */
         METAL_SOUND,
         /** Écho : sa voix part vers la cible, puis revient en écho, plus pâle. */
-        ECHOED_VOICE
+        ECHOED_VOICE,
+        /** Siffl'Herbe : il siffle dans une herbe, des notes et des feuilles endorment la cible. */
+        GRASS_WHISTLE
     }
 
     private static final int[] NOTES = {0xFF90C8, 0x90D0FF, 0xFFE070, 0xA0F0A0};
@@ -42,6 +44,11 @@ final class TauntAttack extends Attack {
     TauntAttack(Setup setup, Style style) {
         super(setup);
         this.style = style;
+    }
+
+    /** Berceuse et Siffl'Herbe : la cible s'endort. */
+    private boolean sleepy() {
+        return style == Style.SING || style == Style.GRASS_WHISTLE;
     }
 
     @Override
@@ -105,7 +112,7 @@ final class TauntAttack extends Attack {
                     add(Bit.sprite(Ink.HEART, start, life, random).speed(to.subtract(start).scale(1.0 / life)).color(0xFFFFFF, 1).size(0.4 * breath, 0.3 * power));
                 }
             }
-            case SING -> {
+            case SING, GRASS_WHISTLE -> {
                 // Il se balance en chantant, les notes flottent lentement
                 if (lead && time > 0.2F && time < charge + SHOW) {
                     Nudge.tilt(attacker, forward, 10 * Math.sin((time - 0.2) * 5));
@@ -114,7 +121,11 @@ final class TauntAttack extends Attack {
                     Vec3 to = hit ? body(target, 0.8) : aim().add(0, 0.6, 0);
                     int life = 24;
                     Vec3 start = mouth().add(0, between(0, 0.3) * breath, 0);
-                    add(Bit.sprite(Ink.NOTE, start, life, random).speed(to.subtract(start).scale(1.0 / life).add(0, between(-0.01, 0.03), 0)).color(NOTES[random.nextInt(NOTES.length)], 1).lit().size(0.55 * breath, 0.45 * power));
+                    boolean grass = style == Style.GRASS_WHISTLE;
+                    add(Bit.sprite(Ink.NOTE, start, life, random).speed(to.subtract(start).scale(1.0 / life).add(0, between(-0.01, 0.03), 0)).color(grass ? 0xD0FF70 : NOTES[random.nextInt(NOTES.length)], 1).lit().size(0.55 * breath, 0.45 * power));
+                    if (grass) {
+                        add(Bit.flat(Ink.LEAF, start, life, random).speed(to.subtract(start).scale(1.0 / life).add(0, between(0, 0.03), 0)).lit().size(0.2 * breath, 0.16 * power));
+                    }
                 }
             }
             case UPROAR -> {
@@ -200,7 +211,7 @@ final class TauntAttack extends Attack {
                     Shake.at(aim(), 1);
                     burst(aim(), Look.DARK.glow, 1.5 * power);
                 }
-                knock(style == Style.TAIL_WHIP || style == Style.SING ? 0.05 : style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.BOOMBURST ? 0.4 : 0.18);
+                knock(style == Style.TAIL_WHIP || sleepy() ? 0.05 : style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.BOOMBURST ? 0.4 : 0.18);
                 if (style == Style.ROAR && hit) {
                     burst(body(target, 0.6), 0xFFE8B0, 1.2 * power);
                 }
@@ -232,15 +243,15 @@ final class TauntAttack extends Attack {
                     fires(Ink.FLAME, ground(aim()), target.getBbWidth() * 0.6 + 0.5 * power, 8);
                 }
             }
-            shiver(style == Style.TAIL_WHIP || style == Style.SING ? 0.012 : style == Style.SCREECH || style == Style.METAL_SOUND || style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.UPROAR || style == Style.BOOMBURST ? 0.06 : 0.035);
-            if (hit && style != Style.SUPERSONIC && style != Style.ROAR && style != Style.ROUND && style != Style.DISARMING_VOICE && style != Style.SING && style != Style.HYPER_VOICE && style != Style.UPROAR && style != Style.BOOMBURST && style != Style.TORCH_SONG && style != Style.ECHOED_VOICE) {
+            shiver(style == Style.TAIL_WHIP || sleepy() ? 0.012 : style == Style.SCREECH || style == Style.METAL_SOUND || style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.UPROAR || style == Style.BOOMBURST ? 0.06 : 0.035);
+            if (hit && style != Style.SUPERSONIC && style != Style.ROAR && style != Style.ROUND && style != Style.DISARMING_VOICE && !sleepy() && style != Style.HYPER_VOICE && style != Style.UPROAR && style != Style.BOOMBURST && style != Style.TORCH_SONG && style != Style.ECHOED_VOICE) {
                 // Ses forces le quittent : de petites lumières tombent
                 double angle = between(0, Math.PI * 2);
                 double far = girth(target) * 0.8;
                 Vec3 spot = body(target, between(0.6, 1.1)).add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
                 add(Bit.sprite(Ink.SPARK, spot, 12, random).speed(new Vec3(0, -0.07, 0)).color(style == Style.SCARY_FACE ? 0xB080F0 : 0x80B0FF, 1).size(0.28 * power, 0.12 * power));
             }
-            if (hit && style == Style.SING && random.nextInt(2) == 0) {
+            if (hit && sleepy() && random.nextInt(2) == 0) {
                 // Elle s'endort : des bulles montent de sa tête
                 add(Bit.sprite(Ink.BUBBLE, body(target, 1).add(anywhere(-1).scale(0.2 * power)), 22, random).speed(new Vec3(0, 0.03, 0)).color(0xC8E0FF, 1).size(0.16 * power, 0.32 * power));
             }
