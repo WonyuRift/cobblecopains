@@ -1,5 +1,8 @@
 package fr.cobblecopains.client;
 
+import com.cobblemon.mod.common.api.pokemon.PokemonSpecies;
+import com.cobblemon.mod.common.pokemon.Species;
+import fr.cobblecopains.npc.NpcLook;
 import fr.cobblecopains.npc.NpcProfile;
 import fr.cobblecopains.npc.NpcSkin;
 import fr.cobblecopains.text.LocalizedText;
@@ -25,15 +28,22 @@ import org.lwjgl.util.tinyfd.TinyFileDialogs;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static fr.cobblecopains.client.ClientWorkshop.text;
 
 /** Créer ou modifier un PNJ. */
 final class NpcFormScreen extends FormScreen {
     private static final int PREVIEW_WIDTH = 84;
+    private static final int MIN_PERCENT = Math.round(NpcLook.MIN_SIZE * 100);
+    private static final int MAX_PERCENT = Math.round(NpcLook.MAX_SIZE * 100);
 
     private static final class MemberRow {
         private SuggestBox.Pick species = new SuggestBox.Pick();
@@ -58,6 +68,7 @@ final class NpcFormScreen extends FormScreen {
 
     private final Optional<ResourceLocation> id;
     private final List<Choice> species = Choice.species();
+    private final List<Choice> creatures = Choice.creatures();
     private final List<Choice> items = Choice.items();
     private final Map<EquipmentSlot, Worn> equipment = new EnumMap<>(EquipmentSlot.class);
     private final List<MemberRow> team = new ArrayList<>();
@@ -70,18 +81,33 @@ final class NpcFormScreen extends FormScreen {
     /** Compte les skins demandés, pour ignorer une réponse arrivée après un autre choix. */
     private int skinRequests;
     private boolean choosingFile;
+    /** Vide s'il ressemble à un joueur. */
+    private Optional<NpcLook.Kind> kind;
+    private SuggestBox.Pick creature = new SuggestBox.Pick();
+    private SuggestBox.Pick pokemon = new SuggestBox.Pick();
+    private PokemonForm form = PokemonForm.NORMAL;
+    private boolean shiny;
+    /** L'espèce dont le bouton montre les formes. */
+    @Nullable
+    private ResourceLocation formsOf;
+    @Nullable
+    private CycleButton<PokemonForm> formButton;
+    private String size;
     @Nullable
     private NpcPreview preview;
 
     /** @param entry rien pour un nouveau PNJ */
     NpcFormScreen(Screen parent, @Nullable WorkshopPayloads.NpcEntry entry) {
-        super(entry == null ? text("new_npc") : text("edit", entry.name()), parent, List.of(text("tab.general"), text("tab.equipment"), text("tab.team")));
+        super(entry == null ? text("new_npc") : text("edit", entry.name()), parent, List.of(text("tab.general"), text("tab.look"), text("tab.equipment"), text("tab.team")));
         NpcProfile profile = entry != null ? entry.profile().orElseThrow()
-                : new NpcProfile("", LocalizedText.EMPTY, List.of(), false, Map.of());
+                : new NpcProfile("", LocalizedText.EMPTY, List.of(), false, Map.of(), Optional.empty(), 1);
         id = Optional.ofNullable(entry).map(WorkshopPayloads.NpcEntry::id);
         name = profile.name();
         greeting = new Draft(profile.greeting());
         slim = profile.slim();
+        size = Integer.toString(Math.round(profile.size() * 100));
+        kind = profile.look().map(NpcLook::kind);
+        profile.look().ifPresent(this::readLook);
         for (EquipmentSlot slot : NpcProfile.SLOTS) {
             equipment.put(slot, new Worn(profile.equipment().getOrDefault(slot, ItemStack.EMPTY), items));
         }
@@ -98,8 +124,23 @@ final class NpcFormScreen extends FormScreen {
         }
     }
 
+    private void readLook(NpcLook look) {
+        if (look.kind() == NpcLook.Kind.ENTITY) {
+            creature = SuggestBox.Pick.of(look.id(), creatures);
+            return;
+        }
+        pokemon = SuggestBox.Pick.of(look.id(), species);
+        formsOf = look.id();
+        shiny = look.aspects().contains(NpcLook.SHINY);
+        Set<String> aspects = look.aspects().stream().filter(aspect -> !aspect.equals(NpcLook.SHINY)).collect(Collectors.toUnmodifiableSet());
+        // Le fichier du PNJ peut demander un détail que le formulaire ne propose pas : il ne faut pas le perdre
+        form = forms().stream().filter(known -> known.aspects().equals(aspects)).findFirst()
+                .orElseGet(() -> new PokemonForm(Component.literal(String.join(", ", aspects)), aspects));
+    }
+
     @Override
     protected void initTab(int tab) {
+        formButton = null;
         addRenderableOnly((graphics, mouseX, mouseY, partialTick) -> {
             if (preview == null) {
                 preview = new NpcPreview(skin, profile(List.of()));
@@ -109,7 +150,8 @@ final class NpcFormScreen extends FormScreen {
         int x = left + PREVIEW_WIDTH + 8;
         switch (tab) {
             case 0 -> initGeneral(x, right - x);
-            case 1 -> initEquipment(x, right - x);
+            case 1 -> initLook(x, right - x);
+            case 2 -> initEquipment(x, right - x);
             default -> initTeam(x, right - x);
         }
     }
@@ -119,25 +161,106 @@ final class NpcFormScreen extends FormScreen {
         field(text("npc.name"), x, top + 10, width, NpcProfile.MAX_NAME_LENGTH, name, typed -> name = typed);
 
         label(text("npc.greeting"), x, top + 30);
-        area(text("npc.greeting"), Component.translatable("cobblecopains.npc.greeting"), x, top + 40, width, 36, greeting);
+        area(text("npc.greeting"), Component.translatable("cobblecopains.npc.greeting"), x, top + 40, width, 104, greeting);
+    }
 
-        label(text("skin"), x, top + 80);
-        EditBox player = field(text("skin.player"), x, top + 91, width - 74, 16, playerName, typed -> playerName = typed);
+    private void initLook(int x, int width) {
+        cycle(text("look"), (Optional<NpcLook.Kind> chosen) -> text("look." + chosen.map(NpcLook.Kind::getSerializedName).orElse("player")),
+                List.of(Optional.empty(), Optional.of(NpcLook.Kind.ENTITY), Optional.of(NpcLook.Kind.POKEMON)), kind, x, top, width, chosen -> {
+                    kind = chosen;
+                    rebuildWidgets();
+                });
+        switch (kind.orElse(null)) {
+            case null -> initSkin(x, width);
+            case ENTITY -> {
+                label(text("look.entity"), x, top + 26);
+                browseBox(text("look.entity_hint"), x, top + 37, width, creatures, creature);
+            }
+            case POKEMON -> {
+                label(text("look.pokemon"), x, top + 26);
+                browseBox(text("look.pokemon_hint"), x, top + 37, width - 22, species, pokemon);
+                shinyButton(x + width - 18, top + 36, shiny, chosen -> shiny = chosen);
+                initForms();
+            }
+        }
+
+        Component sizeLabel = text("look.size");
+        int sizeX = x + font.width(sizeLabel) + 6;
+        label(sizeLabel, x, top + 130);
+        numberField(sizeLabel, sizeX, top + 126, 30, size, typed -> size = typed);
+        addRenderableOnly((graphics, mouseX, mouseY, partialTick) -> {
+            if (preview != null && percent() > 0) {
+                String height = String.format(Locale.forLanguageTag(ClientWorkshop.language().replace('_', '-')), "%.1f", preview.height() * percent() / 100);
+                graphics.drawString(font, text("look.height", height), sizeX + 36, top + 130, 0xA0A0A0);
+            }
+        });
+    }
+
+    /** Un champ de recherche, entre deux boutons pour passer toute la liste en revue. */
+    private void browseBox(Component name, int x, int y, int width, List<Choice> choices, SuggestBox.Pick pick) {
+        button(Component.literal("<"), x, y - 1, 18, () -> browse(choices, pick, -1));
+        suggestBox(name, x + 21, y, width - 42, choices, pick);
+        button(Component.literal(">"), x + width - 18, y - 1, 18, () -> browse(choices, pick, 1));
+    }
+
+    private void browse(List<Choice> choices, SuggestBox.Pick pick, int step) {
+        int current = choices.stream().map(Choice::id).toList().indexOf(pick.id());
+        pick.set(choices.get(Math.floorMod(current < 0 && step < 0 ? step : current + step, choices.size())));
+        change();
+        rebuildWidgets();
+    }
+
+    private List<PokemonForm> forms() {
+        Species found = pokemon.id() == null ? null : PokemonSpecies.getByIdentifier(pokemon.id());
+        return found == null ? List.of(PokemonForm.NORMAL) : PokemonForm.of(found);
+    }
+
+    private void initForms() {
+        List<PokemonForm> forms = new ArrayList<>(forms());
+        if (!forms.contains(form)) {
+            forms.add(form);
+        }
+        int x = left + PREVIEW_WIDTH + 8;
+        formButton = cycle(text("look.form"), PokemonForm::name, forms, form, x, top + 58, right - x, chosen -> form = chosen);
+        formButton.active = forms.size() > 1;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!Objects.equals(formsOf, pokemon.id())) {
+            formsOf = pokemon.id();
+            form = PokemonForm.NORMAL;
+            preview = null;
+            // Seulement ce bouton : recréer tout le formulaire ferait sortir du champ où on écrit
+            if (formButton != null) {
+                removeWidget(formButton);
+                initForms();
+            }
+        }
+        if (preview != null) {
+            preview.tick();
+        }
+    }
+
+    private void initSkin(int x, int width) {
+        label(text("skin"), x, top + 26);
+        EditBox player = field(text("skin.player"), x, top + 37, width - 74, 16, playerName, typed -> playerName = typed);
         player.setHint(text("skin.player").copy().withStyle(ChatFormatting.DARK_GRAY));
-        button(text("skin.search"), x + width - 70, top + 90, 70, this::searchPlayer);
+        button(text("skin.search"), x + width - 70, top + 36, 70, this::searchPlayer);
 
         int half = (width - 4) / 2;
-        Button file = button(text("skin.file"), x, top + 110, half, this::chooseFile);
+        Button file = button(text("skin.file"), x, top + 58, half, this::chooseFile);
         file.setTooltip(Tooltip.create(text("skin.file_tip")));
         CycleButton<Boolean> arms = CycleButton.booleanBuilder(text("skin.slim"), text("skin.wide"))
                 .withInitialValue(slim).displayOnlyValue()
-                .create(x + half + 4, top + 110, half, 18, text("skin.arms"), (button, value) -> {
+                .create(x + half + 4, top + 58, half, 18, text("skin.arms"), (button, value) -> {
                     slim = value;
                     skinChanged();
                 });
         arms.active = skin.length > 0;
         addRenderableWidget(arms);
-        button(text("skin.remove"), x, top + 130, half, () -> {
+        button(text("skin.remove"), x, top + 80, half, () -> {
             skinRequests++;
             setSkin(NpcSkin.NONE, false);
         }).active = skin.length > 0;
@@ -194,7 +317,26 @@ final class NpcFormScreen extends FormScreen {
                 worn.put(slot, item.item());
             }
         });
-        return new NpcProfile(name.strip(), greeting.toText(), members, slim, worn);
+        return new NpcProfile(name.strip(), greeting.toText(), members, slim, worn, look(), percent() / 100F);
+    }
+
+    private Optional<NpcLook> look() {
+        return kind.flatMap(chosen -> switch (chosen) {
+            case ENTITY -> Optional.ofNullable(creature.id()).map(NpcLook::entity);
+            case POKEMON -> Optional.ofNullable(pokemon.id()).map(id -> NpcLook.pokemon(id, aspects()));
+        });
+    }
+
+    private Set<String> aspects() {
+        Set<String> aspects = new HashSet<>(form.aspects());
+        if (shiny) {
+            aspects.add(NpcLook.SHINY);
+        }
+        return aspects;
+    }
+
+    private int percent() {
+        return size.isEmpty() ? 0 : Integer.parseInt(size);
     }
 
     @Override
@@ -204,6 +346,15 @@ final class NpcFormScreen extends FormScreen {
     }
 
     private void save(boolean place) {
+        if (kind.isPresent() && look().isEmpty()) {
+            SuggestBox.Pick pick = kind.get() == NpcLook.Kind.ENTITY ? creature : pokemon;
+            refuse(pick.isEmpty() ? text("error.no_look") : text("error.unknown_look", pick.text()));
+            return;
+        }
+        if (percent() < MIN_PERCENT || percent() > MAX_PERCENT) {
+            refuse(text("error.size", MIN_PERCENT, MAX_PERCENT));
+            return;
+        }
         List<NpcProfile.Member> members = new ArrayList<>();
         for (MemberRow row : team) {
             if (row.species.isUnknown()) {

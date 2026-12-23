@@ -1,0 +1,572 @@
+package fr.cobblecopains.client.attack;
+
+import net.minecraft.world.phys.Vec3;
+
+/** Les coups de poing, de pied, de main et de bec : un grand membre fait de pavés jaillit et frappe la cible. */
+final class PunchAttack extends RushAttack {
+    /** Le temps que met le membre à arriver, puis à rester, puis à disparaître. */
+    private static final float COME = 0.14F;
+    private static final float HOLD = 0.07F;
+    private static final float FADE = 0.12F;
+
+    /** D'où vient le coup. */
+    enum Move { STRAIGHT, SIDE, RISE, DROP, SWING }
+
+    enum Style {
+        POUND(Look.NORMAL, 0xFFE4C0, Limb.HAND, Move.SIDE, 1, 0, 1, 1),
+        PECK(Look.WIND, 0xFFC848, Limb.BEAK, Move.STRAIGHT, 1, 0, 0.85, 0.9),
+        FIRE_PUNCH(Look.FIRE, 0xFF8A3C, Limb.FIST, Move.STRAIGHT, 1, 0, 1.15, 1.4),
+        ASSURANCE(Look.DARK, 0x7A58B0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.15, 1.3),
+        ROCK_SMASH(Look.ROCK, 0xE89858, Limb.FIST, Move.STRAIGHT, 1, 0, 1.1, 1.3),
+        REVERSAL(Look.FIGHT, 0xFF5A44, Limb.HAND, Move.STRAIGHT, 1, 0, 1.3, 1.6),
+        SKY_UPPERCUT(Look.FIGHT, 0xFFB050, Limb.FIST, Move.RISE, 1, 0, 1.15, 1.5),
+        HAMMER_ARM(Look.FIGHT, 0xE8A050, Limb.FIST, Move.DROP, 1, 0, 1.7, 1.8),
+        DUAL_CHOP(Look.DRAGON, 0xA07CFF, Limb.HAND, Move.DROP, 2, 0.2F, 1.05, 1.1),
+        DOUBLE_KICK(Look.FIGHT, 0xFFC070, Limb.FOOT, Move.STRAIGHT, 2, 0.2F, 1, 1),
+        BLAZE_KICK(Look.FIRE, 0xFF7A30, Limb.FOOT, Move.SWING, 1, 0, 1.2, 1.5),
+        HIGH_JUMP_KICK(Look.FIGHT, 0xFF8C40, Limb.FOOT, Move.DROP, 1, 0, 1.25, 1.7),
+        /** Une pluie de coups, poings et pieds mêlés. */
+        CLOSE_COMBAT(Look.FIGHT, 0xFF7040, Limb.FIST, Move.STRAIGHT, 9, 0.085F, 0.8, 0.8),
+        /** Si vite qu'on ne voit que des traits. */
+        MACH_PUNCH(Look.FIGHT, 0xFFD070, Limb.FIST, Move.STRAIGHT, 1, 0, 1, 1.2),
+        /** Après le coup, sa force monte. */
+        POWER_UP_PUNCH(Look.FIGHT, 0xFF7048, Limb.FIST, Move.STRAIGHT, 1, 0, 1.1, 1.3),
+        PUNISHMENT(Look.DARK, 0x6A48A0, Limb.HAND, Move.SIDE, 1, 0, 1.25, 1.4),
+        FURY_ATTACK(Look.NORMAL, 0xFFD890, Limb.BEAK, Move.STRAIGHT, 3, 0.15F, 0.8, 0.8),
+        /** Un marteau de bûches qui s'abat sur la cible. L'attaquant se blesse aussi. */
+        WOOD_HAMMER(Look.GRASS, 0xFFFFFF, Limb.HAMMER, Move.DROP, 1, 0, 1.5, 1.9),
+        /** Des coups de paume, très vite, l'un après l'autre. */
+        ARM_THRUST(Look.FIGHT, 0xFFD8A8, Limb.HAND, Move.STRAIGHT, 4, 0.11F, 0.95, 0.85),
+        /** Un bras couvert d'épines, lancé de côté. */
+        NEEDLE_ARM(Look.GRASS, 0xC8F070, Limb.HAND, Move.SWING, 1, 0, 1.2, 1.3),
+        /** Picore : un coup de bec sec. */
+        PLUCK(Look.WIND, 0xFFB850, Limb.BEAK, Move.STRAIGHT, 1, 0, 0.9, 1),
+        /** Coup Bas : un poing d'ombre, porté avant que la cible bouge. */
+        SUCKER_PUNCH(Look.DARK, 0x6A4AA8, Limb.FIST, Move.STRAIGHT, 1, 0, 1.1, 1.3),
+        /** Exécu-Son : le tranchant de la main, à la gorge. */
+        THROAT_CHOP(Look.DARK, 0x7A58C0, Limb.HAND, Move.SIDE, 1, 0, 1.2, 1.4),
+        /** Coup Croix : les deux mains s'abattent en croix. */
+        CROSS_CHOP(Look.FIGHT, 0xFF9050, Limb.HAND, Move.DROP, 2, 0.08F, 1.3, 1.6),
+        /** Torgnoles : des gifles, l'une après l'autre. */
+        DOUBLE_SLAP(Look.NORMAL, 0xFFD8E0, Limb.HAND, Move.SIDE, 3, 0.16F, 1, 0.9),
+        /** Tapotige : un coup de branche. */
+        BRANCH_POKE(Look.GRASS, 0xFFFFFF, Limb.STICK, Move.STRAIGHT, 1, 0, 1, 1),
+        /** Sabotage : une gifle d'ombre, et ce qu'elle tient vole au loin. */
+        KNOCK_OFF(Look.DARK, 0x6A50A8, Limb.HAND, Move.SWING, 1, 0, 1.2, 1.4),
+        /** Coup Double : deux coups, l'un après l'autre. */
+        DOUBLE_HIT(Look.NORMAL, 0xFFF0D0, Limb.HAND, Move.SIDE, 2, 0.16F, 1.1, 1.1),
+        /** Riposte : il encaisse, puis rend le coup deux fois plus fort. */
+        COUNTER(Look.FIGHT, 0xFF5040, Limb.FIST, Move.STRAIGHT, 1, 0, 1.35, 1.6),
+        /** Balayette : un coup de pied au ras du sol, qui fauche la cible. */
+        LOW_SWEEP(Look.FIGHT, 0xFFB060, Limb.FOOT, Move.SWING, 1, 0, 1.1, 1.2),
+        /** Ultimawashi : un énorme coup de pied, droit devant. */
+        MEGA_KICK(Look.NORMAL, 0xFFF0C8, Limb.FOOT, Move.STRAIGHT, 1, 0, 1.6, 1.9),
+        /** Poing Éclair : le poing crépite d'éclairs. */
+        THUNDER_PUNCH(Look.ELECTRIC, 0xFFE860, Limb.FIST, Move.STRAIGHT, 1, 0, 1.15, 1.4),
+        /** Représailles : un coup de poing sombre, plus fort quand il frappe en second. */
+        PAYBACK(Look.DARK, 0x6A48A0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.2, 1.5),
+        /** Poing Ombre : un poing entouré de flammes de spectre. */
+        SHADOW_PUNCH(Look.GHOST, 0x8070E0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.15, 1.4),
+        /** Forte-Paume : une paume chargée d'aura, l'onde traverse la cible et la paralyse. */
+        FORCE_PALM(Look.AURA, 0xB8DCFF, Limb.HAND, Move.STRAIGHT, 1, 0, 1.25, 1.5),
+        /** Poing Météore : un poing d'acier qui tombe comme une comète. */
+        METEOR_MASH(Look.STEEL, 0xC8DCF0, Limb.FIST, Move.DROP, 1, 0, 1.3, 1.7),
+        /** Charge Os : un os d'aura, plusieurs coups de suite. */
+        BONE_RUSH(Look.AURA, 0x9CCBFF, Limb.BONE, Move.STRAIGHT, 4, 0.16F, 1.1, 1.1),
+        /** Réveil Forcé : une grande gifle pour réveiller la cible. */
+        WAKE_UP_SLAP(Look.FIGHT, 0xFFD0B0, Limb.HAND, Move.SIDE, 1, 0, 1.35, 1.6),
+        /** Bluff : deux mains claquent devant le nez de la cible, qui sursaute. */
+        FAKE_OUT(Look.NORMAL, 0xFFE4C8, Limb.HAND, Move.SIDE, 2, 0.05F, 1.05, 1);
+
+        private final Look look;
+        private final int tint;
+        private final Limb limb;
+        private final Move move;
+        private final int hits;
+        private final float gap;
+        private final double size;
+        private final double force;
+
+        Style(Look look, int tint, Limb limb, Move move, int hits, float gap, double size, double force) {
+            this.look = look;
+            this.tint = tint;
+            this.limb = limb;
+            this.move = move;
+            this.hits = hits;
+            this.gap = gap;
+            this.size = size;
+            this.force = force;
+        }
+    }
+
+    private final Style style;
+    /** La largeur du membre. */
+    private final double width;
+    /** D'où il part, derrière le point touché. */
+    private final double reach;
+    private int struck;
+    private float crash = -1;
+
+    PunchAttack(Setup setup, Style style) {
+        super(setup, (style.hits - 1) * style.gap + HOLD + 0.08F);
+        this.style = style;
+        this.width = style.size * (0.3 * power + 0.2 + 0.15 * Math.min(target.getBbWidth(), 2));
+        this.reach = 0.9 + 0.5 * power;
+    }
+
+    private float hitAt(int i) {
+        return strike() + i * style.gap;
+    }
+
+    private float last() {
+        return hitAt(style.hits - 1);
+    }
+
+    @Override
+    protected float end() {
+        return Math.max(super.end(), last() + HOLD + FADE + (crash > 0 ? 0.7F : style == Style.POWER_UP_PUNCH ? 0.8F : style == Style.SKY_UPPERCUT || style == Style.REVERSAL || style == Style.WOOD_HAMMER || style == Style.LOW_SWEEP || style == Style.MEGA_KICK ? 0.45F : 0.15F));
+    }
+
+    @Override
+    protected Vec3 path(Vec3 from, Vec3 to, double done) {
+        if (style != Style.HIGH_JUMP_KICK) {
+            return super.path(from, to, done);
+        }
+        // Un grand saut : il retombe pied en avant
+        double height = 1.1 * breath + 0.4 + target.getBbHeight() * 0.3;
+        return from.lerp(to, done).add(0, 4 * height * done * (1 - done), 0);
+    }
+
+    @Override
+    protected void windup(float time) {
+        super.windup(time);
+        if (style.look != Look.NORMAL && time > 0.3F) {
+            Vec3 hand = style.limb == Limb.FOOT ? body(attacker, 0.15) : style.limb == Limb.BEAK ? mouth() : locator("hand_primary", "physical");
+            gather(style.look, hand != null ? hand : body(attacker, 0.5), 0.8 * breath);
+        }
+    }
+
+    @Override
+    protected void land(Vec3 at) {
+        if (!hit) {
+            dust(ground(at), bulk * 0.6, 8);
+        }
+    }
+
+    @Override
+    protected void tick(float time) {
+        super.tick(time);
+        move(time);
+        while (struck < style.hits && time >= hitAt(struck)) {
+            struck++;
+            if (hit) {
+                strike(struck - 1);
+            } else if (struck == 1 && style == Style.HIGH_JUMP_KICK) {
+                crash(time);
+            }
+        }
+        for (int i = 0; i < style.hits; i++) {
+            double since = time - hitAt(i);
+            if (since > -COME && since < HOLD) {
+                trail(center(i, since));
+            }
+        }
+    }
+
+    /** Ce que font les corps : il saute, la cible décolle ou s'écrase. */
+    private void move(float time) {
+        switch (style) {
+            case SKY_UPPERCUT -> {
+                Nudge.move(attacker, new Vec3(0, 0.9 * breath * pulse(time, strike() - 0.05, 0.12, strike() + 0.45, 0.25), 0));
+                if (hit) {
+                    Nudge.move(target, new Vec3(0, (0.5 + 0.3 * power) * pulse(time, strike(), 0.1, strike() + 0.55, 0.3), 0));
+                }
+            }
+            case HAMMER_ARM, WOOD_HAMMER -> {
+                if (hit) {
+                    double squash = pulse(time, strike() - 0.02, 0.05, strike() + 0.3, 0.2);
+                    Nudge.swell(target, 0.25 * squash, -0.3 * squash);
+                }
+            }
+            case FAKE_OUT -> {
+                if (hit) {
+                    Nudge.move(target, new Vec3(0, 0.35 * power * pulse(time, strike(), 0.07, strike() + 0.25, 0.15), 0));
+                }
+            }
+            case CLOSE_COMBAT -> {
+                if (time > strike() && time < last()) {
+                    Nudge.move(attacker, forward.scale(0.15 * breath * Math.sin((time - strike()) * 40)));
+                }
+            }
+            case LOW_SWEEP -> {
+                if (hit) {
+                    // Fauchée, elle bascule
+                    Nudge.tilt(target, forward, 30 * pulse(time, strike(), 0.08, strike() + 0.5, 0.25));
+                }
+            }
+            case MEGA_KICK -> {
+                if (hit) {
+                    Nudge.move(target, forward.scale(0.35 * power * pulse(time, strike(), 0.06, strike() + 0.4, 0.3)));
+                }
+            }
+            case HIGH_JUMP_KICK -> {
+                if (crash > 0) {
+                    // Il retombe lourdement et se fait mal
+                    Nudge.tilt(attacker, side.reverse(), 75 * pulse(time, crash, 0.08, crash + 0.65, 0.25));
+                }
+            }
+            default -> { }
+        }
+    }
+
+    private void strike(int i) {
+        Vec3 at = contact(i);
+        boolean end = i == style.hits - 1;
+        impact(style.look, at, style.force * (style.hits > 2 && !end ? 0.55 : end && style.hits > 2 ? 1.3 : 1));
+        Vec3 ground = ground(at);
+        switch (style) {
+            case FIRE_PUNCH, BLAZE_KICK -> fires(Ink.FLAME, ground, target.getBbWidth() * 0.6 + 0.4 * power, 8);
+            case DUAL_CHOP -> fires(Ink.DRAGON_FLAME, ground, target.getBbWidth() * 0.6 + 0.3 * power, 5);
+            case ROCK_SMASH -> {
+                for (int k = 0; k < 12; k++) {
+                    Vec3 way = anywhere(-0.2).add(forward.scale(0.6));
+                    add(Bit.cube(Ink.ROCK_CUBE, at, random.nextInt(18, 32), random).speed(way.scale(between(0.1, 0.22) * power)).fall(0.035, 0.97).floor(ground.y + 0.06).lit().size(between(0.15, 0.3) * power, 0.08));
+                }
+            }
+            case HAMMER_ARM -> {
+                Shake.at(at, 1.4);
+                dust(ground, 1.2 * power, 16);
+                add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + 0.9 * power, 4, 90));
+            }
+            case WOOD_HAMMER -> {
+                Shake.at(at, 1.6);
+                dust(ground, 1.3 * power, 16);
+                add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + 0.9 * power, 4, 90));
+                // Des copeaux et des feuilles volent
+                for (int k = 0; k < 14; k++) {
+                    Vec3 way = anywhere(0.1);
+                    add(shard(Look.GRASS, at, random.nextInt(20, 34)).speed(way.scale(between(0.1, 0.22) * power)).fall(0.02, 0.95).size(0.3 * power, 0.2 * power));
+                }
+                // Le choc lui revient aussi
+                for (int k = 0; k < 10; k++) {
+                    add(Bit.sprite(Ink.SPARK, placed(hitAt(i), 0.6), 12, random).speed(anywhere(-0.2).scale(between(0.1, 0.22) * breath)).fall(0.01, 0.9).color(0xFFD870, 1).size(0.4 * breath, 0.1));
+                }
+            }
+            case REVERSAL -> Shake.at(at, 1.1);
+            case LOW_SWEEP -> {
+                // Le sol est balayé
+                dust(ground, 0.9 * power, 12);
+                Shake.at(at, 0.7);
+            }
+            case MEGA_KICK -> {
+                Shake.at(at, 1.4);
+                burst(at, 0xFFE8B0, 1.6 * power);
+                add(Bit.sprite(Ink.RING, at, 9, random).color(0xFFF4D8, 1).size(0.5 * power, 3 * power));
+                for (int k = 0; k < 5; k++) {
+                    add(Bit.sprite(Ink.STAR, at, 18, random).speed(anywhere(0.3).scale(0.1 * power)).fall(0.004, 0.9).color(0xFFE070, 1).size(0.35 * power, 0.1));
+                }
+            }
+            case BRANCH_POKE -> scatter(Look.GRASS, at, 6, 0.12 * power, 0.2 * power);
+            case KNOCK_OFF -> {
+                // Ce qu'elle tenait vole au loin en tournant
+                Shake.at(at, 0.8);
+                add(Bit.sprite(Ink.STAR, at, 26, random).speed(forward.scale(0.16).add(side.scale(0.08)).add(0, 0.24, 0)).fall(0.02, 0.97).color(0xFFE070, 1).size(0.45 * power, 0.35 * power));
+                add(Bit.sprite(Ink.FLASH, at, 8, random).color(0xFFF0B0, 1).size(0.8 * power, 0.2));
+            }
+            case COUNTER -> {
+                // Le coup rendu : une onde rouge
+                Shake.at(at, 1.2);
+                burst(at, 0xFF5040, 1.3 * power);
+                add(Bit.sprite(Ink.RING, at, 9, random).color(0xFF7050, 1).size(0.5 * power, 2.8 * power));
+            }
+            case NEEDLE_ARM -> {
+                // Les épines restent plantées un instant
+                for (int k = 0; k < 12; k++) {
+                    add(Bit.spike(Ink.CRYSTAL, at, anywhere(0).scale(between(0.3, 0.6) * power), random.nextInt(8, 14), random).color(0x9CD860, 1).lit());
+                }
+                scatter(Look.GRASS, at, 8, 0.15 * power, 0.25 * power);
+            }
+            case SKY_UPPERCUT -> {
+                for (int k = 0; k < 10; k++) {
+                    add(smoke(Look.WIND, at.add(anywhere(-0.5).scale(0.4 * power)), 14).speed(new Vec3(0, between(0.12, 0.25), 0)).size(0.3 * power, 0.7 * power));
+                }
+            }
+            case FORCE_PALM -> {
+                Shake.at(at, 1.1);
+                burst(at, 0x80C0FF, 1.3 * power);
+            }
+            case METEOR_MASH -> {
+                Shake.at(at, 1.3);
+                burst(at, 0xFFE8A0, 1.1 * power);
+                add(Bit.sprite(Ink.RING, at, 9, random).color(0xE8F0FF, 1).size(0.5 * power, 3 * power));
+                for (int k = 0; k < 8; k++) {
+                    add(Bit.sprite(Ink.STAR, at, random.nextInt(14, 22), random).speed(anywhere(0.2).scale(between(0.08, 0.16) * power)).fall(0.004, 0.9).color(k % 2 == 0 ? 0xFFFFFF : 0xFFE070, 1).size(0.32 * power, 0.08));
+                }
+            }
+            case BONE_RUSH -> add(Bit.sprite(Ink.RING, at, 7, random).color(0xB8DCFF, 1).size(0.3 * power, 1.6 * power));
+            default -> { }
+        }
+        if (style == Style.CLOSE_COMBAT && end) {
+            // Il baisse sa garde : sa défense tombe
+            for (int k = 0; k < 10; k++) {
+                double angle = between(0, Math.PI * 2);
+                Vec3 spot = placed(hitAt(i), between(0.6, 1.1)).add(Math.cos(angle) * girth(attacker) * 0.8, 0, Math.sin(angle) * girth(attacker) * 0.8);
+                add(Bit.sprite(Ink.SPARK, spot, random.nextInt(12, 20), random).speed(new Vec3(0, -0.06, 0)).color(0x80B0FF, 1).size(0.3 * breath, 0.1));
+            }
+        }
+    }
+
+    /** Pied Voltige raté : il s'écrase au sol. */
+    private void crash(float time) {
+        crash = time;
+        Vec3 feet = placed(time, 0);
+        Shake.at(feet, 1);
+        dust(new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), bulk * 0.8, 14);
+        for (int k = 0; k < 10; k++) {
+            add(Bit.sprite(Ink.SPARK, placed(time, 0.5), 12, random).speed(anywhere(-0.2).scale(between(0.1, 0.22) * breath)).fall(0.01, 0.9).color(0xFFD870, 1).size(0.4 * breath, 0.1));
+        }
+    }
+
+    /** Ce que le membre laisse derrière lui. */
+    private void trail(Vec3 at) {
+        switch (style.look) {
+            case FIRE -> add(puff(Look.FIRE, at.add(anywhere(-1).scale(width * 0.4)), 9).speed(new Vec3(0, 0.04, 0)).size(0.6 * width, 0.15));
+            case DRAGON -> add(puff(Look.DRAGON, at.add(anywhere(-1).scale(width * 0.4)), 9).speed(new Vec3(0, 0.04, 0)).size(0.5 * width, 0.15));
+            case GHOST -> add(smoke(Look.GHOST, at.add(anywhere(-1).scale(width * 0.4)), 14).size(0.5 * width, 1.1 * width));
+            case DARK -> add(smoke(Look.DARK, at.add(anywhere(-1).scale(width * 0.4)), 14).size(0.5 * width, 1.1 * width));
+            case AURA -> add(Bit.sprite(Ink.SPARK, at.add(anywhere(-1).scale(width * 0.5)), 8, random).speed(anywhere(-1).scale(0.03)).color(0x80C0FF, 1).size(0.25 * width, 0.05));
+            case STEEL -> add(Bit.sprite(Ink.STAR, at.add(anywhere(-1).scale(width * 0.4)), 10, random).speed(new Vec3(0, 0.02, 0)).color(0xFFF0B0, 1).size(0.3 * width, 0.05));
+            case ELECTRIC -> add(Bit.sprite(Ink.SPARK, at.add(anywhere(-1).scale(width * 0.5)), 7, random).speed(anywhere(-1).scale(0.05)).color(Zap.YELLOW, 1).size(0.3 * width, 0.05));
+            default -> { }
+        }
+    }
+
+    /** Le point touché par le coup {@code i}. Raté, il frappe dans le vide à côté. */
+    private Vec3 contact(int i) {
+        if (!hit) {
+            return body(target, 0.5).add(side.scale(target.getBbWidth() * 0.5 + 0.8));
+        }
+        double wide = target.getBbWidth();
+        if (style == Style.LOW_SWEEP) {
+            // Au ras du sol, dans les jambes
+            return body(target, 0.12).subtract(forward.scale(wide * 0.4));
+        }
+        return switch (style.move) {
+            case RISE -> body(target, 0.35).subtract(forward.scale(wide * 0.45));
+            case DROP -> body(target, 0.92).subtract(forward.scale(wide * 0.25));
+            default -> {
+                if (style.hits <= 2) {
+                    yield aim().add(side.scale((style.hits == 2 ? (i == 0 ? -0.22 : 0.22) : 0) * wide));
+                }
+                // Partout sur la cible
+                double across = ((i * 5) % 7 / 3.0 - 1) * 0.35;
+                double high = (i * 3) % 5 / 4.0 - 0.5;
+                yield aim().add(side.scale(across * (wide + 0.3))).add(0, high * 0.5 * target.getBbHeight(), 0);
+            }
+        };
+    }
+
+    /** Dans quel sens va le coup {@code i}. */
+    private Vec3 way(int i) {
+        double turn = style.hits > 1 && i % 2 == 1 ? -1 : 1;
+        return switch (style.move) {
+            case STRAIGHT, SWING -> forward.add(side.scale(0.25 * turn)).normalize();
+            case SIDE -> forward.scale(0.45).add(side.scale(turn)).normalize();
+            case RISE -> forward.scale(0.45).add(0, 1, 0).normalize();
+            case DROP -> forward.scale(style.limb == Limb.HAMMER ? 0.15 : 0.55).add(side.scale(style.hits > 1 ? 0.3 * turn : 0)).add(0, -1, 0).normalize();
+        };
+    }
+
+    /** Le milieu du membre, {@code since} secondes après le choc, négatif avant. */
+    private Vec3 center(int i, double since) {
+        double coming = ease((since + COME) / COME);
+        double going = ease((since - HOLD) / FADE);
+        Vec3 contact = contact(i);
+        if (style.move == Move.SWING) {
+            // Un coup de pied circulaire, qui arrive par le côté
+            double radius = reach * 0.9;
+            Vec3 pivot = contact.subtract(forward.scale(radius));
+            return pivot.add(forward.yRot((float) (1.7 * (1 - coming))).scale(radius * (1 - 0.2 * going))).subtract(heading(i, since).scale(0.45 * width));
+        }
+        Vec3 way = way(i);
+        return contact.subtract(way.scale(reach * (1 - coming) + 0.25 * reach * going + 0.45 * width));
+    }
+
+    /** Où regarde le membre. Pour un coup circulaire, il suit sa courbe. */
+    private Vec3 heading(int i, double since) {
+        if (style.move != Move.SWING) {
+            return way(i);
+        }
+        double coming = ease((since + COME) / COME);
+        return forward.yRot((float) (1.7 * (1 - coming) - Math.PI / 2)).add(forward.scale(0.3)).normalize();
+    }
+
+    @Override
+    protected void draw(Brush brush, float time) {
+        if (style == Style.REVERSAL || style == Style.CLOSE_COMBAT) {
+            aura(brush, style.tint, pulse(time, 0.2, 0.3, last() + 0.25, 0.25), time);
+        }
+        for (int i = 0; i < style.hits; i++) {
+            double since = time - hitAt(i);
+            if (since < -COME || since > HOLD + FADE) {
+                continue;
+            }
+            limb(brush, i, since, time);
+        }
+        if (style.move == Move.SWING) {
+            ribbon(brush, time);
+        }
+        if (style == Style.MACH_PUNCH && time > charge && time < strike() + 0.08F) {
+            // Des traits de vitesse derrière lui
+            Vec3 center = shown(attacker, 0.5, brush);
+            for (int i = 0; i < 6; i++) {
+                Vec3 start = center.add(side.scale((i - 2.5) * 0.2 * bulk)).add(0, ((i * 3) % 5 - 2) * 0.13 * attacker.getBbHeight(), 0);
+                brush.bright().color(i % 2 == 0 ? 0xFFFFFF : style.tint, 0.85).streak(Ink.BEAM, start, start.subtract(forward.scale((1.4 + 0.4 * (i % 3)) * breath)), 0.08 * breath);
+            }
+        }
+        if (hit) {
+            after(brush, time);
+        }
+        if (hit && (style.look == Look.ELECTRIC || style == Style.FORCE_PALM)) {
+            // La cible est électrocutée un instant
+            double zap = pulse(time, hitAt(0), 0.03, hitAt(0) + 0.45, 0.1);
+            if (zap > 0) {
+                Zap.crackle(brush, shown(target, 0.5, brush), girth(target) * 0.6, 3, 0.06 * power, zap, Zap.YELLOW, Zap.flicker(time, 40));
+            }
+        }
+    }
+
+    private void limb(Brush brush, int i, double since, float time) {
+        double coming = ease((since + COME) / COME);
+        double going = ease((since - HOLD) / FADE);
+        double size = width * (0.55 + 0.45 * coming) * (1 - going);
+        if (size < 0.02) {
+            return;
+        }
+        Vec3 way = heading(i, since);
+        Vec3 middle = brush.closer(center(i, since), girth(target) * 0.9);
+        Vec3 front = way;
+        Vec3 up = Math.abs(way.y) > 0.7 ? forward : new Vec3(0, 1, 0);
+        if (style.limb == Limb.HAND && style.move == Move.DROP) {
+            // Un coup du tranchant de la main
+            front = side.scale(i % 2 == 0 ? 1 : -1);
+            up = forward;
+        }
+        Limb limb = style == Style.CLOSE_COMBAT && i % 3 == 1 ? Limb.FOOT : style.limb;
+        double shown = coming * (1 - going);
+        brush.bright().color(style.look.glow, 0.5 * shown).streak(Ink.HALO, middle, middle.subtract(way.scale(reach * 1.1)), size * 1.2);
+        for (int k = -1; k <= 1; k++) {
+            Vec3 start = middle.add(Brush.across(way).scale(k * 0.35 * size)).add(0, (k == 0 ? 0.3 : -0.2) * size, 0);
+            brush.color(0xFFFFFF, 0.8 * shown).streak(Ink.BEAM, start, start.subtract(way.scale(reach * (1.2 + 0.2 * k))), 0.07 * size);
+        }
+        if (style.look == Look.FIRE || style.look == Look.DRAGON || style.look == Look.GHOST) {
+            Ink flame = style.look == Look.FIRE ? Ink.FLAME : style.look == Look.GHOST ? Ink.GHOST_FLAME : Ink.DRAGON_FLAME;
+            for (int k = 0; k < 3; k++) {
+                double angle = k * 2.1 + time * 7;
+                Vec3 base = middle.add(Brush.across(way).scale(Math.cos(angle) * 0.35 * size)).subtract(way.scale(0.3 * size)).add(0, -0.3 * size, 0);
+                brush.color(0xFFFFFF, 1).crossed(flame, (int) (time * 18) + k, base, base.add(0, 1.1 * size, 0).subtract(way.scale(0.4 * size)), 0.8 * size, angle);
+            }
+        } else if (style.look == Look.DARK) {
+            brush.color(0x3A1E5A, 0.7 * shown).sprite(Ink.PUFF, 2, middle, size * 2.4, time);
+        } else if (style.look == Look.ELECTRIC) {
+            Zap.crackle(brush, middle, size * 0.9, 3, 0.05 * size, shown, Zap.YELLOW, Zap.flicker(time, i));
+        }
+        if (style == Style.METEOR_MASH) {
+            // Une comète : une longue traîne dorée et des étoiles
+            brush.bright().color(0xFFD870, 0.6 * shown).streak(Ink.HALO, middle, middle.subtract(way.scale(reach * 2.2)), size * 1.9);
+            for (int k = 0; k < 3; k++) {
+                double back = (time * 3 + k / 3.0) % 1;
+                Vec3 star = middle.subtract(way.scale(reach * 1.8 * back)).add(Brush.across(way).scale((k - 1) * 0.3 * size));
+                brush.color(0xFFF4C0, shown * (1 - back)).sprite(Ink.STAR, 0, star, size * 0.6 * (1 - back), time * 5 + k);
+            }
+        }
+        brush.bright().color(style.look.glow, 0.45 * shown).sprite(Ink.GLOW, 0, middle, size * 2.6, 0);
+        int tint = style == Style.CLOSE_COMBAT && i % 2 == 1 ? 0xFFC070 : style.tint;
+        limb.draw(brush.bright(), tint, middle, front, up, size);
+    }
+
+    /** Le ruban de feu du coup de pied circulaire. */
+    private void ribbon(Brush brush, float time) {
+        double since = time - hitAt(0);
+        if (since < -COME + 0.03 || since > HOLD + FADE) {
+            return;
+        }
+        int steps = 10;
+        Vec3[] path = new Vec3[steps + 1];
+        double[] radius = new double[steps + 1];
+        for (int k = 0; k <= steps; k++) {
+            double back = Math.min(since + COME, 0.14) * (steps - k) / steps;
+            path[k] = brush.closer(center(0, since - back), girth(target) * 0.9);
+            radius[k] = width * 0.5 * k / steps * (1 - ease((since - HOLD) / FADE));
+        }
+        brush.bright().color(0xFFFFFF, 0.9).tube(Ink.FIRE_STREAM, path, radius, 8, 1.4, -time * 6);
+        brush.color(Look.FIRE.glow, 0.5).tube(Ink.HALO, path, radius, 8, 2, -time * 6);
+    }
+
+    /** Ce qui reste sur la cible après le coup. */
+    private void after(Brush brush, float time) {
+        double since = time - last();
+        Vec3 at = contact(style.hits - 1);
+        switch (style) {
+            case ROCK_SMASH -> {
+                double shown = pulse(time, last(), 0.04, last() + 0.6, 0.25);
+                if (shown > 0) {
+                    brush.color(0xFFFFFF, shown).sprite(Ink.CRACK, 0, brush.closer(at, girth(target)), (1.1 + 0.3 * power) * Math.min(1, since * 12), 0.4F);
+                }
+            }
+            case HAMMER_ARM -> {
+                Vec3 ground = ground(at).add(0, 0.06, 0);
+                for (int k = 0; k < 2; k++) {
+                    double done = (since - k * 0.1) / 0.45;
+                    if (done > 0 && done < 1) {
+                        double radius = target.getBbWidth() * 0.5 + (0.4 + 2.2 * ease(done)) * power;
+                        brush.bright().color(0xFFD8A8, 1 - done).band(Ink.BEAM, ground, radius, radius * 1.08, 0.3 * power * (1 - done), 8, 0);
+                    }
+                }
+            }
+            case REVERSAL, FORCE_PALM -> {
+                // L'onde traverse la cible
+                for (int k = 0; k < 3; k++) {
+                    double done = (since - k * 0.07) / 0.35;
+                    if (done > 0 && done < 1) {
+                        Vec3 ring = at.add(forward.scale((0.2 + 0.5 * k + done) * power));
+                        Vec3 half = forward.scale(0.1 * power);
+                        double radius = (0.4 + 0.3 * k + 0.9 * ease(done)) * power;
+                        brush.bright().color(k % 2 == 0 ? 0xFFFFFF : style.tint, 1 - done).tube(Ink.BEAM, new Vec3[]{ring.subtract(half), ring.add(half)}, new double[]{radius, radius * 1.1}, 16, 0.5, 0, 5, time);
+                    }
+                }
+            }
+            case POWER_UP_PUNCH -> {
+                // Sa force monte, en anneaux rouges
+                double shown = pulse(time, last() + 0.05, 0.15, end(), 0.25);
+                aura(brush, style.tint, shown, time);
+                Vec3 feet = shown(attacker, 0, brush);
+                double far = girth(attacker);
+                for (int k = 0; k < 3 && shown > 0; k++) {
+                    double rise = (time * 1.6 + k / 3.0) % 1;
+                    brush.bright().color(style.tint, 0.9 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.3, 0), far, far, 0.14 * breath, 5, time);
+                }
+            }
+            case WOOD_HAMMER -> {
+                Vec3 ground = ground(at).add(0, 0.06, 0);
+                for (int k = 0; k < 2; k++) {
+                    double done = (since - k * 0.1) / 0.45;
+                    if (done > 0 && done < 1) {
+                        double radius = target.getBbWidth() * 0.5 + (0.4 + 2.3 * ease(done)) * power;
+                        brush.bright().color(0xD8FFA8, 1 - done).band(Ink.BEAM, ground, radius, radius * 1.08, 0.3 * power * (1 - done), 8, 0);
+                    }
+                }
+            }
+            case SKY_UPPERCUT -> {
+                double shown = pulse(time, last(), 0.05, last() + 0.5, 0.2);
+                if (shown > 0) {
+                    Vec3 feet = shown(target, 0, brush);
+                    double rise = ease(since / 0.5);
+                    double far = girth(target);
+                    brush.bright().color(0xFFFFFF, 0.8 * shown).band(Ink.WIND, feet.add(0, rise * target.getBbHeight() * 0.8, 0), far * 0.9, far * 1.2, target.getBbHeight() * 0.9, 3, time * 4);
+                }
+            }
+            default -> { }
+        }
+    }
+}

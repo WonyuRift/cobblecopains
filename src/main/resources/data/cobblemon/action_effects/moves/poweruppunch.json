@@ -1,0 +1,14 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "power_up_punch", "charge": 1, "travel": 0.24 },
+    { "type": "animation", "animation": ["poweruppunch", "punch", "physical"], "delay": 1 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.closecombat.actor_1');"] },
+    { "type": "pause", "pause": 0.24 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.closecombat.target');"] },
+    { "type": "animation", "entityCondition": "q.entity.is_user == false && q.hurt(q.entity.uuid) == true && q.missed(q.entity.uuid) == false", "animation": ["recoil"] },
+    { "type": "pause", "pause": 0.9 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

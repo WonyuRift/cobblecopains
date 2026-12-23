@@ -32,8 +32,9 @@ Le premier lancement est long : il télécharge Minecraft, NeoForge et Cobblemon
 
 `/atelier` (ou `/workshop`) ouvre un menu pour créer, modifier, placer et supprimer des PNJ et des quêtes. Il faut être opérateur, ou avoir activé les commandes dans son monde solo. Tout marche aussitôt, sans `/reload`.
 
-- **Skin** : un fichier PNG de 64x64, choisi ou glissé dans la fenêtre du jeu, ou le pseudo d'un joueur.
-- **Équipement** : une armure, un objet dans chaque main, et n'importe quel objet sur la tête. « Copier ce que je porte » garde les enchantements, les couleurs et les motifs. Le PNJ ne perd jamais ses objets.
+- **Apparence** : un joueur, une créature de Minecraft ou d'un autre mod, ou un Pokémon avec ses formes et sa version chromatique. La taille va de 10 à 500 %.
+- **Skin** d'un joueur : un fichier PNG de 64x64, choisi ou glissé dans la fenêtre du jeu, ou le pseudo d'un joueur.
+- **Équipement** : une armure, un objet dans chaque main, et n'importe quel objet sur la tête. « Copier ce que je porte » garde les enchantements, les couleurs et les motifs. Le PNJ ne perd jamais ses objets. Une créature montre ce que Minecraft lui permet de porter, et un Pokémon seulement l'objet en main.
 - **Textes** : le bouton de langue passe du français à l'anglais. S'il manque une langue, l'autre s'affiche.
 - **Raccourci** : en créatif, accroupi + clic droit sur un PNJ ouvre son formulaire.
 
@@ -52,6 +53,14 @@ Ces PNJ et ces quêtes sont enregistrés dans le monde, dans `cobblecopains/npcs
 La touche **J** ouvre le journal : quêtes en cours, quêtes terminées et groupe. La quête suivie s'affiche à droite de l'écran.
 
 Dans une quête de groupe, tout le monde avance ensemble et reçoit la récompense. Un groupe a 6 joueurs au plus.
+
+En combat, le bouton **Caméra**, au-dessus des messages, change de vue. Le jeu retient le choix.
+
+- **Normale** : les yeux du joueur.
+- **Combat** : derrière son Pokémon, face à l'adversaire.
+- **Cinéma** : pareil, avec un gros plan sur l'attaquant puis une vue de profil à chaque attaque.
+
+Clic droit et glisser pour tourner, molette pour zoomer.
 
 ### Dans le mod, avec des fichiers
 
@@ -148,6 +157,23 @@ La même idée avec des étapes, un choix et des règles :
 | `/quetes reset <quête>` | Oublie une quête (opérateurs) |
 
 Une erreur dans un fichier est signalée dans la console, au démarrage ou après `/reload`.
+
+## Attaques animées
+
+Les 257 attaques que les starters de Kanto, de Johto, de Hoenn, de Sinnoh, d'Unys, de Kalos, d'Alola, de Galar et de Paldea et leurs évolutions apprennent en montant de niveau ont nos propres effets, ainsi que les 106 attaques des familles de Pikachu, d'Ectoplasma, de Lucario, de Dracolosse, de Léviator, de Mewtwo, de Mew, de Ronflex, de Rondoudou, de Miaouss, de Carchacrok et d'Évoli, soit 363 en tout. Elles marchent avec tous les Pokémon.
+
+Pour en ajouter une :
+
+1. Regarder si une famille existante convient, dans `client/attack`. Il suffit alors d'ajouter un `Style` : `TackleAttack` (charges), `RollAttack` (roulades), `FuryAttack` (coups répétés), `SlashAttack` (griffes), `BiteAttack` (crocs), `OrbAttack` (boules, lune, bouquet et bulle), `SeedAttack` (graines), `BladeAttack` (feuilles, étoiles et lames), `StreamAttack` (jets et rayons), `WaveAttack` (vagues), `PowderAttack` (poudres), `GuardAttack` (défenses), `ScreenAttack` (murs), `BoostAttack` (soins et renforts), `TauntAttack` (intimidations, cris et chants), `PunchAttack` (poings, pieds, becs, branche et os), `DrainAttack` (vols de vie), `MudAttack` (sable et boue), `RockAttack` (rochers, objets lancés, picots et pouvoir antique), `SurfAttack` (déferlantes), `SightAttack` (regards), `VortexAttack` (tourbillons de feu, d'eau, de feuilles ou de vent), `MindAttack` (méditer, comploter, danser avec des épées, s'enrouler, tenir bon, tambouriner, hurler, métronome), `MistAttack` (brume, arrosage, brume noire, champ brumeux et champ herbu), `TeaseAttack` (provoquer, charmer, séduire, se vanter, applaudir, en vouloir, envoyer un baiser, faire ami-ami), `BindAttack` (ligoter et serrer), `PsyAttack` (pouvoirs psychiques), `SunnyDayAttack` (soleil), `LickAttack` (léchouille), `SubstituteAttack` (clonage), `MatBlockAttack` (tatami), `DrumAttack` (tambour), `CourtChangeAttack` (changer de côté), `HexAttack` (cercle maudit), `BoltAttack` (éclairs, foudre et cage électrique), `DigAttack` (tunnel), `StormAttack` (tempête de sable et chute de neige), `MetalBurstAttack` (coup de métal rendu), `FreezeAttack` (bloc de glace), `SpellAttack` (sorts des spectres : hypnose, onde folie, regard noir, cauchemar, lien du destin, requiem), `CareAttack` (soigner et aider : vibra soin, fontaine de vie, coup d'main, atterrissage, soin, relais, recyclage), `BellyAttack` (ce qu'il garde dans son ventre : stockage, avale, relâche, éructation), `SleepAttack` (dormir : repos, blabla dodo, ronflement), `BlockAttack` (barrage). `Zap` dessine les éclairs en zigzag pour toutes les familles.
+2. Sinon, créer sa classe. Les formes de base sont dans `Brush`, les morceaux qui volent dans `Bit`, les matières (feu, eau, plante…) dans `Look`. `RushAttack` fait bondir l'attaquant, `VolleyAttack` lance des projectiles, `Nudge` déplace, tourne, fait rouler, étire ou écrase le modèle d'un Pokémon. `Brush.copy` redessine un Pokémon ailleurs (pour ses doubles), `Brush.block` un bloc du terrain (pour Séisme) et `Brush.state` un bloc qui n'est pas dans le monde (le marteau de Martobois). `Limb` dessine les membres et ce qu'on tient : poing, main, pied, bec, marteau, épée.
+3. Lui donner un nom dans `ClientAttacks`.
+4. Créer `data/cobblemon/action_effects/moves/<attaque>.json`, avec le nom que Cobblemon donne à l'attaque. C'est lui qui règle les sons et les pauses. Si Cobblemon a aussi un fichier pour une seule espèce, comme `watershuriken_greninja.json`, il passe avant : le remplacer par une copie du nôtre.
+
+```json
+{ "type": "cobblecopains:attack", "attack": "ember", "charge": 1.25, "travel": 0.4 }
+```
+
+`charge` est le temps d'élan et `travel` le temps de trajet, en secondes. `alone`, facultatif, est ce qu'on montre au premier tour d'une attaque qui en prend deux, comme Lance-Soleil. Les images sont dans `textures/attack`.
 
 ## Installer le mod
 

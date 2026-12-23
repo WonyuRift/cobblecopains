@@ -35,6 +35,11 @@ final class SuggestBox extends EditBox {
             return pick;
         }
 
+        void set(Choice choice) {
+            id = choice.id();
+            text = choice.label();
+        }
+
         @Nullable
         ResourceLocation id() {
             return id;

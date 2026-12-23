@@ -1,0 +1,13 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "rain_dance", "charge": 1, "travel": 0.9 },
+    { "type": "animation", "animation": ["raindance", "dance", "status", "cry"], "delay": 1 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.watersport.actor');"] },
+    { "type": "pause", "pause": 0.9 },
+    { "type": "entity_sound", "entityCondition": "q.entity.is_user == true", "sound": "'minecraft:weather.rain'" },
+    { "type": "pause", "pause": 1.6 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

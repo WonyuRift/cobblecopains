@@ -1,0 +1,10 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "howl", "charge": 1, "travel": 0 },
+    { "type": "animation", "animation": ["howl", "cry", "status"], "delay": 1 },
+    { "type": "pause", "pause": 1.1 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

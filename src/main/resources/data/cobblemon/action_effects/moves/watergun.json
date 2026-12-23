@@ -1,0 +1,13 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "water_gun", "charge": 1.2, "travel": 0.25 },
+    { "type": "animation", "animation": ["watergun", "spray", "beam", "special"], "delay": 1.2 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.watergun.actor');"] },
+    { "type": "pause", "pause": 0.25 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.watergun.target');"] },
+    { "type": "pause", "pause": 0.3 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.9 }
+  ]
+}

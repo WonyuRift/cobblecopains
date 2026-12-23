@@ -1,0 +1,11 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "roost", "charge": 0.8, "travel": 0 },
+    { "type": "animation", "animation": ["roost", "status"], "delay": 0.8 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.gust.actor');"] },
+    { "type": "pause", "pause": 1 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

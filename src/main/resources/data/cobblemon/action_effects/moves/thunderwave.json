@@ -1,0 +1,13 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "thunder_wave", "charge": 0.9, "travel": 0.2 },
+    { "type": "animation", "animation": ["thunderwave", "status"], "delay": 0.9 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.thunderwave.actor');"] },
+    { "type": "pause", "pause": 0.2 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.thunderwave.target');"] },
+    { "type": "pause", "pause": 1.3 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

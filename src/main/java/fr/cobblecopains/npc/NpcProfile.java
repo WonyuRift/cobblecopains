@@ -15,6 +15,7 @@ import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Un PNJ créé en jeu. Son skin est à part, dans un fichier PNG du même nom.
@@ -23,8 +24,11 @@ import java.util.Map;
  * @param team      son équipe, vide s'il ne combat pas
  * @param slim      vrai si le skin est fait pour des bras fins
  * @param equipment son armure et ce qu'il tient. Il ne les perd jamais
+ * @param look      la créature à laquelle il ressemble, vide pour un joueur avec son skin
+ * @param size      1 pour sa taille normale
  */
-public record NpcProfile(String name, LocalizedText greeting, List<Member> team, boolean slim, Map<EquipmentSlot, ItemStack> equipment) {
+public record NpcProfile(String name, LocalizedText greeting, List<Member> team, boolean slim, Map<EquipmentSlot, ItemStack> equipment,
+                         Optional<NpcLook> look, float size) {
     public static final int MAX_NAME_LENGTH = 32;
     public static final int MAX_TEAM = 6;
     /** Les emplacements d'un personnage, de la tête aux mains. Les autres sont pour les animaux. */
@@ -36,15 +40,19 @@ public record NpcProfile(String name, LocalizedText greeting, List<Member> team,
             LocalizedText.CODEC.optionalFieldOf("greeting", LocalizedText.EMPTY).forGetter(NpcProfile::greeting),
             Member.CODEC.listOf(0, MAX_TEAM).optionalFieldOf("team", List.of()).forGetter(NpcProfile::team),
             Codec.BOOL.optionalFieldOf("slim", false).forGetter(NpcProfile::slim),
-            Codec.unboundedMap(EquipmentSlot.CODEC, ItemStack.CODEC).optionalFieldOf("equipment", Map.of()).forGetter(NpcProfile::equipment)
+            Codec.unboundedMap(EquipmentSlot.CODEC, ItemStack.CODEC).optionalFieldOf("equipment", Map.of()).forGetter(NpcProfile::equipment),
+            NpcLook.CODEC.optionalFieldOf("look").forGetter(NpcProfile::look),
+            Codec.floatRange(NpcLook.MIN_SIZE, NpcLook.MAX_SIZE).optionalFieldOf("size", 1F).forGetter(NpcProfile::size)
     ).apply(instance, NpcProfile::new));
-    public static final StreamCodec<RegistryFriendlyByteBuf, NpcProfile> STREAM_CODEC = StreamCodec.composite(
+    public static final StreamCodec<RegistryFriendlyByteBuf, NpcProfile> STREAM_CODEC = NeoForgeStreamCodecs.composite(
             ByteBufCodecs.stringUtf8(MAX_NAME_LENGTH), NpcProfile::name,
             LocalizedText.STREAM_CODEC, NpcProfile::greeting,
             Member.STREAM_CODEC.apply(ByteBufCodecs.list(MAX_TEAM)), NpcProfile::team,
             ByteBufCodecs.BOOL, NpcProfile::slim,
             ByteBufCodecs.map(size -> new EnumMap<>(EquipmentSlot.class), NeoForgeStreamCodecs.enumCodec(EquipmentSlot.class),
                     ItemStack.STREAM_CODEC, EquipmentSlot.values().length), NpcProfile::equipment,
+            ByteBufCodecs.optional(NpcLook.STREAM_CODEC), NpcProfile::look,
+            ByteBufCodecs.FLOAT, NpcProfile::size,
             NpcProfile::new);
 
     /** Un Pokémon de l'équipe. */

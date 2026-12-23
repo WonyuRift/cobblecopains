@@ -1,0 +1,13 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "sweet_scent", "charge": 0.9, "travel": 0.7 },
+    { "type": "animation", "animation": ["sweetscent", "powder", "status", "cry"], "delay": 0.9 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.powder.actor');"] },
+    { "type": "pause", "pause": 0.7 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.powder.target');"] },
+    { "type": "pause", "pause": 0.8 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

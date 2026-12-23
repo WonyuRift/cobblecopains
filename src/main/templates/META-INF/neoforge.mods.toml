@@ -11,6 +11,9 @@ description='''
 Le mod du serveur Cobblecopains, basé sur Cobblemon et Create.
 '''
 
+[[mixins]]
+config="cobblecopains.mixins.json"
+
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"
