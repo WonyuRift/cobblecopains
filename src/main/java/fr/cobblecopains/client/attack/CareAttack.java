@@ -3,7 +3,7 @@ package fr.cobblecopains.client.attack;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
-/** Les attaques qui soignent ou qui aident : Vibra Soin, Fontaine de Vie et Coup d'Main. */
+/** Les attaques qui soignent ou qui aident : Vibra Soin, Fontaine de Vie, Coup d'Main, Atterrissage, Soin et Relais. */
 final class CareAttack extends Attack {
     private static final int PINK = 0xFF9CD0;
     private static final int GREEN = 0x90F0A0;
@@ -17,7 +17,11 @@ final class CareAttack extends Attack {
         /** Coup d'Main : il lève la main et encourage son allié, des étincelles dorées. */
         HELPING_HAND(1F),
         /** Atterrissage : il s'élève un peu, se pose doucement, des plumes tombent, il se soigne. */
-        ROOST(1F);
+        ROOST(1F),
+        /** Soin : la lumière se rassemble sur lui, il se soigne. */
+        RECOVER(1.1F),
+        /** Relais : il lève un bâton de relais, le lance en l'air, puis rentre pour laisser sa place. */
+        BATON_PASS(0.9F);
 
         /** Combien de temps l'effet reste après son arrivée. */
         private final float hold;
@@ -89,6 +93,18 @@ final class CareAttack extends Attack {
                     add(Bit.flat(Ink.FEATHER, at, 40, random).speed(new Vec3(0, -0.015, 0)).fall(0.001, 0.96).floor(feet.y + 0.03).color(0xFFFFFF, 1).lit().size(0.45 * breath, 0.35 * breath));
                 }
             }
+            case RECOVER -> {
+                // La lumière se rassemble sur lui
+                if (time > 0.2F && time < arrive()) {
+                    Vec3 away = anywhere(-0.3).scale(far * 1.6);
+                    add(Bit.sprite(Ink.SPARK, body(attacker, 0.5).add(away), 10, random).speed(away.scale(-1 / 10.5)).color(random.nextBoolean() ? GREEN : 0xFFFFFF, 1).size(0.28 * breath, 0.08));
+                }
+            }
+            case BATON_PASS -> {
+                if (time > 0.3F && time < arrive() + 0.5F && random.nextInt(2) == 0) {
+                    add(Bit.sprite(Ink.SPARK, baton(time).add(anywhere(-1).scale(0.25 * breath)), 12, random).speed(new Vec3(0, 0.02, 0)).color(random.nextBoolean() ? PINK : GOLD, 1).size(0.22 * breath, 0.06));
+                }
+            }
             case HELPING_HAND -> {
                 // Il sautille deux fois pour encourager
                 double hop = Math.abs(Math.sin((time - 0.2) * Math.PI * 2.4)) * pulse(time, 0.2, 0.1, arrive() + 0.3, 0.1);
@@ -106,7 +122,7 @@ final class CareAttack extends Attack {
                     burst(spot(), GREEN, 0.9 * power);
                 }
             } else {
-                burst(body(attacker, 0.6), style == Style.HELPING_HAND ? GOLD : style == Style.ROOST ? GREEN : 0x9CE0FF, 1.1 * breath);
+                burst(body(attacker, 0.6), style == Style.HELPING_HAND || style == Style.BATON_PASS ? GOLD : style == Style.ROOST || style == Style.RECOVER ? GREEN : 0x9CE0FF, 1.1 * breath);
                 if (style == Style.ROOST) {
                     dust(feet, far * 1.2, 10);
                 }
@@ -125,9 +141,34 @@ final class CareAttack extends Attack {
     private Entity healed() {
         return switch (style) {
             case HEAL_PULSE -> hit ? target : null;
-            case LIFE_DEW, ROOST -> attacker;
-            case HELPING_HAND -> null;
+            case LIFE_DEW, ROOST, RECOVER -> attacker;
+            case HELPING_HAND, BATON_PASS -> null;
         };
+    }
+
+    /** Relais : le bâton, levé au-dessus de sa tête, puis lancé en l'air. */
+    private Vec3 baton(float time) {
+        double thrown = ease((time - arrive()) / 0.6);
+        return top().add(forward.scale(0.1 * breath)).add(0, (0.45 + 1.8 * thrown) * breath, 0);
+    }
+
+    private void baton(Brush brush, float time) {
+        double shown = pulse(time, 0.25, 0.2, end() - 0.12, 0.1);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 at = brush.closer(baton(time), 0.2 * breath);
+        // Il l'agite, puis le bâton tourne sur lui-même en montant
+        double spin = time > arrive() ? (time - arrive()) * 14 : 0.3 * Math.sin(time * 6);
+        Vec3 front = side.scale(Math.cos(spin)).add(0, Math.sin(spin), 0);
+        aura(brush, GOLD, 0.5 * shown, time);
+        brush.bright().color(GOLD, 0.45 * shown).sprite(Ink.GLOW, 0, at, 1.2 * breath, 0);
+        Limb.BATON.draw(brush.litAt(at), 0xFF5A8C, at, front, forward, 0.45 * breath * shown);
+        brush.bright();
+        double flash = pulse(time, end() - 0.3, 0.06, end() - 0.12, 0.12);
+        if (flash > 0) {
+            brush.color(0xFFFFFF, flash).sprite(Ink.FLASH, 0, at, 1.6 * breath * flash, time * 3);
+        }
     }
 
     /** Coup d'Main : sa main levée, au-dessus de sa tête. */
@@ -143,6 +184,8 @@ final class CareAttack extends Attack {
             case HELPING_HAND -> cheer(brush, time);
             case ROOST -> {
             }
+            case RECOVER -> aura(brush, GREEN, 0.8 * pulse(time, 0.2, 0.3, arrive() + 0.2, 0.3), time);
+            case BATON_PASS -> baton(brush, time);
         }
         Entity healed = healed();
         if (healed != null) {

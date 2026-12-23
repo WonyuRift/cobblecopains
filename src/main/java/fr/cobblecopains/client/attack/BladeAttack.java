@@ -26,7 +26,9 @@ final class BladeAttack extends VolleyAttack {
         /** Tir de Précision : une mire se pose sur la cible, puis un seul tir d'eau, droit et rapide. */
         SNIPE_SHOT(Look.WATER, 1, 0, 0.45, 0, 0),
         /** Tranch'Aqua : une lame d'eau en croissant, lancée d'un coup. */
-        AQUA_CUTTER(Look.WATER, 1, 0, 1.7, 0.03, 0.03);
+        AQUA_CUTTER(Look.WATER, 1, 0, 1.7, 0.03, 0.03),
+        /** Coupe Psycho : une lame d'esprit rose, en croissant, file vers la cible. */
+        PSYCHO_CUT(Look.MAGIC, 1, 0, 1.5, 0.02, 0.02);
 
         private final Look look;
         private final int shots;
@@ -69,6 +71,7 @@ final class BladeAttack extends VolleyAttack {
             case SPIRIT_SHACKLE -> 0xA070F0;
             case SNIPE_SHOT -> 0x60D0FF;
             case AQUA_CUTTER -> 0x70D0FF;
+            case PSYCHO_CUT -> 0xFF70C8;
         };
     }
 
@@ -87,7 +90,7 @@ final class BladeAttack extends VolleyAttack {
             for (int i = 0; i < 2; i++) {
                 double angle = time * 8 + i * Math.PI;
                 Vec3 spot = feet.add(Math.cos(angle) * far, between(0.1, 0.9) * attacker.getBbHeight(), Math.sin(angle) * far);
-                Bit bit = wind() ? smoke(style.look, spot, 10).size(0.2 * breath, 0.45 * breath) : style == Style.PIN_MISSILE || style == Style.WATER_SHURIKEN || style == Style.SPIRIT_SHACKLE || style == Style.AQUA_CUTTER ? Bit.sprite(Ink.SPARK, spot, 12, random).color(tint(0), 1).size(0.3 * breath, 0.08) : piece(spot, 16, random.nextInt(5)).size(0.36 * breath, 0.3 * breath);
+                Bit bit = wind() ? smoke(style.look, spot, 10).size(0.2 * breath, 0.45 * breath) : style == Style.PIN_MISSILE || style == Style.WATER_SHURIKEN || style == Style.SPIRIT_SHACKLE || style == Style.AQUA_CUTTER || style == Style.PSYCHO_CUT ? Bit.sprite(Ink.SPARK, spot, 12, random).color(tint(0), 1).size(0.3 * breath, 0.08) : piece(spot, 16, random.nextInt(5)).size(0.36 * breath, 0.3 * breath);
                 add(bit.speed(new Vec3(0, 0.03, 0)).whirl(feet, 0.4));
             }
         }
@@ -96,7 +99,7 @@ final class BladeAttack extends VolleyAttack {
 
     @Override
     protected Shot launch(int index) {
-        Vec3 from = wind() || style == Style.WATER_SHURIKEN || style == Style.SPIRIT_SHACKLE || style == Style.SNIPE_SHOT || style == Style.AQUA_CUTTER ? body(attacker, 0.6).add(forward.scale(attacker.getBbWidth() * 0.5))
+        Vec3 from = wind() || style == Style.WATER_SHURIKEN || style == Style.SPIRIT_SHACKLE || style == Style.SNIPE_SHOT || style == Style.AQUA_CUTTER || style == Style.PSYCHO_CUT ? body(attacker, 0.6).add(forward.scale(attacker.getBbWidth() * 0.5))
                 : body(attacker, between(0.5, 1.1)).add(side.scale(between(-0.6, 0.6) * attacker.getBbWidth()));
         double arch = switch (style) {
             case AIR_SLASH -> 0.02;
@@ -106,7 +109,7 @@ final class BladeAttack extends VolleyAttack {
             case WATER_SHURIKEN -> 0.03;
             case SPIRIT_SHACKLE -> 0.04;
             case SNIPE_SHOT -> 0;
-            case AQUA_CUTTER -> 0.02;
+            case AQUA_CUTTER, PSYCHO_CUT -> 0.02;
             // Elles s'écartent, puis reviennent sur la cible : on ne peut pas les éviter
             case MAGICAL_LEAF, SWIFT, PSYSHOCK -> between(-0.05, 0.32);
         };
@@ -137,6 +140,11 @@ final class BladeAttack extends VolleyAttack {
             // La lame tranche, l'eau gicle
             add(Bit.sprite(Ink.SLASH, shot.to, 7, random).turn(0.3).color(0xD8F4FF, 1).size(1.5 * power, 2.6 * power));
             scatter(Look.WATER, shot.to, 12, 0.2 * power, 0.25 * power);
+        }
+        if (style == Style.PSYCHO_CUT) {
+            // La lame tranche, une lueur rose
+            add(Bit.sprite(Ink.SLASH, shot.to, 7, random).turn(-0.4).color(0xFFD8F0, 1).size(1.4 * power, 2.4 * power));
+            burst(shot.to, 0xFF70C8, (hit ? 1 : 0.6) * power);
         }
         if (style == Style.SPIRIT_SHACKLE && hit) {
             // La flèche cloue son ombre au sol
@@ -224,6 +232,14 @@ final class BladeAttack extends VolleyAttack {
                 brush.bright().color(tint, 0.8).cut(Ink.HALO, at, size * 1.1, roll, 0, 1, 0.8 * power, time * 3);
                 brush.color(0xFFFFFF, 1).cut(Ink.STREAM, at, size, roll, 0, 1, 0.5 * power, -time * 6);
                 brush.color(0xE8F8FF, 1).cut(Ink.BEAM, at.add(way.scale(0.1 * power)), size * 0.95, roll, 0, 1, 0.15 * power, -time * 6);
+                return;
+            }
+            case PSYCHO_CUT -> {
+                // Un croissant rose, un fil clair au bord
+                double roll = brush.rollOf(way) - 0.4;
+                brush.bright().color(0xB070FF, 0.6).cut(Ink.HALO, at, size * 1.1, roll, 0, 1, 0.8 * power, time * 3);
+                brush.color(tint, 0.9).cut(Ink.BEAM, at, size, roll, 0, 1, 0.45 * power, -time * 6);
+                brush.color(0xFFF0FA, 1).cut(Ink.BEAM_CORE, at.add(way.scale(0.08 * power)), size * 0.95, roll, 0, 1, 0.12 * power, -time * 6);
                 return;
             }
             case AIR_SLASH -> {

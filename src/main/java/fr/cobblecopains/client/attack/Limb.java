@@ -14,7 +14,9 @@ enum Limb {
     /** Une branche, la pointe en avant, avec deux feuilles. */
     STICK,
     /** Un os, tenu par le milieu : on frappe avec un bout. */
-    BONE;
+    BONE,
+    /** Un bâton de relais blanc, les bouts de couleur. */
+    BATON;
 
     /**
      * {@code center} : son milieu. {@code front} : vers où il frappe. {@code up} : à peu près son haut.
@@ -81,6 +83,13 @@ enum Limb {
                     double x = end == 0 ? 0.1 : -1.42;
                     frame.box(light, x, -0.11, 0, 0.13, 0.12, 0.12);
                     frame.box(light, x, 0.11, 0, 0.13, 0.12, 0.12);
+                }
+            }
+            case BATON -> {
+                frame.box(0xF4F4FA, 0, 0, 0, 0.6, 0.065, 0.065);
+                frame.box(light, 0, 0, 0, 0.07, 0.075, 0.075);
+                for (int end = 0; end < 2; end++) {
+                    frame.box(rgb, end == 0 ? 0.62 : -0.62, 0, 0, 0.08, 0.09, 0.09);
                 }
             }
             case STICK -> {

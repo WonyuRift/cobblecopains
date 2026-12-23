@@ -3,10 +3,12 @@ package fr.cobblecopains.client.attack;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-/** Les pouvoirs de l'esprit : soulever la cible, la fixer d'un œil, voir l'avenir, changer le terrain, copier, échanger. */
+/** Les pouvoirs de l'esprit : soulever la cible, la fixer d'un œil, voir l'avenir, changer le terrain, copier, échanger, entraver, frapper, se transformer. */
 final class PsyAttack extends Attack {
     private static final int PINK = 0xFF70C8;
     private static final int VIOLET = 0xB080FF;
+    /** Frappe Psy : quand les éclats s'écrasent sur la cible, après leur arrivée. */
+    private static final float STRIKE = 0.4F;
 
     enum Style {
         /** Psyko : la cible est soulevée et secouée dans des anneaux roses. */
@@ -24,7 +26,21 @@ final class PsyAttack extends Attack {
         /** Tour de Magie : un tour de magicien, les objets s'échangent dans un nuage de fumée. */
         TRICK(0.8F),
         /** Copie-Type : une lueur de toutes les couleurs vole de la cible jusqu'à lui, il prend ses couleurs. */
-        REFLECT_TYPE(0.8F);
+        REFLECT_TYPE(0.8F),
+        /** Choc Mental : des ondes roses, la cible tangue dans deux anneaux. */
+        CONFUSION(0.6F),
+        /** Vague Psy : des anneaux roses et bleus ondulent jusqu'à la cible. */
+        PSYWAVE(0.5F),
+        /** Frappe Psy : des éclats d'esprit apparaissent autour de la cible, tournent, puis s'écrasent sur elle. */
+        PSYSTRIKE(0.9F),
+        /** Permuforce : deux boules rouges se croisent, l'attaque s'échange. */
+        POWER_SWAP(0.7F),
+        /** Permugarde : deux boules bleues se croisent, la défense s'échange. */
+        GUARD_SWAP(0.7F),
+        /** Entrave : un sceau se referme autour de la cible, puis une croix rouge. */
+        DISABLE(0.8F),
+        /** Morphing : des anneaux le parcourent, un éclair, puis il a la forme de la cible. */
+        TRANSFORM(1F);
 
         /** Combien de temps l'effet dure après le trajet. */
         private final float hold;
@@ -36,6 +52,7 @@ final class PsyAttack extends Attack {
 
     private final Style style;
     private boolean done;
+    private boolean struck;
 
     PsyAttack(Setup setup, Style style) {
         super(setup);
@@ -99,6 +116,33 @@ final class PsyAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, new Vec3(spot.x, groundBelow(level, spot.add(0, 2, 0)) + 0.1, spot.z), 24, random).speed(new Vec3(0, 0.04, 0)).color(random.nextBoolean() ? 0x80D0FF : PINK, 1).size(0.3, 0.08));
                 }
             }
+            case CONFUSION -> {
+                if (hit) {
+                    // Elle tangue et tremble
+                    double fade = 1 - since / style.hold;
+                    Nudge.turn(target, 12 * Math.sin(since * 30) * fade);
+                    shiver(0.02);
+                }
+            }
+            case PSYSTRIKE -> {
+                if (!struck && since >= STRIKE) {
+                    struck = true;
+                    burst(spot(), 0xE8B8FF, (hit ? 1.5 : 0.8) * power);
+                    if (hit) {
+                        knock(0.25);
+                        Shake.at(spot(), 1);
+                    }
+                }
+                if (hit && since > STRIKE && since < STRIKE + 0.3) {
+                    shiver(0.04);
+                }
+            }
+            case TRANSFORM -> {
+                if (hit && since < 0.4 && random.nextInt(2) == 0) {
+                    Vec3 at = body(attacker, between(0, 1)).add(anywhere(-1).multiply(1, 0, 1).scale(girth(attacker)));
+                    add(Bit.sprite(Ink.SPARK, at, 14, random).speed(new Vec3(0, 0.05, 0)).color(random.nextBoolean() ? PINK : 0xFFFFFF, 1).size(0.25 * breath, 0.08));
+                }
+            }
             default -> { }
         }
     }
@@ -139,6 +183,29 @@ final class PsyAttack extends Attack {
                     }
                 }
             }
+            case CONFUSION, PSYWAVE -> {
+                burst(spot(), style == Style.PSYWAVE ? 0x90B0FF : PINK, (hit ? 1.1 : 0.7) * power);
+                if (hit) {
+                    knock(0.1);
+                    Shake.at(spot(), 0.5);
+                }
+            }
+            // Les éclats de Frappe Psy apparaissent autour de la cible
+            case PSYSTRIKE -> burst(spot(), VIOLET, 0.7 * power);
+            case POWER_SWAP, GUARD_SWAP -> {
+                burst(body(attacker, 0.5), swapTint(), 0.9 * breath);
+                burst(spot(), swapTint(), 0.9 * power);
+            }
+            case DISABLE -> {
+                if (hit) {
+                    burst(spot(), 0xFF5868, 0.9 * power);
+                    Shake.at(spot(), 0.3);
+                }
+            }
+            case TRANSFORM -> {
+                burst(body(attacker, 0.6), 0xFFFFFF, 1.3 * breath);
+                add(Bit.sprite(Ink.RING, body(attacker, 0.5), 10, random).color(0xFFD0F0, 1).size(girth(attacker), girth(attacker) * 3));
+            }
         }
     }
 
@@ -172,7 +239,12 @@ final class PsyAttack extends Attack {
             case MAGIC_ROOM -> room(brush, time);
             case ROLE_PLAY -> copy(brush, time);
             case REFLECT_TYPE -> reflect(brush, time);
-            case SWITCHEROO, TRICK -> swap(brush, time);
+            case SWITCHEROO, TRICK, POWER_SWAP, GUARD_SWAP -> swap(brush, time);
+            case CONFUSION -> confusion(brush, time);
+            case PSYWAVE -> psywave(brush, time);
+            case PSYSTRIKE -> psystrike(brush, time);
+            case DISABLE -> disable(brush, time);
+            case TRANSFORM -> transform(brush, time);
         }
     }
 
@@ -305,16 +377,144 @@ final class PsyAttack extends Attack {
         double lift = Math.sin(Math.PI * going) * 1.2 * power;
         Vec3 a = mine.lerp(theirs, ease(going)).add(side.scale(lift * 0.5)).add(0, lift, 0);
         Vec3 b = theirs.lerp(mine, ease(going)).add(side.scale(-lift * 0.5)).add(0, lift * 0.4, 0);
-        double size = 0.22 * power;
+        double size = (style == Style.POWER_SWAP || style == Style.GUARD_SWAP ? 0.3 : 0.22) * power;
         boolean trick = style == Style.TRICK;
+        // Permuforce et Permugarde : deux boules de la même couleur
+        boolean stats = style == Style.POWER_SWAP || style == Style.GUARD_SWAP;
         // Tour de Magie : des paquets violets, et des points d'interrogation à la place des étoiles
         Ink mark = trick ? Ink.QUESTION : Ink.STAR;
-        brush.bright().color(trick ? VIOLET : 0xFFE070, 0.7).sprite(Ink.GLOW, 0, a, size * 5, 0);
-        brush.color(trick ? 0xE8D8FF : 0xFFF4C0, 1).bubble(Ink.BEAM_CORE, a, size, size, 1, 2, time * 3);
-        brush.color(PINK, 0.7).sprite(Ink.GLOW, 0, b, size * 5, 0);
-        brush.color(0xFFD0F0, 1).bubble(Ink.BEAM_CORE, b, size, size, 1, 2, -time * 3);
+        int glow = stats ? swapTint() : trick ? VIOLET : 0xFFE070;
+        int core = stats ? Limb.mix(swapTint(), 0xFFFFFF, 0.6) : trick ? 0xE8D8FF : 0xFFF4C0;
+        brush.bright().color(glow, 0.7).sprite(Ink.GLOW, 0, a, size * 5, 0);
+        brush.color(core, 1).bubble(Ink.BEAM_CORE, a, size, size, 1, 2, time * 3);
+        brush.color(stats ? glow : PINK, 0.7).sprite(Ink.GLOW, 0, b, size * 5, 0);
+        brush.color(stats ? core : 0xFFD0F0, 1).bubble(Ink.BEAM_CORE, b, size, size, 1, 2, -time * 3);
         brush.color(0xFFFFFF, 0.8).sprite(mark, 0, a, size * 2, trick ? 0 : time * 8);
         brush.color(0xFFFFFF, 0.8).sprite(mark, 0, b, size * 2, trick ? 0 : -time * 8);
+    }
+
+    /** Permuforce : rouge comme l'attaque. Permugarde : bleu comme la défense. */
+    private int swapTint() {
+        return style == Style.POWER_SWAP ? 0xFF5040 : 0x4890FF;
+    }
+
+    /** Choc Mental : des ondes roses, puis la cible tangue dans deux anneaux. */
+    private void confusion(Brush brush, float time) {
+        waves(brush, time, PINK);
+        double held = pulse(time, arrive(), 0.08, end(), 0.2);
+        if (held <= 0) {
+            return;
+        }
+        Vec3 middle = hit ? shown(target, 0.5, brush) : spot();
+        double far = (hit ? girth(target) : 0.5) * 1.1;
+        brush.bright().color(PINK, 0.3 * held).sprite(Ink.GLOW, 0, brush.closer(middle, far * 0.6), far * 2.4, 0);
+        for (int i = 0; i < 2; i++) {
+            double tilt = 0.4 * Math.sin(time * 18 + i * Math.PI);
+            Vec3 a = side.scale(Math.cos(tilt)).add(0, Math.sin(tilt), 0);
+            brush.color(i == 0 ? PINK : VIOLET, 0.85 * held).hoop(Ink.BEAM, middle.add(0, (i - 0.5) * 0.4 * power, 0), a, forward, far, 0.035 * power, 1.5, time * 5);
+        }
+    }
+
+    /** Vague Psy : des anneaux roses et bleus montent et descendent en allant vers la cible. */
+    private void psywave(Brush brush, float time) {
+        Vec3 from = eyes();
+        Vec3 to = spot();
+        Vec3 way = to.subtract(from).normalize();
+        Vec3 up = way.cross(side).normalize();
+        for (int i = 0; lead && i < 7; i++) {
+            double done = (time - charge + 0.1 - i * 0.06) / (travel + 0.15);
+            if (done > 0 && done < 1) {
+                Vec3 at = from.lerp(to, done).add(up.scale(0.35 * power * Math.sin(done * Math.PI * 3 + i)));
+                double radius = (0.2 + 0.1 * Math.sin(done * Math.PI * 4 + i) + 0.2 * done) * power;
+                brush.bright().color(i % 2 == 0 ? PINK : 0x80A8FF, 0.85 * Math.min(1, (1 - done) * 4)).hoop(Ink.BEAM, at, side, up, radius, 0.04 * power, 1, time * 3);
+            }
+        }
+        double held = pulse(time, arrive(), 0.08, end(), 0.25);
+        if (held > 0) {
+            Vec3 middle = hit ? shown(target, 0.5, brush) : spot();
+            double far = hit ? girth(target) : 0.5;
+            brush.bright().color(0x80A8FF, 0.35 * held).sprite(Ink.GLOW, 0, brush.closer(middle, far * 0.6), far * 2.6, 0);
+        }
+    }
+
+    /** Frappe Psy : des éclats apparaissent autour de la cible, tournent, puis s'écrasent sur elle. */
+    private void psystrike(Brush brush, float time) {
+        waves(brush, time, VIOLET);
+        double since = time - arrive();
+        if (since < 0 || time > end()) {
+            return;
+        }
+        Vec3 middle = hit ? shown(target, 0.5, brush) : spot();
+        double far = (hit ? girth(target) : 0.5) * 1.6 + 0.5 * power;
+        if (since < STRIKE) {
+            double shown = ease(since / 0.15);
+            double closing = ease((since - STRIKE + 0.12) / 0.12);
+            for (int i = 0; i < 8; i++) {
+                double angle = Math.PI * 2 * i / 8 + since * 5;
+                double radius = far * (1 - closing);
+                Vec3 at = middle.add(Math.cos(angle) * radius, (i % 2 == 0 ? 0.4 : -0.3) * power * (1 - closing), Math.sin(angle) * radius);
+                int rgb = i % 2 == 0 ? PINK : 0x8CB0FF;
+                brush.bright().color(rgb, 0.6 * shown).sprite(Ink.GLOW, 0, at, 0.9 * power, 0);
+                brush.color(Limb.mix(rgb, 0xFFFFFF, 0.5), shown).bubble(Ink.BEAM_CORE, at, 0.13 * power, 0.13 * power, 1, 2, time * 3 + i);
+                brush.color(0xFFFFFF, shown).sprite(Ink.FLASH, 0, at, 0.35 * power, time * 8 + i);
+            }
+            return;
+        }
+        // Le choc : des anneaux qui s'ouvrent dans tous les sens
+        double blast = pulse(time, arrive() + STRIKE, 0.04, end(), 0.3);
+        double grown = ease((since - STRIKE) / 0.35);
+        brush.bright().color(VIOLET, 0.35 * blast).sprite(Ink.GLOW, 0, brush.closer(middle, far * 0.4), far * 2.2, 0);
+        for (int k = 0; k < 3; k++) {
+            double tilt = k * 1.05;
+            Vec3 a = new Vec3(Math.cos(tilt), 0, Math.sin(tilt));
+            brush.color(k == 1 ? PINK : 0xB0C8FF, 0.85 * blast * (1 - grown)).hoop(Ink.BEAM, middle, a, new Vec3(0, 1, 0), far * (0.3 + 0.9 * grown), 0.05 * power, 1.5, time * 4);
+        }
+    }
+
+    /** Entrave : un sceau de runes se resserre autour de la cible, puis une croix rouge. */
+    private void disable(Brush brush, float time) {
+        waves(brush, time, PINK);
+        double held = pulse(time, arrive(), 0.1, end(), 0.25);
+        if (held <= 0) {
+            return;
+        }
+        Vec3 middle = hit ? shown(target, 0.5, brush) : spot();
+        double far = hit ? girth(target) : 0.5;
+        double radius = far * (2.2 - 1.1 * ease((time - arrive()) / 0.35));
+        brush.bright().color(PINK, 0.7 * held).band(Ink.RUNE, middle.subtract(0, 0.15 * power, 0), radius, radius, 0.35 * power, 12, time * 3);
+        double cross = pulse(time, arrive() + 0.3, 0.08, end(), 0.25);
+        if (cross > 0 && hit) {
+            // Deux traits droits, face à la caméra
+            Vec3 front = brush.closer(middle, far * 1.1);
+            double arm = 0.45 * power * cross;
+            for (int k = 0; k < 2; k++) {
+                double s = k == 0 ? 1 : -1;
+                brush.color(0xFF3848, 0.95 * cross).streak(Ink.BEAM, brush.slide(front, -arm, s * arm), brush.slide(front, arm, -s * arm), 0.22 * power);
+                brush.color(0xFFE0E0, 0.9 * cross).streak(Ink.BEAM_CORE, brush.slide(front, -arm * 0.9, s * arm * 0.9), brush.slide(front, arm * 0.9, -s * arm * 0.9), 0.06 * power);
+            }
+        }
+    }
+
+    /** Morphing : des anneaux le parcourent de haut en bas, un éclair, puis il a la forme de la cible. */
+    private void transform(Brush brush, float time) {
+        Vec3 feet = shown(attacker, 0, brush);
+        double far = girth(attacker) * 1.1;
+        double tall = attacker.getBbHeight();
+        double scanning = pulse(time, 0.3, 0.1, arrive(), 0.1);
+        for (int i = 0; scanning > 0 && i < 3; i++) {
+            double done = ((time - 0.3) * 1.5 + i / 3.0) % 1;
+            brush.bright().color(i % 2 == 0 ? PINK : 0xFFE8F8, 0.8 * scanning).band(Ink.BEAM, feet.add(0, tall * 1.1 * (1 - done), 0), far, far, 0.1 * breath, 5, time);
+        }
+        Vec3 middle = brush.closer(shown(attacker, 0.5, brush), far);
+        double flash = pulse(time, arrive() - 0.08, 0.08, arrive() + 0.12, 0.15) + pulse(time, end() - 0.2, 0.06, end() - 0.02, 0.1);
+        if (flash > 0) {
+            brush.bright().color(0xFFFFFF, Math.min(1, flash)).sprite(Ink.FLASH, 0, middle, 2.4 * breath * Math.min(1, flash), time * 3);
+        }
+        if (hit && time > arrive() && time < end() - 0.1F) {
+            // Son double a la forme de la cible, tourné comme lui
+            brush.copy(target, feet, 180);
+            brush.bright().color(PINK, 0.3 * pulse(time, arrive(), 0.1, end() - 0.1, 0.2)).sprite(Ink.GLOW, 0, middle, far * 3, 0);
+        }
     }
 
     /** Des anneaux qui vont de lui à la cible. */

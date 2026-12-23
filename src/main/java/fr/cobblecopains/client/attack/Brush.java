@@ -2,6 +2,7 @@ package fr.cobblecopains.client.attack;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
@@ -191,10 +192,16 @@ final class Brush {
 
     /** Le Pokémon dessiné une fois de plus, debout en {@code feet} : son double. */
     void copy(Entity entity, Vec3 feet) {
+        copy(entity, feet, 0);
+    }
+
+    /** Son double, tourné de {@code turn} degrés autour de la verticale. */
+    void copy(Entity entity, Vec3 feet, float turn) {
         EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
         Vec3 at = feet.subtract(camera);
         PoseStack pose = new PoseStack();
         pose.translate(at.x, at.y, at.z);
+        pose.mulPose(Axis.YP.rotationDegrees(turn));
         // Sans son nom au-dessus : Minecraft et Cobblemon ne l'écrivent pas quand l'interface est cachée
         var options = Minecraft.getInstance().options;
         boolean hidden = options.hideGui;

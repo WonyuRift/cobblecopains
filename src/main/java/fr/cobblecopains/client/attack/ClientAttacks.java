@@ -338,6 +338,21 @@ public final class ClientAttacks {
         KINDS.put("hyper_beam", setup -> new StreamAttack(setup, StreamAttack.Style.HYPER_BEAM));
         KINDS.put("roost", setup -> new CareAttack(setup, CareAttack.Style.ROOST));
         KINDS.put("dragon_tail", setup -> new SlashAttack(setup, SlashAttack.Style.DRAGON_TAIL));
+        // Les familles de Mewtwo et de Mew
+        KINDS.put("confusion", setup -> new PsyAttack(setup, PsyAttack.Style.CONFUSION));
+        KINDS.put("psywave", setup -> new PsyAttack(setup, PsyAttack.Style.PSYWAVE));
+        KINDS.put("psystrike", setup -> new PsyAttack(setup, PsyAttack.Style.PSYSTRIKE));
+        KINDS.put("power_swap", setup -> new PsyAttack(setup, PsyAttack.Style.POWER_SWAP));
+        KINDS.put("guard_swap", setup -> new PsyAttack(setup, PsyAttack.Style.GUARD_SWAP));
+        KINDS.put("disable", setup -> new PsyAttack(setup, PsyAttack.Style.DISABLE));
+        KINDS.put("transform", setup -> new PsyAttack(setup, PsyAttack.Style.TRANSFORM));
+        KINDS.put("miracle_eye", setup -> new SightAttack(setup, SightAttack.Style.MIRACLE_EYE));
+        KINDS.put("barrier", setup -> new ScreenAttack(setup, ScreenAttack.Style.BARRIER));
+        KINDS.put("ancient_power", setup -> new RockAttack(setup, RockAttack.Style.ANCIENT_POWER));
+        KINDS.put("psycho_cut", setup -> new BladeAttack(setup, BladeAttack.Style.PSYCHO_CUT));
+        KINDS.put("recover", setup -> new CareAttack(setup, CareAttack.Style.RECOVER));
+        KINDS.put("baton_pass", setup -> new CareAttack(setup, CareAttack.Style.BATON_PASS));
+        KINDS.put("metronome", setup -> new MindAttack(setup, MindAttack.Style.METRONOME));
         // Le premier tour des attaques qui en prennent deux
         KINDS.put("solar_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SOLAR_CHARGE));
         KINDS.put("skull_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKULL_CHARGE));

@@ -35,7 +35,9 @@ final class MindAttack extends Attack {
         /** Danse Draco : il danse en tournant, des flammes de dragon montent en spirale, son attaque et sa vitesse montent. */
         DRAGON_DANCE(0x9A6CFF, 0xFF6048),
         /** Trempette : il saute sur place en s'agitant, l'eau gicle. Rien ne se passe. */
-        SPLASH(0x9CD8FF, 0xFFFFFF);
+        SPLASH(0x9CD8FF, 0xFFFFFF),
+        /** Métronome : il lève la main et l'agite comme une aiguille, des notes sortent, puis un éclair. */
+        METRONOME(0xFFFFFF, 0xFFE070);
 
         private final int tint;
         private final int second;
@@ -52,6 +54,8 @@ final class MindAttack extends Attack {
     private int drums = -1;
     /** Trempette : le dernier saut déjà retombé. */
     private int hops;
+    /** Métronome : le dernier battement déjà joué. */
+    private int beats = -1;
 
     MindAttack(Setup setup, Style style) {
         super(setup);
@@ -244,6 +248,18 @@ final class MindAttack extends Attack {
                     add(puff(Look.WATER, ground, 10).speed(new Vec3(0, 0.03, 0)).size(0.5 * breath, 0.2 * breath));
                 }
             }
+            case METRONOME -> {
+                // Une note à chaque battement
+                int beat = (int) Math.floor((time - 0.3) * 2.5);
+                if (time > 0.3F && beat > beats && time < charge + 0.6F) {
+                    beats = beat;
+                    add(Bit.sprite(Ink.NOTE, metronome(time), 18, random).speed(new Vec3(0, 0.05, 0).add(side.scale(0.03 * (beat % 2 == 0 ? 1 : -1)))).color(0xFFFFFF, 1).size(0.3 * breath, 0.1));
+                }
+                if (!done && time >= charge + 0.6F) {
+                    done = true;
+                    burst(metronome(time), style.second, 1.1 * breath);
+                }
+            }
             case LASER_FOCUS -> {
                 // Il se penche en avant, immobile
                 Nudge.tilt(attacker, side, -8 * shown);
@@ -333,6 +349,7 @@ final class MindAttack extends Attack {
             }
             case LASER_FOCUS -> focus(brush, time, shown, feet, far);
             case DRAGON_DANCE -> dance(brush, time, shown, feet, far);
+            case METRONOME -> wag(brush, time, shown);
             case SPLASH -> {
             }
             case WORK_UP -> {
@@ -410,6 +427,25 @@ final class MindAttack extends Attack {
         for (int i = 0; i < 3 && after > 0; i++) {
             double rise = (time * 1.7 + i / 3.0) % 1;
             brush.color(colors[i], 0.9 * after * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * tall * 1.3, 0), far, far, 0.14 * breath, 5, time);
+        }
+    }
+
+    /** Métronome : sa main levée, qui va de gauche à droite comme une aiguille. */
+    private Vec3 metronome(float time) {
+        double swing = Math.sin((time - 0.3) * Math.PI * 2.5) * pulse(time, 0.3, 0.1, charge + 0.6, 0.1);
+        return body(attacker, 1).add(0, 0.35 * breath, 0).add(forward.scale(girth(attacker) * 0.3)).add(side.scale(0.35 * breath * swing));
+    }
+
+    private void wag(Brush brush, float time, double shown) {
+        Vec3 hand = brush.closer(metronome(time), 0.2 * breath);
+        double swing = Math.sin((time - 0.3) * Math.PI * 2.5);
+        Vec3 up = new Vec3(0, 1, 0).add(side.scale(0.5 * swing)).normalize();
+        brush.bright().color(style.second, 0.45 * shown).sprite(Ink.GLOW, 0, hand, 1.1 * breath, 0);
+        Limb.HAND.draw(brush.litAt(hand), 0xF4F0FF, hand, forward.scale(-1), up, 0.45 * breath * shown);
+        brush.bright();
+        double flash = pulse(time, charge + 0.55, 0.05, charge + 0.85, 0.2);
+        if (flash > 0) {
+            brush.color(0xFFFFFF, flash).sprite(Ink.FLASH, 0, hand, 1.6 * breath * flash, time * 3);
         }
     }
 

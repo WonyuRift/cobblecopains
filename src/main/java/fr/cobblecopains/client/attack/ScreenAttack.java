@@ -12,7 +12,9 @@ final class ScreenAttack extends Attack {
         REFLECT(0x78B4FF, 0xE4F2FF, Ink.PANE),
         LIGHT_SCREEN(0xFFD45A, 0xFFF8D8, Ink.PANE),
         /** Prévention : un mur d'écailles qui se monte en un éclair. */
-        QUICK_GUARD(0xFFB45A, 0xFFF0D0, Ink.HEX);
+        QUICK_GUARD(0xFFB45A, 0xFFF0D0, Ink.HEX),
+        /** Bouclier : un mur de carreaux bleu-vert, dur comme du verre. */
+        BARRIER(0x70E0D8, 0xE0FFFA, Ink.HEX);
 
         private final int tint;
         private final int shine;

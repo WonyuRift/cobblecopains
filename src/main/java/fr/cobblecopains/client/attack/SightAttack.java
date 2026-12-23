@@ -2,7 +2,7 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Clairvoyance, Détection et Flair : un grand œil perce la cible à jour, le regard de l'attaquant s'aiguise, ou il la flaire. */
+/** Clairvoyance, Œil Miracle, Détection et Flair : un grand œil perce la cible à jour, le regard de l'attaquant s'aiguise, ou il la flaire. */
 final class SightAttack extends Attack {
     private static final float SHOW = 0.9F;
     private static final int TINT = 0xC890FF;
@@ -11,7 +11,9 @@ final class SightAttack extends Attack {
     enum Style {
         FORESIGHT, DETECT,
         /** Flair : il renifle, l'odeur de la cible vient à lui, puis il la passe au crible. */
-        ODOR_SLEUTH
+        ODOR_SLEUTH,
+        /** Œil Miracle : comme Clairvoyance, en rose. */
+        MIRACLE_EYE
     }
 
     private final Style style;
@@ -30,6 +32,10 @@ final class SightAttack extends Attack {
 
     private float arrival() {
         return charge + travel;
+    }
+
+    private int tint() {
+        return style == Style.MIRACLE_EYE ? 0xFF80D0 : TINT;
     }
 
     /** L'œil de Clairvoyance, au-dessus de sa tête. */
@@ -69,7 +75,7 @@ final class SightAttack extends Attack {
             }
         } else if (time > 0.3F && time < charge) {
             Vec3 away = anywhere(-0.5).scale(between(0.6, 1.1) * breath);
-            add(Bit.sprite(Ink.SPARK, eye().add(away), 9, random).speed(away.scale(-1 / 9.5)).color(TINT, 1).size(0.3 * breath, 0.1));
+            add(Bit.sprite(Ink.SPARK, eye().add(away), 9, random).speed(away.scale(-1 / 9.5)).color(tint(), 1).size(0.3 * breath, 0.1));
         }
         if (!seen && time >= arrival()) {
             seen = true;
@@ -77,7 +83,7 @@ final class SightAttack extends Attack {
                 burst(mouth(), SCENT, 0.4 * breath);
             }
             if (hit) {
-                burst(body(target, 0.5), smell ? SCENT : TINT, 0.9 * power);
+                burst(body(target, 0.5), smell ? SCENT : tint(), 0.9 * power);
                 knock(0.05);
             }
         }
@@ -90,7 +96,7 @@ final class SightAttack extends Attack {
     protected void draw(Brush brush, float time) {
         switch (style) {
             case DETECT -> detect(brush, time);
-            case FORESIGHT -> foresight(brush, time);
+            case FORESIGHT, MIRACLE_EYE -> foresight(brush, time);
             case ODOR_SLEUTH -> sleuth(brush, time);
         }
     }
@@ -126,7 +132,7 @@ final class SightAttack extends Attack {
         if (lead && open > 0) {
             Vec3 eye = brush.closer(eye(), 0.4 * breath);
             double blink = 1 - 0.85 * pulse(time, charge - 0.3, 0.05, charge - 0.18, 0.05);
-            brush.bright().color(TINT, 0.4 * open).sprite(Ink.GLOW, 0, eye, 2.4 * breath * open, 0);
+            brush.bright().color(tint(), 0.4 * open).sprite(Ink.GLOW, 0, eye, 2.4 * breath * open, 0);
             brush.color(0xFFFFFF, open * blink).sprite(Ink.EYE, 0, eye, 1.5 * breath * (0.6 + 0.4 * open), 0);
         }
         // Le regard file jusqu'à la cible
@@ -144,10 +150,10 @@ final class SightAttack extends Attack {
                 path[i] = from.lerp(to, part);
                 radius[i] = (0.08 + girth(target) * 0.8 * part) * (1 - gone);
             }
-            brush.bright().color(TINT, 0.35).tube(Ink.HALO, path, radius, 12, 2, -time * 4);
+            brush.bright().color(tint(), 0.35).tube(Ink.HALO, path, radius, 12, 2, -time * 4);
             brush.color(0xFFFFFF, 0.5).tube(Ink.BEAM, path, radius, 12, 2, -time * 6, 2, time);
         }
-        scan(brush, time, TINT);
+        scan(brush, time, tint());
     }
 
     /** Il passe la cible au crible, de haut en bas. */
