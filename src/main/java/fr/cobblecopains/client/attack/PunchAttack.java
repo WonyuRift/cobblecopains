@@ -60,7 +60,13 @@ final class PunchAttack extends RushAttack {
         /** Balayette : un coup de pied au ras du sol, qui fauche la cible. */
         LOW_SWEEP(Look.FIGHT, 0xFFB060, Limb.FOOT, Move.SWING, 1, 0, 1.1, 1.2),
         /** Ultimawashi : un énorme coup de pied, droit devant. */
-        MEGA_KICK(Look.NORMAL, 0xFFF0C8, Limb.FOOT, Move.STRAIGHT, 1, 0, 1.6, 1.9);
+        MEGA_KICK(Look.NORMAL, 0xFFF0C8, Limb.FOOT, Move.STRAIGHT, 1, 0, 1.6, 1.9),
+        /** Poing Éclair : le poing crépite d'éclairs. */
+        THUNDER_PUNCH(Look.ELECTRIC, 0xFFE860, Limb.FIST, Move.STRAIGHT, 1, 0, 1.15, 1.4),
+        /** Représailles : un coup de poing sombre, plus fort quand il frappe en second. */
+        PAYBACK(Look.DARK, 0x6A48A0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.2, 1.5),
+        /** Poing Ombre : un poing entouré de flammes de spectre. */
+        SHADOW_PUNCH(Look.GHOST, 0x8070E0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.15, 1.4);
 
         private final Look look;
         private final int tint;
@@ -298,7 +304,9 @@ final class PunchAttack extends RushAttack {
         switch (style.look) {
             case FIRE -> add(puff(Look.FIRE, at.add(anywhere(-1).scale(width * 0.4)), 9).speed(new Vec3(0, 0.04, 0)).size(0.6 * width, 0.15));
             case DRAGON -> add(puff(Look.DRAGON, at.add(anywhere(-1).scale(width * 0.4)), 9).speed(new Vec3(0, 0.04, 0)).size(0.5 * width, 0.15));
+            case GHOST -> add(smoke(Look.GHOST, at.add(anywhere(-1).scale(width * 0.4)), 14).size(0.5 * width, 1.1 * width));
             case DARK -> add(smoke(Look.DARK, at.add(anywhere(-1).scale(width * 0.4)), 14).size(0.5 * width, 1.1 * width));
+            case ELECTRIC -> add(Bit.sprite(Ink.SPARK, at.add(anywhere(-1).scale(width * 0.5)), 7, random).speed(anywhere(-1).scale(0.05)).color(Zap.YELLOW, 1).size(0.3 * width, 0.05));
             default -> { }
         }
     }
@@ -389,6 +397,13 @@ final class PunchAttack extends RushAttack {
         if (hit) {
             after(brush, time);
         }
+        if (hit && style.look == Look.ELECTRIC) {
+            // La cible est électrocutée un instant
+            double zap = pulse(time, hitAt(0), 0.03, hitAt(0) + 0.45, 0.1);
+            if (zap > 0) {
+                Zap.crackle(brush, shown(target, 0.5, brush), girth(target) * 0.6, 3, 0.06 * power, zap, Zap.YELLOW, Zap.flicker(time, 40));
+            }
+        }
     }
 
     private void limb(Brush brush, int i, double since, float time) {
@@ -414,8 +429,8 @@ final class PunchAttack extends RushAttack {
             Vec3 start = middle.add(Brush.across(way).scale(k * 0.35 * size)).add(0, (k == 0 ? 0.3 : -0.2) * size, 0);
             brush.color(0xFFFFFF, 0.8 * shown).streak(Ink.BEAM, start, start.subtract(way.scale(reach * (1.2 + 0.2 * k))), 0.07 * size);
         }
-        if (style.look == Look.FIRE || style.look == Look.DRAGON) {
-            Ink flame = style.look == Look.FIRE ? Ink.FLAME : Ink.DRAGON_FLAME;
+        if (style.look == Look.FIRE || style.look == Look.DRAGON || style.look == Look.GHOST) {
+            Ink flame = style.look == Look.FIRE ? Ink.FLAME : style.look == Look.GHOST ? Ink.GHOST_FLAME : Ink.DRAGON_FLAME;
             for (int k = 0; k < 3; k++) {
                 double angle = k * 2.1 + time * 7;
                 Vec3 base = middle.add(Brush.across(way).scale(Math.cos(angle) * 0.35 * size)).subtract(way.scale(0.3 * size)).add(0, -0.3 * size, 0);
@@ -423,6 +438,8 @@ final class PunchAttack extends RushAttack {
             }
         } else if (style.look == Look.DARK) {
             brush.color(0x3A1E5A, 0.7 * shown).sprite(Ink.PUFF, 2, middle, size * 2.4, time);
+        } else if (style.look == Look.ELECTRIC) {
+            Zap.crackle(brush, middle, size * 0.9, 3, 0.05 * size, shown, Zap.YELLOW, Zap.flicker(time, i));
         }
         brush.bright().color(style.look.glow, 0.45 * shown).sprite(Ink.GLOW, 0, middle, size * 2.6, 0);
         int tint = style == Style.CLOSE_COMBAT && i % 2 == 1 ? 0xFFC070 : style.tint;

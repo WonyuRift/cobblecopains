@@ -286,6 +286,32 @@ public final class ClientAttacks {
         KINDS.put("low_sweep", setup -> new PunchAttack(setup, PunchAttack.Style.LOW_SWEEP));
         KINDS.put("aqua_step", setup -> new TackleAttack(setup, TackleAttack.Style.AQUA_STEP));
         KINDS.put("mega_kick", setup -> new PunchAttack(setup, PunchAttack.Style.MEGA_KICK));
+        // Les attaques célèbres : la famille de Pikachu
+        KINDS.put("thunder_shock", setup -> new BoltAttack(setup, BoltAttack.Style.THUNDER_SHOCK));
+        KINDS.put("thunderbolt", setup -> new BoltAttack(setup, BoltAttack.Style.THUNDERBOLT));
+        KINDS.put("thunder", setup -> new BoltAttack(setup, BoltAttack.Style.THUNDER));
+        KINDS.put("discharge", setup -> new BoltAttack(setup, BoltAttack.Style.DISCHARGE));
+        KINDS.put("thunder_wave", setup -> new BoltAttack(setup, BoltAttack.Style.THUNDER_WAVE));
+        KINDS.put("electro_ball", setup -> new OrbAttack(setup, OrbAttack.Style.ELECTRO_BALL));
+        KINDS.put("spark", setup -> new TackleAttack(setup, TackleAttack.Style.SPARK));
+        KINDS.put("nuzzle", setup -> new TackleAttack(setup, TackleAttack.Style.NUZZLE));
+        KINDS.put("iron_tail", setup -> new SlashAttack(setup, SlashAttack.Style.IRON_TAIL));
+        KINDS.put("thunder_punch", setup -> new PunchAttack(setup, PunchAttack.Style.THUNDER_PUNCH));
+        KINDS.put("sweet_kiss", setup -> new TeaseAttack(setup, TeaseAttack.Style.SWEET_KISS));
+        KINDS.put("play_nice", setup -> new TeaseAttack(setup, TeaseAttack.Style.PLAY_NICE));
+        // La famille d'Ectoplasma
+        KINDS.put("hypnosis", setup -> new SpellAttack(setup, SpellAttack.Style.HYPNOSIS));
+        KINDS.put("confuse_ray", setup -> new SpellAttack(setup, SpellAttack.Style.CONFUSE_RAY));
+        KINDS.put("mean_look", setup -> new SpellAttack(setup, SpellAttack.Style.MEAN_LOOK));
+        KINDS.put("nightmare", setup -> new SpellAttack(setup, SpellAttack.Style.NIGHTMARE));
+        KINDS.put("destiny_bond", setup -> new SpellAttack(setup, SpellAttack.Style.DESTINY_BOND));
+        KINDS.put("perish_song", setup -> new SpellAttack(setup, SpellAttack.Style.PERISH_SONG));
+        KINDS.put("payback", setup -> new PunchAttack(setup, PunchAttack.Style.PAYBACK));
+        KINDS.put("shadow_punch", setup -> new PunchAttack(setup, PunchAttack.Style.SHADOW_PUNCH));
+        KINDS.put("dark_pulse", setup -> new StreamAttack(setup, StreamAttack.Style.DARK_PULSE));
+        KINDS.put("night_shade", setup -> new StreamAttack(setup, StreamAttack.Style.NIGHT_SHADE));
+        KINDS.put("dream_eater", setup -> new DrainAttack(setup, DrainAttack.Style.DREAM_EATER));
+        KINDS.put("reflect_type", setup -> new PsyAttack(setup, PsyAttack.Style.REFLECT_TYPE));
         // Le premier tour des attaques qui en prennent deux
         KINDS.put("solar_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SOLAR_CHARGE));
         KINDS.put("skull_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKULL_CHARGE));

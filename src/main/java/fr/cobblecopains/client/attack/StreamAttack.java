@@ -29,7 +29,11 @@ final class StreamAttack extends Attack {
         /** Feu Ensorcelé : un feu rose, semé d'étoiles. */
         MYSTICAL_FIRE(Look.FIRE, Ink.FIRE_CORE, Ink.FIRE_STREAM, 0xFF84F0, 0.2, 1.6, 0.05, 1, 1.3),
         /** Calcination : un souffle de feu large et court, qui brûle ce que la cible tient. */
-        INCINERATE(Look.FIRE, Ink.FIRE_CORE, Ink.FIRE_STREAM, 0xFFFFFF, 0.24, 2.8, 0.02, 0.8F, 1.3);
+        INCINERATE(Look.FIRE, Ink.FIRE_CORE, Ink.FIRE_STREAM, 0xFFFFFF, 0.24, 2.8, 0.02, 0.8F, 1.3),
+        /** Vibrobscur : un flot sombre, entouré d'anneaux noirs et violets. */
+        DARK_PULSE(Look.DARK, Ink.BEAM_CORE, Ink.DARK_STREAM, 0x8050C0, 0.22, 0.6, 0, 0.9F, 1.4),
+        /** Ombre Nocturne : un flot d'ombre semé de flammes de spectre. */
+        NIGHT_SHADE(Look.GHOST, Ink.BEAM_CORE, Ink.DARK_STREAM, 0xB090FF, 0.18, 0.4, 0, 0.9F, 1.2);
 
         private final Look look;
         private final Ink core;
@@ -241,7 +245,7 @@ final class StreamAttack extends Attack {
         if (head - tail >= 0.02) {
             from.forEach(start -> flow(brush, start, head, tail, time));
         }
-        if ((style == Style.PSYBEAM || style == Style.MYSTICAL_FIRE) && head - tail >= 0.02) {
+        if ((style == Style.PSYBEAM || style == Style.MYSTICAL_FIRE || style == Style.DARK_PULSE || style == Style.NIGHT_SHADE) && head - tail >= 0.02) {
             Vec3 start = from.getFirst();
             Vec3 way = to.subtract(start).normalize();
             Vec3 up = way.cross(side).normalize();
@@ -254,6 +258,10 @@ final class StreamAttack extends Attack {
                 Vec3 at = start.lerp(to, part);
                 if (style == Style.PSYBEAM) {
                     brush.bright().color(colors[i % colors.length], 0.9).hoop(Ink.BEAM, at, side, up, (0.3 + 0.1 * Math.sin(time * 9 + i)) * power, 0.035 * power, 1, time * 3);
+                } else if (style == Style.DARK_PULSE) {
+                    brush.bright().color(i % 2 == 0 ? 0x6030A0 : 0xC090FF, 0.9).hoop(Ink.DARK_STREAM, at, side, up, (0.35 + 0.08 * Math.sin(time * 9 + i)) * power, 0.06 * power, 1, time * 3);
+                } else if (style == Style.NIGHT_SHADE) {
+                    brush.bright().color(0xE0C0FF, 0.9).crossed(Ink.GHOST_FLAME, (int) (time * 14) + i, at.subtract(0, 0.2 * power, 0), at.add(0, 0.35 * power, 0), 0.4 * power, time * 3 + i);
                 } else {
                     brush.bright().color(0xFFD0F8, 1).sprite(Ink.FLASH, 0, at.add(up.scale(0.35 * power * Math.sin(time * 7 + i))), 0.55 * power, time * 8 + i);
                 }

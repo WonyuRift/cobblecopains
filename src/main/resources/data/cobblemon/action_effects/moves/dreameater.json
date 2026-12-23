@@ -1,0 +1,13 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "dream_eater", "charge": 0.9, "travel": 0.3 },
+    { "type": "animation", "animation": ["dreameater", "special"], "delay": 0.9 },
+    { "type": "pause", "pause": 0.3 },
+    { "type": "entity_sound", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "sound": "'cobblemon:impact.psychic'" },
+    { "type": "animation", "entityCondition": "q.entity.is_user == false && q.hurt(q.entity.uuid) == true && q.missed(q.entity.uuid) == false", "animation": ["recoil"] },
+    { "type": "pause", "pause": 1.3 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

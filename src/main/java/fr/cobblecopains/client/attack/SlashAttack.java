@@ -28,7 +28,9 @@ final class SlashAttack extends RushAttack {
         /** Des griffes d'acier : des étincelles jaillissent. */
         METAL_CLAW(Look.STEEL, Ink.BEAM, 0xC8DCFF, 1, 3, 0.18F, 0.24, 1.6, 1.2),
         /** Une lame d'eau sort du coquillage qu'il tient. */
-        RAZOR_SHELL(Look.WATER, Ink.STREAM, 0xFFFFFF, 1, 1, 0.18F, 0.7, 2.4, 1.5);
+        RAZOR_SHELL(Look.WATER, Ink.STREAM, 0xFFFFFF, 1, 1, 0.18F, 0.7, 2.4, 1.5),
+        /** Queue de Fer : la queue devient du métal et s'abat sur la cible. */
+        IRON_TAIL(Look.STEEL, Ink.WIND, 0xB0C8E8, 1, 1, 0.18F, 0.5, 2.2, 1.3);
 
         private final Look look;
         private final Ink ink;
@@ -68,7 +70,7 @@ final class SlashAttack extends RushAttack {
     private double hold() {
         return switch (style) {
             case X_SCISSOR -> 0.2;
-            case LEAF_BLADE, NIGHT_SLASH, SLAM, RAZOR_SHELL -> 0.05;
+            case LEAF_BLADE, NIGHT_SLASH, SLAM, RAZOR_SHELL, IRON_TAIL -> 0.05;
             default -> 0;
         };
     }
@@ -77,6 +79,7 @@ final class SlashAttack extends RushAttack {
         return switch (style) {
             case AQUA_TAIL -> 0.25;
             case SLAM -> 1.45;
+            case IRON_TAIL -> 1.3;
             case LEAF_BLADE -> 1.15;
             case RAZOR_SHELL -> 0.45;
             case NIGHT_SLASH -> Math.PI - 0.55;
@@ -92,7 +95,7 @@ final class SlashAttack extends RushAttack {
     }
 
     private Vec3 hand() {
-        Vec3 hand = style == Style.AQUA_TAIL || style == Style.SLAM ? locator("tail_tip", "tail") : locator("hand_primary", "physical");
+        Vec3 hand = style == Style.AQUA_TAIL || style == Style.SLAM || style == Style.IRON_TAIL ? locator("tail_tip", "tail") : locator("hand_primary", "physical");
         return hand != null ? hand : body(attacker, 0.5).add(forward.scale(attacker.getBbWidth() * 0.4));
     }
 
@@ -118,7 +121,7 @@ final class SlashAttack extends RushAttack {
                 if (style == Style.SLAM) {
                     dust(ground(aim()), 0.9 * power, 14);
                 }
-                if (style == Style.METAL_CLAW) {
+                if (style == Style.METAL_CLAW || style == Style.IRON_TAIL) {
                     for (int i = 0; i < 14; i++) {
                         add(Bit.sprite(Ink.SPARK, aim(), random.nextInt(8, 16), random).speed(anywhere(-0.3).add(forward.scale(0.4)).scale(between(0.12, 0.28) * power)).fall(0.02, 0.92).color(i % 3 == 0 ? 0xFFFFFF : 0xFFC860, 1).size(0.3 * power, 0.06));
                     }
@@ -206,6 +209,15 @@ final class SlashAttack extends RushAttack {
             for (int i = 0; i < 5; i++) {
                 Vec3 start = center.add(side.scale((i - 2) * 0.22 * bulk)).add(0, ((i * 3) % 5 - 2) * 0.12 * attacker.getBbHeight(), 0);
                 brush.bright().color(0xE8F8FF, 0.85).streak(Ink.BEAM, start, start.subtract(forward.scale((1.6 + 0.3 * (i % 2)) * breath)), 0.09 * breath);
+            }
+        }
+        if (style == Style.IRON_TAIL && time > 0.3F && time < strike()) {
+            // Sa queue brille comme du métal
+            Vec3 tail = locator("tail_tip", "tail");
+            if (tail != null) {
+                double grown = ease((time - 0.3) / (charge - 0.3));
+                brush.bright().color(0xDCEBFF, 0.6 * grown).sprite(Ink.GLOW, 0, tail, 1.4 * grown * breath, 0);
+                brush.color(0xFFFFFF, grown).sprite(Ink.FLASH, 0, tail, (0.5 + 0.15 * Math.sin(time * 20)) * grown * breath, time * 5);
             }
         }
         if (style == Style.AQUA_TAIL && time > 0.3F && time < strike()) {

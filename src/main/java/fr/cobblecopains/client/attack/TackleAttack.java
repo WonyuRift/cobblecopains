@@ -61,7 +61,11 @@ final class TackleAttack extends RushAttack {
         /** Câlinerie : il se jette sur elle, et tout se perd dans un nuage de bagarre, plein de cœurs et d'étoiles. */
         PLAY_ROUGH(Look.NORMAL, Ink.WIND, 0xFFD0E8, 1.4),
         /** Danse Aquatique : il danse en tournant dans l'eau, puis frappe. */
-        AQUA_STEP(Look.WATER, Ink.STREAM, 0xFFFFFF, 1.5);
+        AQUA_STEP(Look.WATER, Ink.STREAM, 0xFFFFFF, 1.5),
+        /** Étincelle : il fonce couvert d'éclairs. */
+        SPARK(Look.ELECTRIC, Ink.BEAM, 0xFFE860, 1.3),
+        /** Frotte-Frimousse : il se jette sur la cible et frotte ses joues électriques contre elle. */
+        NUZZLE(Look.ELECTRIC, Ink.WIND, 0xFFF4B0, 0.8);
 
         private final Look look;
         /** Ce qui enveloppe l'attaquant. */
@@ -80,7 +84,7 @@ final class TackleAttack extends RushAttack {
     private final Style style;
 
     TackleAttack(Setup setup, Style style) {
-        super(setup, style == Style.PLAY_ROUGH ? 0.6F : 0.12F);
+        super(setup, style == Style.PLAY_ROUGH ? 0.6F : style == Style.NUZZLE ? 0.45F : 0.12F);
         this.style = style;
     }
 
@@ -199,6 +203,19 @@ final class TackleAttack extends RushAttack {
                     add(Bit.sprite(Ink.SPARK, spot, 14, random).speed(new Vec3(0, 0.07, 0)).color(0x80D8FF, 1).size(0.3 * breath, 0.1));
                 }
             }
+            case NUZZLE -> {
+                // Il frotte ses joues contre elle
+                if (hit && time > strike() && time < strike() + 0.45F) {
+                    Nudge.turn(attacker, 18 * Math.sin(time * 30));
+                    Nudge.move(attacker, side.scale(0.05 * breath * Math.sin(time * 30)));
+                    shiver(0.02);
+                    Vec3 cheek = placed(strike(), 0.6).add(forward.scale(bulk * 0.4));
+                    add(Bit.sprite(Ink.SPARK, cheek.add(anywhere(-1).scale(0.2 * breath)), 7, random).speed(anywhere(-1).scale(0.07)).color(random.nextBoolean() ? Zap.YELLOW : 0xFFFFFF, 1).size(0.28 * breath, 0.05));
+                    if (random.nextInt(5) == 0) {
+                        add(Bit.sprite(Ink.HEART, cheek.add(0, 0.3 * breath, 0), 16, random).speed(new Vec3(0, 0.05, 0)).color(0xFFFFFF, 1).size(0.25 * breath, 0.1));
+                    }
+                }
+            }
             case AQUA_JET -> {
                 if (running) {
                     Vec3 back = placed(time, 0.5).subtract(forward.scale(bulk * 0.6));
@@ -241,7 +258,7 @@ final class TackleAttack extends RushAttack {
         if (element() && time > 0.2F) {
             // L'eau ou le feu monte autour du corps
             Vec3 feet = body(attacker, 0);
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < (style.look == Look.ELECTRIC ? 1 : 3); i++) {
                 double angle = between(0, Math.PI * 2);
                 Vec3 spot = feet.add(Math.cos(angle) * bulk * 0.6, between(0, 0.6) * attacker.getBbHeight(), Math.sin(angle) * bulk * 0.6);
                 add(puff(style.look, spot, 10).speed(new Vec3(0, 0.07, 0)).whirl(feet, 0.2).size(0.45 * breath, 0.2 * breath));
@@ -252,7 +269,7 @@ final class TackleAttack extends RushAttack {
     @Override
     protected void rush(Vec3 center) {
         super.rush(center);
-        for (int i = 0; i < (style == Style.ACROBATICS || style == Style.DRILL_PECK ? 2 : element() ? 5 : 1); i++) {
+        for (int i = 0; i < (style == Style.ACROBATICS || style == Style.DRILL_PECK || style.look == Look.ELECTRIC ? 2 : element() ? 5 : 1); i++) {
             Vec3 at = center.add(anywhere(-1).scale(bulk * 0.45));
             add(puff(style.look, at, random.nextInt(9, 16)).speed(forward.scale(-0.05).add(anywhere(0).scale(0.03))).size(0.55 * breath, (style.look.shines() ? 0.15 : 0.8) * breath));
             add(shard(style.look, at, 16).speed(anywhere(0).scale(0.1)).fall(0.03, 0.96).size(0.12 * breath, 0.04));
@@ -311,6 +328,12 @@ final class TackleAttack extends RushAttack {
             burst(at, 0xFF90D0, 1.4 * power);
             for (int k = 0; k < 6; k++) {
                 add(Bit.sprite(Ink.HEART, at, 18, random).speed(anywhere(0.3).scale(0.1 * power)).fall(0.004, 0.9).color(0xFFFFFF, 1).size(0.35 * power, 0.1));
+            }
+        }
+        if (style.look == Look.ELECTRIC) {
+            burst(at, Zap.YELLOW, (style == Style.SPARK ? 1.3 : 0.9) * power);
+            for (int i = 0; i < 10; i++) {
+                add(Bit.sprite(Ink.SPARK, at, random.nextInt(8, 16), random).speed(anywhere(-0.3).scale(between(0.1, 0.22) * power)).fall(0.02, 0.9).color(i % 3 == 0 ? 0xFFFFFF : Zap.YELLOW, 1).size(0.3 * power, 0.06));
             }
         }
         if (style == Style.AQUA_STEP) {
@@ -399,6 +422,13 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.AQUA_STEP) {
             step(brush, time);
+        }
+        if (style.look == Look.ELECTRIC) {
+            // Des éclairs crépitent sur lui
+            double zap = style == Style.NUZZLE && hit ? pulse(time, charge - 0.2, 0.1, strike() + 0.45, 0.1) : pulse(time, 0.3, 0.2, strike() + 0.1, 0.1);
+            if (zap > 0) {
+                Zap.crackle(brush, center, bulk * 0.7, 3, 0.05 * breath, zap, Zap.YELLOW, Zap.flicker(time, 2));
+            }
         }
         if (style == Style.ACROBATICS) {
             trail(brush, time);

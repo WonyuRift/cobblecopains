@@ -34,7 +34,9 @@ final class OrbAttack extends VolleyAttack {
         /** Magie Florale : un bouquet lancé, qui éclate en pétales. */
         FLOWER_TRICK(Look.GRASS, 0.3),
         /** Bâillement : une grosse bulle de sommeil flotte jusqu'à la cible. */
-        YAWN(Look.NORMAL, 0.36);
+        YAWN(Look.NORMAL, 0.36),
+        /** Boule Élek : une boule d'électricité qui crépite, formée au bout de la queue. */
+        ELECTRO_BALL(Look.ELECTRIC, 0.38);
 
         private final Look look;
         private final double radius;
@@ -81,6 +83,10 @@ final class OrbAttack extends VolleyAttack {
         if (style == Style.FLOWER_TRICK) {
             Vec3 hand = locator("hand_primary", "physical");
             return hand != null ? hand : body(attacker, 0.6).add(forward.scale(attacker.getBbWidth() * 0.5)).add(side.scale(0.3 * breath));
+        }
+        if (style == Style.ELECTRO_BALL) {
+            Vec3 tail = locator("tail_tip", "tail");
+            return tail != null ? tail : mouth();
         }
         if (style == Style.PYRO_BALL) {
             return body(attacker, 0.1).add(forward.scale(attacker.getBbWidth() * 0.5 + 0.3 * breath));
@@ -154,7 +160,7 @@ final class OrbAttack extends VolleyAttack {
     @Override
     protected Shot launch(int index) {
         Vec3 from = home();
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < (style.look == Look.ELECTRIC ? 2 : 6); i++) {
             add(puff(style.look, from, 9).speed(forward.scale(between(0.05, 0.2)).add(anywhere(-0.5).scale(0.1))).size(0.35 * power, 0.5 * power));
         }
         return shot(index, from, aim(), 0, style == Style.FLOWER_TRICK ? 0.25 : style == Style.YAWN ? 0.12 : style == Style.PYRO_BALL ? 0.1 : smoky() || style == Style.MUD_BOMB || style == Style.GASTRO_ACID ? 0.22 : style == Style.BRINE ? 0.45 : 0.06);
@@ -239,6 +245,14 @@ final class OrbAttack extends VolleyAttack {
                     add(Bit.flat(Ink.PETAL, burst, random.nextInt(20, 34), random).speed(anywhere(0.2).scale(between(0.1, 0.24) * power)).fall(0.01, 0.95).floor(ground.y + 0.03).lit().size(0.24 * power, 0.18 * power));
                 }
             }
+            case ELECTRO_BALL -> {
+                impact(Look.ELECTRIC, burst, 1.6);
+                Shake.at(burst, 0.7);
+                add(Bit.sprite(Ink.RING, burst, 9, random).color(Zap.YELLOW, 1).size(0.5 * power, 2.8 * power));
+                for (int i = 0; i < 12; i++) {
+                    add(Bit.sprite(Ink.SPARK, burst, random.nextInt(8, 16), random).speed(anywhere(-0.3).scale(between(0.12, 0.26) * power)).fall(0.02, 0.9).color(i % 3 == 0 ? 0xFFFFFF : Zap.YELLOW, 1).size(0.32 * power, 0.06));
+                }
+            }
             case YAWN -> {
                 // La bulle éclate doucement
                 add(Bit.sprite(Ink.RING, burst, 8, random).color(0xFFE8F4, 1).size(0.3 * power, 1.6 * power));
@@ -306,6 +320,14 @@ final class OrbAttack extends VolleyAttack {
             brush.bright().color(ACID, 0.6).sprite(Ink.GLOW, 0, at, radius * (4 + 0.5 * Mth.sin(time * 30)), 0);
             brush.color(ACID, 1).bubble(Ink.BEAM_CORE, at, radius, radius * 1.15, 1, 2, time * 2);
             brush.color(0x9A50C8, 0.5).bubble(Ink.HALO, at, radius * 1.3, radius * 1.4, 1, 3, -time * 3);
+            return;
+        }
+        if (style == Style.ELECTRO_BALL) {
+            // Une boule jaune qui crépite d'éclairs
+            brush.bright().color(Zap.YELLOW, 0.7).sprite(Ink.GLOW, 0, at, radius * (4.4 + 0.6 * Mth.sin(time * 40)), 0);
+            brush.color(0xFFF4A0, 1).bubble(Ink.BEAM_CORE, at, radius, radius, 1, 2, time * 3);
+            brush.color(Zap.YELLOW, 0.6).bubble(Ink.HALO, at, radius * 1.25, radius * 1.25, 1, 3, -time * 4);
+            Zap.crackle(brush, at, radius * 1.6, 3, 0.05 * power, 1, Zap.YELLOW, Zap.flicker(time, 50));
             return;
         }
         if (style == Style.SHADOW_BALL) {
@@ -454,7 +476,11 @@ final class OrbAttack extends VolleyAttack {
     @Override
     protected void draw(Brush brush, Shot shot, Vec3 at, Vec3 way, float time) {
         ball(brush, at, power, time);
-        if (style.look.shines()) {
+        if (style.look == Look.ELECTRIC) {
+            for (int k = 0; k < 2; k++) {
+                Zap.bolt(brush, at, at.subtract(way.scale(1.6 * power)).add(0, (k - 0.5) * 0.3 * power, 0), 0.07 * power, 1, Zap.YELLOW, Zap.flicker(time, 51 + k));
+            }
+        } else if (style.look.shines()) {
             Ink flame = style.look.cloud;
             brush.bright().color(0xFFFFFF, 1).crossed(flame, (int) (time * 20), at.add(way.scale(0.45 * power)), at.subtract(way.scale(2 * power)), 1.15 * power, time * 6);
         } else if (style == Style.BRINE) {

@@ -1,5 +1,6 @@
 package fr.cobblecopains.client.attack;
 
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /** Les pouvoirs de l'esprit : soulever la cible, la fixer d'un œil, voir l'avenir, changer le terrain, copier, échanger. */
@@ -21,7 +22,9 @@ final class PsyAttack extends Attack {
         /** Passe-Passe : deux paquets lumineux se croisent. */
         SWITCHEROO(0.7F),
         /** Tour de Magie : un tour de magicien, les objets s'échangent dans un nuage de fumée. */
-        TRICK(0.8F);
+        TRICK(0.8F),
+        /** Copie-Type : une lueur de toutes les couleurs vole de la cible jusqu'à lui, il prend ses couleurs. */
+        REFLECT_TYPE(0.8F);
 
         /** Combien de temps l'effet dure après le trajet. */
         private final float hold;
@@ -115,6 +118,10 @@ final class PsyAttack extends Attack {
                 Shake.at(room(), 0.4);
                 burst(room(), 0x80D0FF, 1.6);
             }
+            case REFLECT_TYPE -> {
+                burst(body(attacker, 0.6), 0xFFFFFF, 1.2 * breath);
+                add(Bit.sprite(Ink.RING, body(attacker, 0.5), 10, random).color(0xD0F0FF, 1).size(girth(attacker), girth(attacker) * 3));
+            }
             case ROLE_PLAY -> {
                 burst(body(attacker, 0.6), PINK, 1.2 * breath);
                 add(Bit.sprite(Ink.RING, body(attacker, 0.5), 10, random).color(0xFFD0F0, 1).size(girth(attacker), girth(attacker) * 3));
@@ -164,6 +171,7 @@ final class PsyAttack extends Attack {
             case FUTURE_SIGHT -> future(brush, time);
             case MAGIC_ROOM -> room(brush, time);
             case ROLE_PLAY -> copy(brush, time);
+            case REFLECT_TYPE -> reflect(brush, time);
             case SWITCHEROO, TRICK -> swap(brush, time);
         }
     }
@@ -261,6 +269,29 @@ final class PsyAttack extends Attack {
         double size = 0.8 * power * (1 - 0.3 * going);
         brush.bright().color(PINK, 0.6).sprite(Ink.GLOW, 0, at, size * 2, 0);
         brush.color(0xFFF0FA, 1).sprite(Ink.FACE, 0, at, size, (float) (Math.sin(time * 6) * 0.3));
+    }
+
+    /** Copie-Type : une lueur qui change de couleur vole de la cible jusqu'à lui, puis l'entoure. */
+    private void reflect(Brush brush, float time) {
+        int rgb = Mth.hsvToRgb((time * 0.8F) % 1, 0.55F, 1F);
+        double going = (time - charge) / (travel + 0.3);
+        if (going <= 0 || going >= 1) {
+            if (time > arrive() + 0.3F) {
+                aura(brush, rgb, pulse(time, arrive() + 0.3, 0.1, end(), 0.25), time);
+            }
+            return;
+        }
+        Vec3 from = hit ? shown(target, 0.6, brush) : spot();
+        Vec3 to = shown(attacker, 0.6, brush);
+        Vec3 at = from.lerp(to, ease(going)).add(0, Math.sin(Math.PI * going) * 0.8 * power, 0);
+        double size = 0.5 * power;
+        brush.bright().color(rgb, 0.7).sprite(Ink.GLOW, 0, at, size * 3, 0);
+        for (int k = 0; k < 3; k++) {
+            int ring = Mth.hsvToRgb((time * 0.8F + k / 3F) % 1, 0.6F, 1F);
+            Vec3 a = side.scale(Math.cos(time * 3 + k)).add(forward.scale(Math.sin(time * 3 + k)));
+            brush.color(ring, 0.9).hoop(Ink.BEAM, at, a, new Vec3(0, 1, 0), size * (0.6 + 0.25 * k), 0.03 * power, 1, time * (3 + k));
+        }
+        brush.color(0xFFFFFF, 1).sprite(Ink.FLASH, 0, at, size, time * 6);
     }
 
     /** Passe-Passe : un paquet part de lui, un autre de la cible, ils se croisent. */

@@ -20,7 +20,8 @@ enum Look {
     BUG(Ink.DUST_CUBE, 0xC4EC5A, Ink.PUFF, 0xC8F060, 0xF2FFD0, 0xA8B080, null, null),
     FIGHT(Ink.DUST_CUBE, 0xFFB070, Ink.PUFF, 0xFF9A48, 0xFFEAD0, 0xB09078, Ink.CRACK, null),
     MUD(Ink.MUD_CUBE, 0xFFFFFF, Ink.PUFF, 0xD0A468, 0xC8A070, 0x8A6844, Ink.MUD, null),
-    SAND(Ink.DUST_CUBE, 0xFFE9B0, Ink.PUFF, 0xFFE6B0, 0xF0DCB0, 0xD8C090, null, null);
+    SAND(Ink.DUST_CUBE, 0xFFE9B0, Ink.PUFF, 0xFFE6B0, 0xF0DCB0, 0xD8C090, null, null),
+    ELECTRIC(Ink.DUST_CUBE, 0xFFE860, Ink.SPARK, 0xFFE040, 0xB89A28, 0x5A5A48, Ink.SCORCH, null);
 
     final Ink shard;
     final int shardTint;

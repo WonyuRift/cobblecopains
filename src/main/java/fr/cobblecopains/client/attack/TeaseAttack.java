@@ -26,7 +26,11 @@ final class TeaseAttack extends Attack {
         /** Dépit : une aura d'ombre, et les forces de la cible s'éteignent. */
         SPITE,
         /** Larme à l'Œil : des yeux humides, des larmes, et la cible n'ose plus attaquer. */
-        TEARFUL_LOOK
+        TEARFUL_LOOK,
+        /** Doux Baiser : il envoie un baiser, un gros cœur vole vers la cible, qui voit des étoiles. */
+        SWEET_KISS,
+        /** Camaraderie : il sautille gentiment, des cœurs et des étoiles volent vers la cible, qui se radoucit. */
+        PLAY_NICE
     }
 
     private final Style style;
@@ -62,7 +66,12 @@ final class TeaseAttack extends Attack {
                     Nudge.move(attacker, new Vec3(0, 0.25 * breath * Math.abs(Math.sin((time - 0.2) * 9)) * acting, 0));
                     Nudge.turn(attacker, 25 * Math.sin((time - 0.2) * 9) * acting);
                 }
-                case CHARM, BABY_DOLL_EYES, CAPTIVATE -> Nudge.tilt(attacker, forward, 14 * Math.sin((time - 0.2) * 6) * acting);
+                case CHARM, BABY_DOLL_EYES, CAPTIVATE, SWEET_KISS -> Nudge.tilt(attacker, forward, 14 * Math.sin((time - 0.2) * 6) * acting);
+                case PLAY_NICE -> {
+                    // Il sautille gentiment
+                    Nudge.move(attacker, new Vec3(0, 0.15 * breath * Math.abs(Math.sin((time - 0.2) * 10)) * acting, 0));
+                    Nudge.turn(attacker, 15 * Math.sin((time - 0.2) * 5) * acting);
+                }
                 case TEARFUL_LOOK -> {
                     // Des larmes coulent de ses yeux
                     Nudge.tilt(attacker, forward, 8 * Math.sin((time - 0.2) * 4) * acting);
@@ -105,7 +114,7 @@ final class TeaseAttack extends Attack {
                 burst(body(target, 0.7), switch (style) {
                     case TAUNT, SWAGGER -> 0xFF5040;
                     case TORMENT -> 0xA060E0;
-                    case CHARM, BABY_DOLL_EYES, CAPTIVATE -> 0xFF90C8;
+                    case CHARM, BABY_DOLL_EYES, CAPTIVATE, SWEET_KISS, PLAY_NICE -> 0xFF90C8;
                     case SPITE -> 0x8050D0;
                     case TEARFUL_LOOK -> 0x80C0FF;
                     case ENCORE -> 0xFFE070;
@@ -115,7 +124,7 @@ final class TeaseAttack extends Attack {
         if (!hit) {
             return;
         }
-        shiver(style == Style.CHARM || style == Style.BABY_DOLL_EYES || style == Style.CAPTIVATE ? 0.01 : 0.03);
+        shiver(style == Style.CHARM || style == Style.BABY_DOLL_EYES || style == Style.CAPTIVATE || style == Style.SWEET_KISS || style == Style.PLAY_NICE ? 0.01 : 0.03);
         Vec3 head = body(target, 1).add(0, 0.1, 0);
         double far = girth(target) * 0.7;
         double angle = between(0, Math.PI * 2);
@@ -139,7 +148,13 @@ final class TeaseAttack extends Attack {
                 // Ses forces s'éteignent : des lueurs bleues montent et disparaissent
                 add(Bit.sprite(Ink.SPARK, spot, 16, random).speed(new Vec3(0, 0.05, 0)).color(0x80A8FF, 1).size(0.3 * power, 0.05));
             }
-            case CHARM, BABY_DOLL_EYES, CAPTIVATE -> {
+            case SWEET_KISS -> {
+                // Elle est confuse : de petites étoiles tournent
+                if (random.nextInt(2) == 0) {
+                    add(Bit.sprite(Ink.STAR, spot, 14, random).speed(new Vec3(0, 0.02, 0)).whirl(body(target, 0), 0.3).color(0xFFE070, 1).size(0.22 * power, 0.08));
+                }
+            }
+            case CHARM, BABY_DOLL_EYES, CAPTIVATE, PLAY_NICE -> {
                 // Son attaque fond : des étincelles roses tombent
                 Vec3 low = body(target, between(0.6, 1.1)).add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
                 add(Bit.sprite(Ink.SPARK, low, 12, random).speed(new Vec3(0, -0.07, 0)).color(0xFF90C8, 1).size(0.28 * power, 0.1));
@@ -152,7 +167,13 @@ final class TeaseAttack extends Attack {
         switch (style) {
             case TAUNT -> anger(brush, time, 0xFFFFFF);
             case TORMENT -> torment(brush, time);
-            case CHARM, BABY_DOLL_EYES, CAPTIVATE -> charm(brush, time);
+            case CHARM, BABY_DOLL_EYES, CAPTIVATE, PLAY_NICE -> charm(brush, time);
+            case SWEET_KISS -> {
+                charm(brush, time);
+                if (hit) {
+                    dizzy(brush, time);
+                }
+            }
             case SPITE -> torment(brush, time);
             case TEARFUL_LOOK -> tears(brush, time);
             case ENCORE -> encore(brush, time);
@@ -256,14 +277,19 @@ final class TeaseAttack extends Attack {
         }
         Vec3 from = mouth();
         Vec3 to = aim();
-        int hearts = style == Style.CAPTIVATE ? HEARTS + 3 : eyes ? 3 : HEARTS;
+        int hearts = style == Style.CAPTIVATE ? HEARTS + 3 : eyes ? 3 : style == Style.SWEET_KISS ? 1 : HEARTS;
         for (int k = 0; k < hearts && lead; k++) {
             double done = (time - charge - k * 0.09) / (travel + 0.15);
             if (done <= 0 || done >= 1) {
                 continue;
             }
             Vec3 at = from.lerp(to, done).add(side.scale(0.35 * Math.sin(done * Math.PI * 3 + k * 1.3) * power)).add(0, 0.3 * Math.sin(done * Math.PI) * power, 0);
-            heart(brush, brush.closer(at, 0.2), (0.35 + 0.05 * k) * power * Math.min(1, (1 - done) * 4) * Math.min(1, done * 6), 0.3F * (float) Math.sin(time * 6 + k));
+            double size = (0.35 + 0.05 * k) * power * Math.min(1, (1 - done) * 4) * Math.min(1, done * 6) * (style == Style.SWEET_KISS ? 1.9 : 1);
+            if (style == Style.PLAY_NICE && k % 2 == 1) {
+                brush.bright().color(0xFFE070, 1).sprite(Ink.STAR, 0, brush.closer(at, 0.2), size, (float) (time * 4 + k));
+            } else {
+                heart(brush, brush.closer(at, 0.2), size, 0.3F * (float) Math.sin(time * 6 + k));
+            }
         }
         if (hit) {
             // Les cœurs éclatent autour de sa tête

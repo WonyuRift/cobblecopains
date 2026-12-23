@@ -12,7 +12,9 @@ final class DrainAttack extends Attack {
         MEGA_DRAIN(2, 7, 1.1F, 0.9),
         GIGA_DRAIN(4, 8, 1.4F, 1),
         /** Balance : les deux partagent leurs PV, l'énergie va et vient. */
-        PAIN_SPLIT(2, 6, 1.2F, 0.85);
+        PAIN_SPLIT(2, 6, 1.2F, 0.85),
+        /** Dévorêve : il mange les rêves de la cible, une énergie rose et violette. */
+        DREAM_EATER(3, 7, 1.3F, 0.95);
 
         private final int strands;
         private final int orbs;
@@ -39,9 +41,10 @@ final class DrainAttack extends Attack {
         super(setup);
         this.style = style;
         boolean split = style == Style.PAIN_SPLIT;
-        this.tint = split ? 0xC070FF : GREEN;
-        this.light = split ? 0xFFB8E8 : 0xE4FFB8;
-        this.look = split ? Look.MAGIC : Look.GRASS;
+        boolean dream = style == Style.DREAM_EATER;
+        this.tint = split ? 0xC070FF : dream ? 0xE070FF : GREEN;
+        this.light = split ? 0xFFB8E8 : dream ? 0xFFC8F0 : 0xE4FFB8;
+        this.look = split || dream ? Look.MAGIC : Look.GRASS;
     }
 
     /** Quand l'énergie commence à sortir. Si l'attaque rate, il n'y a presque rien à prendre. */
