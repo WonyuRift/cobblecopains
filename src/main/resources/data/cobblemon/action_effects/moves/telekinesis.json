@@ -1,0 +1,13 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "kinesis", "charge": 0.9, "travel": 0.3 },
+    { "type": "animation", "animation": ["telekinesis", "status"], "delay": 0.9 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.confusion.actor');"] },
+    { "type": "pause", "pause": 0.3 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.psychic.target');"] },
+    { "type": "pause", "pause": 0.9 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

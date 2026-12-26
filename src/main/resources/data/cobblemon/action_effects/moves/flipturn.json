@@ -1,0 +1,14 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "aqua_jet", "charge": 0.7, "travel": 0.2 },
+    { "type": "animation", "animation": ["flipturn", "charge", "blunt", "physical"], "delay": 0.7 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.watergun.actor');"] },
+    { "type": "pause", "pause": 0.2 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.hydropump.target');"] },
+    { "type": "animation", "entityCondition": "q.entity.is_user == false && q.hurt(q.entity.uuid) == true && q.missed(q.entity.uuid) == false", "animation": ["recoil"] },
+    { "type": "pause", "pause": 0.3 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

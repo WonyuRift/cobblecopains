@@ -2,6 +2,8 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
+
 /** Plaquage, Rebond, Tacle Feu, Tacle Lourd, Vol et Draco-Ascension : l'attaquant saute très haut et retombe de tout son poids sur la cible. */
 final class SlamAttack extends RushAttack {
     private static final float STAY = 0.22F;
@@ -24,6 +26,10 @@ final class SlamAttack extends RushAttack {
     private final double height;
     private final Style style;
     private final boolean bounce;
+    /** Draco-Ascension, grand spectacle : le temps que le choc se calme, et les fissures d'émeraude. */
+    private static final float AFTER = 0.8F;
+    private List<Vec3[]> cracks = List.of();
+    private Vec3 hitGround;
 
     SlamAttack(Setup setup, Style style) {
         super(setup, STAY);
@@ -33,6 +39,11 @@ final class SlamAttack extends RushAttack {
         if (hit) {
             lift(target.getBbHeight() * 0.6);
         }
+    }
+
+    @Override
+    protected float end() {
+        return super.end() + (style == Style.DRAGON_ASCENT ? AFTER : 0);
     }
 
     /** Il pique la tête la première. */
@@ -97,6 +108,10 @@ final class SlamAttack extends RushAttack {
                 add(Bit.flat(Ink.FEATHER, at, random.nextInt(24, 38), random).speed(anywhere(0.1).scale(between(0.08, 0.18) * power)).fall(0.006, 0.93).lit().size(0.32 * power, 0.26 * power));
             }
             if (dragon) {
+                hitGround = ground;
+                cracks = cracks(ground, 9, 2.6 * power);
+                debris(ground, 16, 0.35 * power);
+                Shake.at(ground, 2);
                 add(new Mark(level, Ink.CRACK, null, ground, (hit ? target.getBbWidth() * 0.6 : 0.3) + 1.1 * power, 4, 90));
                 for (int i = 0; i < 14; i++) {
                     add(Bit.sprite(Ink.SPARK, at, random.nextInt(12, 22), random).speed(anywhere(0).scale(between(0.12, 0.28) * power)).fall(0.005, 0.9).color(i % 3 == 0 ? 0xFFE070 : GREEN, 1).size(0.45 * power, 0.1));
@@ -130,6 +145,16 @@ final class SlamAttack extends RushAttack {
         boolean heavy = style == Style.HEAVY_SLAM;
         boolean dragon = style == Style.DRAGON_ASCENT;
         if (dragon) {
+            // Grand spectacle : le ciel s'assombrit en vert, et le choc fend le sol
+            float since = time - strike();
+            double boom = pulse(since, -0.02, 0.03, 0.3, 0.2);
+            dim(brush, 0x02140A, 0.45 * pulse(time, 0.1, 0.5, end(), 0.5) * (1 - 0.4 * boom));
+            flash(brush, 0xE8FFF0, 0.28 * boom);
+            if (hitGround != null) {
+                shockwave(brush, hitGround, since / 0.5, 4.4 * power, 0xE8FFF0);
+                shockwave(brush, hitGround, (since - 0.12) / 0.6, 5.2 * power, GREEN);
+                glowCracks(brush, cracks, since / 0.22, pulse(since, 0, 0.05, end() - strike() - 0.1F, 0.5), GREEN, 0.2 * power);
+            }
             // Une aura d'émeraude, qui le suit comme une queue de comète
             aura(brush, GREEN, pulse(time, 0.25, 0.3, strike() + 0.05, 0.1), time);
         }

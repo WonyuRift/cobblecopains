@@ -15,7 +15,11 @@ final class RollAttack extends RushAttack {
         FLAME_WHEEL(Look.FIRE, 3, 1.6),
         ROLLOUT(Look.ROCK, 3, 1.6),
         /** Elle tourne à plat, comme une toupie. */
-        GYRO_BALL(Look.STEEL, 5, 1.6);
+        GYRO_BALL(Look.STEEL, 5, 1.6),
+        /** Ball'Glace : il roule, couvert de glace. */
+        ICE_BALL(Look.ICE, 3, 1.4),
+        /** Rouleau d'Acier : il roule, lourd comme l'acier. */
+        STEEL_ROLLER(Look.STEEL, 3, 1.5);
 
         private final Look look;
         private final int turns;
@@ -31,9 +35,13 @@ final class RollAttack extends RushAttack {
     private final Style style;
     private final double radius;
 
+    /** Rouleau d'Acier, grand spectacle : le monde se teinte d'acier, et le choc fend le sol. Null pour les autres. */
+    private final Finale finale;
+
     RollAttack(Setup setup, Style style) {
         super(setup, 0.1F);
         this.style = style;
+        this.finale = style == Style.STEEL_ROLLER ? new Finale(0x0C1014, 0xC8DCF0, 0xF4F8FF) : null;
         this.radius = Math.max(attacker.getBbHeight(), attacker.getBbWidth()) * 0.55 + 0.12;
     }
 
@@ -41,7 +49,7 @@ final class RollAttack extends RushAttack {
     protected Vec3 path(Vec3 from, Vec3 to, double done) {
         Vec3 path = super.path(from, to, done);
         // Roulade rebondit
-        return style == Style.ROLLOUT ? path.add(0, Math.abs(Math.sin(done * Math.PI * 2.5)) * 0.6 * breath * (1 - done), 0) : path;
+        return (style == Style.ROLLOUT || style == Style.ICE_BALL || style == Style.STEEL_ROLLER) ? path.add(0, Math.abs(Math.sin(done * Math.PI * 2.5)) * 0.6 * breath * (1 - done), 0) : path;
     }
 
     /** De combien de degrés il a tourné. Il repart d'un salto arrière. */
@@ -73,7 +81,7 @@ final class RollAttack extends RushAttack {
                     add(puff(style.look, spot, random.nextInt(6, 11)).speed(way.scale(0.12 * breath)).size(0.5 * breath, 0.12));
                 }
             }
-            case ROLLOUT -> {
+            case ROLLOUT, ICE_BALL, STEEL_ROLLER -> {
                 if (time < charge) {
                     // Des cailloux sautent du sol et se collent à lui
                     double angle = between(0, Math.PI * 2);
@@ -92,11 +100,14 @@ final class RollAttack extends RushAttack {
     protected void land(Vec3 at) {
         if (hit) {
             impact(style.look, at, style.force);
+            if (finale != null) {
+                finale.strike(at, strike(), 14);
+            }
             if (style == Style.FLAME_WHEEL) {
                 fires(Ink.FLAME, ground(at), target.getBbWidth() * 0.6 + 0.4 * power, 9);
             }
         }
-        if (style == Style.ROLLOUT) {
+        if ((style == Style.ROLLOUT || style == Style.ICE_BALL || style == Style.STEEL_ROLLER)) {
             // Sa carapace de pierre éclate
             scatter(style.look, attacker.position().add(0, attacker.getBbHeight() * 0.5, 0), ROCKS, 0.2 * breath, 0.26 * breath);
         }
@@ -105,6 +116,9 @@ final class RollAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (finale != null) {
+            finale.draw(brush, time);
+        }
         double shown = pulse(time, START, 0.35, end() - 0.1, 0.3);
         if (shown <= 0) {
             return;
@@ -123,7 +137,7 @@ final class RollAttack extends RushAttack {
                     brush.color(0xFFFFFF, 0.85).hoop(Ink.FIRE_STREAM, middle, up, forward, size, 0.19 * breath * shown, 1.9, -time * 7);
                 }
             }
-            case ROLLOUT -> {
+            case ROLLOUT, ICE_BALL, STEEL_ROLLER -> {
                 if (time < strike()) {
                     brush.litAt(center).color(0xFFFFFF, 1);
                     for (int i = 0; i < ROCKS; i++) {

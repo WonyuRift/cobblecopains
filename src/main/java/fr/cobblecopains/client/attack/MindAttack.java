@@ -34,6 +34,28 @@ final class MindAttack extends Attack {
         LASER_FOCUS(0xFF3040, 0xFFFFFF),
         /** Danse Draco : il danse en tournant, des flammes de dragon montent en spirale, son attaque et sa vitesse montent. */
         DRAGON_DANCE(0x9A6CFF, 0xFF6048),
+        /** Papillodanse : il danse en tournant, des écailles brillantes montent autour de lui. */
+        QUIVER_DANCE(0xC8A0FF, 0xFFD0F0),
+        /** Méditation : il se concentre, une lueur bleue pâle l'entoure. */
+        MEDITATE(0x9CC8FF, 0xFFFFFF),
+        /** Acupression : des points de lumière dorée s'allument sur lui. */
+        ACUPRESSURE(0xFFE070, 0xFF9070),
+        /** Force Cosmique : des étoiles descendent du ciel et se fondent en lui. */
+        COSMIC_POWER(0x8060E0, 0xFFF0A0),
+        /** Astuce Force : son attaque et sa défense s'échangent, une lueur orange et bleue. */
+        POWER_TRICK(0xFF9050, 0x70A8FF),
+        /** Camouflage : il prend la couleur du terrain. */
+        CAMOUFLAGE(0x90C060, 0xE8D8A0),
+        /** Chgt Vitesse : ses engrenages tournent plus vite. */
+        SHIFT_GEAR(0xB8C0D0, 0xFFE070),
+        /** Conversion : il change de type, des couleurs défilent. */
+        CONVERSION(0x70D0FF, 0xFF80C0),
+        /** Lumiqueue : sa queue brille d'une lumière jaune. */
+        TAIL_GLOW(0xFFE860, 0xFFFFFF),
+        /** Ranger : il fait place nette, une lueur claire. */
+        TIDY_UP(0xC8F0FF, 0xFFFFFF),
+        /** Géo-Contrôle : la lumière de la terre monte en lui, aux couleurs de l'arc-en-ciel. */
+        GEOMANCY(0x90F0C8, 0xFF98E0),
         /** Trempette : il saute sur place en s'agitant, l'eau gicle. Rien ne se passe. */
         SPLASH(0x9CD8FF, 0xFFFFFF),
         /** Métronome : il lève la main et l'agite comme une aiguille, des notes sortent, puis un éclair. */
@@ -92,7 +114,15 @@ final class MindAttack extends Attack {
         double angle = between(0, Math.PI * 2);
         Vec3 around = feet.add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
         switch (style) {
-            case CALM_MIND -> {
+            case CALM_MIND, MEDITATE, ACUPRESSURE, COSMIC_POWER, POWER_TRICK, CAMOUFLAGE, SHIFT_GEAR, CONVERSION, TAIL_GLOW, TIDY_UP, GEOMANCY -> {
+                if (style == Style.COSMIC_POWER && random.nextInt(2) == 0) {
+                    // Des étoiles tombent du ciel sur lui
+                    Vec3 sky = body(attacker, 1).add(anywhere(-1).multiply(1, 0, 1).scale(far * 1.5)).add(0, 2.5 * breath, 0);
+                    add(Bit.sprite(Ink.STAR, sky, 16, random).speed(body(attacker, 0.6).subtract(sky).scale(1 / 16.0)).color(random.nextBoolean() ? style.tint : style.second, 1).size(0.3 * breath, 0.1));
+                }
+                if (style == Style.ACUPRESSURE && random.nextInt(3) == 0) {
+                    add(Bit.sprite(Ink.FLASH, body(attacker, between(0.2, 0.9)).add(anywhere(-1).scale(far * 0.6)), 10, random).color(style.second, 1).size(0.4 * breath, 0.05));
+                }
                 Nudge.move(attacker, new Vec3(0, 0.25 * breath * shown * (1 + 0.15 * Math.sin(time * 3)), 0));
                 Vec3 head = body(attacker, 0.9);
                 Vec3 away = anywhere(-0.5).scale(between(1.2, 2) * breath);
@@ -216,10 +246,14 @@ final class MindAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, around.add(0, between(0, 0.4) * attacker.getBbHeight(), 0), 14, random).speed(new Vec3(0, 0.07, 0)).color(random.nextBoolean() ? style.tint : style.second, 1).size(0.32 * breath, 0.1));
                 }
             }
-            case DRAGON_DANCE -> {
-                // Il danse en tournant, des flammes de dragon montent autour de lui
+            case DRAGON_DANCE, QUIVER_DANCE -> {
+                // Il danse en tournant, des flammes de dragon (ou des écailles brillantes) montent autour de lui
                 Nudge.turn(attacker, 720 * ease((time - 0.3) / (charge - 0.1)));
-                if (time > 0.3F && time < charge + 0.4F) {
+                if (style == Style.QUIVER_DANCE && time > 0.3F && time < charge + 0.4F) {
+                    double turn = time * 12;
+                    Vec3 spot = feet.add(Math.cos(turn) * far * 1.1, between(0, 0.6) * attacker.getBbHeight(), Math.sin(turn) * far * 1.1);
+                    add(Bit.sprite(Ink.SPARK, spot, random.nextInt(14, 22), random).speed(new Vec3(0, 0.06, 0)).whirl(feet, 0.3).color(random.nextBoolean() ? style.tint : style.second, 1).size(0.3 * breath, 0.08));
+                } else if (time > 0.3F && time < charge + 0.4F) {
                     double turn = time * 12;
                     Vec3 spot = feet.add(Math.cos(turn) * far * 1.1, between(0, 0.3) * attacker.getBbHeight(), Math.sin(turn) * far * 1.1);
                     add(Bit.fire(Ink.DRAGON_FLAME, spot, random.nextInt(12, 18), random).speed(new Vec3(0, 0.08, 0)).whirl(feet, 0.3).size(0.5 * breath, 0.15 * breath));
@@ -289,7 +323,7 @@ final class MindAttack extends Attack {
         Vec3 feet = shown(attacker, 0, brush);
         double far = girth(attacker);
         switch (style) {
-            case CALM_MIND -> calm(brush, time, shown, feet, far);
+            case CALM_MIND, MEDITATE, ACUPRESSURE, COSMIC_POWER, POWER_TRICK, CAMOUFLAGE, SHIFT_GEAR, CONVERSION, TAIL_GLOW, TIDY_UP, GEOMANCY -> calm(brush, time, shown, feet, far);
             case NASTY_PLOT -> plot(brush, time, shown, feet, far);
             case CURSE -> {
                 aura(brush, style.tint, shown, time);
@@ -348,7 +382,7 @@ final class MindAttack extends Attack {
                 }
             }
             case LASER_FOCUS -> focus(brush, time, shown, feet, far);
-            case DRAGON_DANCE -> dance(brush, time, shown, feet, far);
+            case DRAGON_DANCE, QUIVER_DANCE -> dance(brush, time, shown, feet, far);
             case METRONOME -> wag(brush, time, shown);
             case SPLASH -> {
             }
@@ -465,7 +499,11 @@ final class MindAttack extends Attack {
             path[i] = feet.add(Math.cos(turn) * wide, part * tall * 1.3, Math.sin(turn) * wide);
             radius[i] = 0.12 * breath * shown * (i == count - 1 ? 0.4 : 1);
         }
-        brush.bright().color(0xFFFFFF, 0.9 * shown).tube(Ink.DRAGON_STREAM, path, radius, 6, 1, -time * 4);
+        if (style == Style.QUIVER_DANCE) {
+            brush.bright().color(style.second, 0.85 * shown).tube(Ink.WIND, path, radius, 6, 1, -time * 4);
+        } else {
+            brush.bright().color(0xFFFFFF, 0.9 * shown).tube(Ink.DRAGON_STREAM, path, radius, 6, 1, -time * 4);
+        }
         // Son attaque et sa vitesse montent
         double after = pulse(time, charge + 0.2, 0.15, end(), 0.3);
         int[] colors = {style.second, 0x60C8FF};

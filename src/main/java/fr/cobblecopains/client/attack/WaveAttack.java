@@ -2,6 +2,8 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
+
 /** Canicule, Vent Glace, Blizzard, Vent Féérique, Tempête Florale et Ébullilave : une grande vague part de l'attaquant et balaie tout devant elle, ou tout autour. */
 final class WaveAttack extends Attack {
     private static final int WAVES = 4;
@@ -14,7 +16,17 @@ final class WaveAttack extends Attack {
         /** Vent Féérique : un vent rose plein d'étincelles. */
         FAIRY_WIND,
         /** Poudreuse : un souffle doux, plein de flocons. */
-        POWDER_SNOW
+        POWDER_SNOW,
+        /** Survinsecte : il se débat, des vagues d'énergie verte partent vers les adversaires. */
+        STRUGGLE_BUG,
+        /** Cradovague : une gerbe de boue toxique, puis des vagues violettes tout autour. */
+        SLUDGE_WAVE,
+        /** Vent Argenté : un vent d'écailles argentées qui brillent. */
+        SILVER_WIND,
+        /** Vent Mauvais : un vent violet, plein d'ombres. */
+        OMINOUS_WIND,
+        /** Explonuit : une onde sombre part de lui dans tous les sens. */
+        NIGHT_DAZE
     }
 
     private final Style style;
@@ -30,7 +42,7 @@ final class WaveAttack extends Attack {
     }
 
     private Look look() {
-        return petals ? Look.PETAL : icy() ? Look.ICE : fairy() ? Look.MAGIC : Look.FIRE;
+        return petals ? Look.PETAL : icy() ? Look.ICE : fairy() ? Look.MAGIC : ghost() ? Look.GHOST : bug() || silver() ? Look.BUG : sludge() ? Look.POISON : daze() ? Look.DARK : Look.FIRE;
     }
 
     private boolean icy() {
@@ -41,9 +53,34 @@ final class WaveAttack extends Attack {
         return style == Style.FAIRY_WIND;
     }
 
+    private boolean ghost() {
+        return style == Style.OMINOUS_WIND;
+    }
+
+    private boolean daze() {
+        return style == Style.NIGHT_DAZE;
+    }
+
+    private boolean silver() {
+        return style == Style.SILVER_WIND;
+    }
+
+    private boolean sludge() {
+        return style == Style.SLUDGE_WAVE;
+    }
+
+    private boolean bug() {
+        return style == Style.STRUGGLE_BUG;
+    }
+
+    /** Blizzard, grand spectacle : le temps que le choc se calme. */
+    private static final float AFTER = 0.8F;
+    private List<Vec3[]> cracks = List.of();
+    private Vec3 hitGround;
+
     @Override
     protected float end() {
-        return charge + travel * 1.35F + WAVES * GAP;
+        return charge + travel * 1.35F + WAVES * GAP + (style == Style.BLIZZARD ? AFTER : 0);
     }
 
     private Vec3 feet() {
@@ -62,19 +99,23 @@ final class WaveAttack extends Attack {
                 add(bit.speed(new Vec3(0, 0.05, 0)).whirl(feet, 0.35));
             }
         }
+        if (lead && bug() && time > 0.2F && time < charge) {
+            // Il se débat
+            Nudge.turn(attacker, 20 * Math.sin((time - 0.2) * 18));
+        }
         if (lead && time > charge && time < charge + travel + WAVES * GAP) {
             double done = Math.min(1, (time - charge) / travel);
             for (int i = 0; i < 9; i++) {
-                double angle = style == Style.HEAT_WAVE || icy() || fairy() ? between(-0.75, 0.75) : between(-Math.PI, Math.PI);
+                double angle = style == Style.HEAT_WAVE || icy() || fairy() || bug() || silver() || ghost() ? between(-0.75, 0.75) : between(-Math.PI, Math.PI);
                 Vec3 way = forward.yRot((float) angle);
                 Vec3 spot = feet.add(way.scale((petals ? between(0.3, 1) : 1) * done * reach + attacker.getBbWidth() * 0.4));
                 double ground = groundBelow(level, spot.add(0, 1.5, 0));
                 spot = new Vec3(spot.x, ground + between(0.1, 1.5) * power, spot.z);
                 Bit bit = petals ? shard(look(), spot, random.nextInt(14, 26)).whirl(feet, 0.16).speed(way.scale(0.1).add(0, 0.03, 0)).size(0.42 * power, 0.3 * power)
                         : puff(look(), spot, random.nextInt(8, 15)).speed(way.scale(0.25).add(0, 0.03, 0)).size(0.7 * power, 0.15);
-                add(fairy() ? bit.color(i % 2 == 0 ? 0xFF8CD0 : 0xFFC0E8, 0.85) : bit);
-                if (fairy() && i < 3) {
-                    add(Bit.sprite(Ink.SPARK, spot, random.nextInt(12, 20), random).speed(way.scale(0.16).add(0, 0.03, 0)).color(i == 0 ? 0xFFFFFF : 0xFF90D8, 1).size(0.32 * power, 0.08));
+                add(ghost() ? bit.color(i % 2 == 0 ? 0xC8A0FF : 0x7050B0, 0.85) : silver() ? bit.color(i % 2 == 0 ? 0xF0F4FF : 0xC8D0E0, 0.85) : fairy() ? bit.color(i % 2 == 0 ? 0xFF8CD0 : 0xFFC0E8, 0.85) : bug() ? bit.color(i % 2 == 0 ? 0xB0E050 : 0xD8F8A0, 0.85) : bit);
+                if ((fairy() || bug() || silver() || ghost()) && i < 3) {
+                    add(Bit.sprite(Ink.SPARK, spot, random.nextInt(12, 20), random).speed(way.scale(0.16).add(0, 0.03, 0)).color(i == 0 || silver() ? 0xFFFFFF : ghost() ? 0xB080FF : bug() ? 0xA8E040 : 0xFF90D8, 1).size(0.32 * power, 0.08));
                 }
                 if (style == Style.BLIZZARD || style == Style.POWDER_SNOW) {
                     // De la neige à l'horizontale
@@ -85,10 +126,10 @@ final class WaveAttack extends Attack {
                 Shake.at(aim(), 0.35);
             }
         }
-        if (lead && style == Style.LAVA_PLUME && time > charge - 0.1F && time < charge + 0.5F) {
-            // La lave gicle de tous les côtés
+        if (lead && (style == Style.LAVA_PLUME || sludge() || daze()) && time > charge - 0.1F && time < charge + 0.5F) {
+            // La lave (ou la boue toxique) gicle de tous les côtés
             for (int i = 0; i < 3; i++) {
-                add(Bit.cube(Ink.MAGMA_CUBE, body(attacker, 0.4), 40, random).speed(anywhere(0.35).scale(between(0.2, 0.36) * Math.sqrt(breath))).fall(0.03, 0.985)
+                add(Bit.cube(sludge() ? Ink.MUD_CUBE : daze() ? Ink.DARK_CUBE : Ink.MAGMA_CUBE, body(attacker, 0.4), 40, random).speed(anywhere(0.35).scale(between(0.2, 0.36) * Math.sqrt(breath))).fall(0.03, 0.985)
                         .floor(groundBelow(level, feet.add(0, 0.5, 0)) + 0.06).size(between(0.14, 0.3) * breath, 0.08));
             }
             Shake.at(feet, 0.6);
@@ -100,6 +141,10 @@ final class WaveAttack extends Attack {
                 if (struck == 1 && style == Style.BLIZZARD) {
                     add(new Mark(level, Ink.FROST, null, ground(aim()), target.getBbWidth() * 0.6 + 1.8 * power, 10, 90));
                     burst(aim(), 0xE0F6FF, 1.6 * power);
+                    // Grand spectacle : le gel fend le sol
+                    hitGround = ground(aim());
+                    cracks = cracks(hitGround, 9, 2.4 * power);
+                    Shake.at(aim(), 1.3);
                 }
                 if (struck == 1 && icy()) {
                     // Le givre prend sur le sol
@@ -108,7 +153,7 @@ final class WaveAttack extends Attack {
                         Vec3 way = anywhere(0).multiply(0.4, 0, 0.4).add(0, 1, 0).scale(between(0.3, 0.6) * power);
                         add(Bit.spike(Ink.CRYSTAL, new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)) - 0.02, spot.z), way, random.nextInt(30, 45), random).color(0xC8ECFF, 1).lit());
                     }
-                } else if (struck == 1 && !petals && !fairy()) {
+                } else if (struck == 1 && !petals && !fairy() && !bug() && !sludge() && !silver() && !ghost() && !daze()) {
                     fires(Ink.FLAME, ground(aim()), target.getBbWidth() * 0.6 + 0.5 * power, 10);
                 }
             }
@@ -123,18 +168,33 @@ final class WaveAttack extends Attack {
         if (!lead) {
             return;
         }
+        if (style == Style.BLIZZARD) {
+            // Le monde blanchit sous la tempête de neige
+            float since = time - charge - travel;
+            double boom = hit ? pulse(since, -0.02, 0.03, 0.3, 0.2) : 0;
+            dim(brush, 0x9CC0DC, 0.32 * pulse(time, 0.1, 0.5, end(), 0.5) * (1 - 0.4 * boom));
+            flash(brush, 0xF4FAFF, 0.3 * boom);
+            if (hitGround != null) {
+                shockwave(brush, hitGround, since / 0.5, 4.2 * power, 0xF4FAFF);
+                shockwave(brush, hitGround, (since - 0.12) / 0.6, 5 * power, 0x9CD8FF);
+                glowCracks(brush, cracks, since / 0.22, pulse(since, 0, 0.05, end() - charge - travel - 0.1F, 0.5), 0x9CD8FF, 0.2 * power);
+            }
+        }
         Vec3 feet = feet();
         if (petals) {
             storm(brush, feet, time);
             return;
         }
-        if (style == Style.LAVA_PLUME) {
+        if (style == Style.LAVA_PLUME || sludge() || daze()) {
             plume(brush, feet, time);
             return;
         }
         double grown = pulse(time, 0.3, charge - 0.3, charge + 0.3, 0.3);
         boolean icy = icy();
-        boolean fairy = fairy();
+        boolean silver = silver();
+        boolean ghost = ghost();
+        boolean fairy = fairy() || bug() || silver || ghost;
+        boolean bug = bug();
         brush.bright().color(look().glow, 0.6 * grown).sprite(Ink.GLOW, 0, body(attacker, 0.5), girth(attacker) * 3.4 * grown, 0);
         for (int i = 0; i < WAVES; i++) {
             double done = (time - charge - i * GAP) / (travel * 1.3);
@@ -144,8 +204,8 @@ final class WaveAttack extends Attack {
             double radius = attacker.getBbWidth() * 0.5 + done * reach * 1.15;
             double fade = Math.min(1, done * 5) * Math.min(1, (1 - done) * 3);
             double height = (1 + 0.8 * done) * power * (style == Style.BLIZZARD ? 1.5 : style == Style.POWDER_SNOW ? 0.6 : 1);
-            brush.color(icy ? 0xD8F4FF : fairy ? 0xFF9CDC : 0xFFFFFF, 0.8 * fade).wall(icy || fairy ? Ink.WIND : Ink.FIRE_STREAM, feet, forward, radius, 0.85, height, -time * 3);
-            brush.color(icy ? 0x9CDCFF : fairy ? 0xFF80D0 : 0xFFC070, 0.5 * fade).wall(Ink.HALO, feet, forward, radius * 0.96, 0.8, height * 1.25, -time * 2);
+            brush.color(icy ? 0xD8F4FF : silver ? 0xF0F4FF : ghost ? 0xC8A8FF : bug ? 0xD0F890 : fairy ? 0xFF9CDC : 0xFFFFFF, 0.8 * fade).wall(icy || fairy ? Ink.WIND : Ink.FIRE_STREAM, feet, forward, radius, 0.85, height, -time * 3);
+            brush.color(icy ? 0x9CDCFF : silver ? 0xB0BCD0 : ghost ? 0x6040A0 : bug ? 0x7CB828 : fairy ? 0xFF80D0 : 0xFFC070, 0.5 * fade).wall(Ink.HALO, feet, forward, radius * 0.96, 0.8, height * 1.25, -time * 2);
         }
     }
 
@@ -154,10 +214,13 @@ final class WaveAttack extends Attack {
         double near = girth(attacker);
         double tall = attacker.getBbHeight() + breath;
         double rising = pulse(time, charge - 0.25, 0.25, charge + 0.75, 0.35);
-        brush.bright().color(Look.FIRE.glow, 0.5 * pulse(time, 0.3, charge - 0.3, charge + 0.6, 0.3)).sprite(Ink.GLOW, 0, body(attacker, 0.5), near * 3, 0);
+        boolean sludge = sludge();
+        Ink stream = sludge ? Ink.MUD_STREAM : daze() ? Ink.DARK_STREAM : Ink.FIRE_STREAM;
+        int tint = sludge ? 0xD8A0FF : daze() ? 0xD8B0FF : 0xFFFFFF;
+        brush.bright().color(look().glow, 0.5 * pulse(time, 0.3, charge - 0.3, charge + 0.6, 0.3)).sprite(Ink.GLOW, 0, body(attacker, 0.5), near * 3, 0);
         if (rising > 0) {
-            brush.color(0xFFFFFF, 0.9).band(Ink.FIRE_STREAM, feet, near * 0.8, near * (1 + 0.5 * rising), tall * rising, 4, time * 1.5);
-            brush.color(0xFFFFFF, 0.7).band(Ink.FIRE_STREAM, feet, near * 0.95, near * (1.15 + 0.8 * rising), tall * 0.7 * rising, 5, -time);
+            brush.color(tint, 0.9).band(stream, feet, near * 0.8, near * (1 + 0.5 * rising), tall * rising, 4, time * 1.5);
+            brush.color(tint, 0.7).band(stream, feet, near * 0.95, near * (1.15 + 0.8 * rising), tall * 0.7 * rising, 5, -time);
         }
         for (int i = 0; i < WAVES; i++) {
             double done = (time - charge - i * GAP) / (travel * 1.3);
@@ -166,8 +229,8 @@ final class WaveAttack extends Attack {
             }
             double radius = near * 0.8 + done * reach * 1.1;
             double fade = Math.min(1, done * 5) * Math.min(1, (1 - done) * 3);
-            brush.color(0xFFFFFF, 0.85 * fade).band(Ink.FIRE_STREAM, feet, radius, radius + 0.35 * power, (0.8 + 0.5 * done) * power, (int) Math.ceil(radius * 3), time * 0.4);
-            brush.color(0xFF9040, 0.4 * fade).band(Ink.HALO, feet, radius * 0.97, radius + 0.5 * power, (1 + 0.7 * done) * power, (int) Math.ceil(radius * 2), -time * 0.3);
+            brush.color(tint, 0.85 * fade).band(stream, feet, radius, radius + 0.35 * power, (0.8 + 0.5 * done) * power, (int) Math.ceil(radius * 3), time * 0.4);
+            brush.color(sludge ? 0xA060E0 : daze() ? 0xFF3058 : 0xFF9040, 0.4 * fade).band(Ink.HALO, feet, radius * 0.97, radius + 0.5 * power, (1 + 0.7 * done) * power, (int) Math.ceil(radius * 2), -time * 0.3);
         }
     }
 

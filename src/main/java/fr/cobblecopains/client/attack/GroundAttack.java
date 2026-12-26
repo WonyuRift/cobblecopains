@@ -46,6 +46,8 @@ final class GroundAttack extends Attack {
     private int cracks;
     /** Abîme : les fissures qui partent de la faille. */
     private List<Vec3[]> branches = List.of();
+    /** Lame Pangéenne, grand spectacle : les fissures de lave autour de la cible. */
+    private List<Vec3[]> lava = List.of();
 
     GroundAttack(Setup setup, Style style) {
         super(setup);
@@ -149,6 +151,11 @@ final class GroundAttack extends Attack {
         if (!reached && time >= arrive()) {
             reached = true;
             land();
+            if (style == Style.PRECIPICE_BLADES) {
+                lava = cracks(to, 10, 2.6 * power);
+                Shake.at(to, 1.6);
+                debris(to, 16, 0.35 * power);
+            }
         }
         double since = time - arrive();
         if (since <= 0 || time >= end()) {
@@ -223,6 +230,16 @@ final class GroundAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (style == Style.PRECIPICE_BLADES) {
+            // Grand spectacle : le monde rougeoie, et la lave fend le sol autour de la cible
+            float since = time - arrive();
+            double boom = pulse(since, -0.02, 0.03, 0.3, 0.2);
+            dim(brush, 0x200800, 0.45 * pulse(time, 0.1, 0.5, end(), 0.5) * (1 - 0.4 * boom));
+            flash(brush, 0xFFE0B0, 0.25 * boom);
+            shockwave(brush, to, since / 0.5, 4.4 * power, 0xFFE0B0);
+            shockwave(brush, to, (since - 0.12) / 0.6, 5.2 * power, 0xFF6A20);
+            glowCracks(brush, lava, since / 0.25, pulse(since, 0, 0.05, SHOW - 0.1F, 0.4), 0xFF6A20, 0.22 * power);
+        }
         switch (style) {
             case EARTH_POWER -> geyser(brush, time);
             case PRECIPICE_BLADES, STONE_EDGE -> blades.forEach(blade -> blade(brush, blade, time));

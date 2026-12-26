@@ -1,0 +1,12 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "wonder_room", "charge": 1, "travel": 0.3 },
+    { "type": "animation", "animation": ["wonderroom", "status"], "delay": 1 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.psychic.actor');"] },
+    { "type": "pause", "pause": 0.3 },
+    { "type": "pause", "pause": 1.5 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

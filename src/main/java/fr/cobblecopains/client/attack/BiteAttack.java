@@ -16,7 +16,27 @@ final class BiteAttack extends RushAttack {
         /** Deux fois, et plus fort. */
         CRUNCH(Look.DARK, 2, 1.25, 0xFFE8E8, 0x5A2C92),
         /** Crocs Éclair : des éclairs courent entre les crocs. */
-        THUNDER_FANG(Look.ELECTRIC, 1, 1, 0xFFF8C0, 0xFFD020);
+        THUNDER_FANG(Look.ELECTRIC, 1, 1, 0xFFF8C0, 0xFFD020),
+        /** Piqûre : des mandibules vertes qui pincent deux fois. */
+        BUG_BITE(Look.BUG, 2, 0.9, 0xF0FFC8, 0x78A828),
+        /** Crochet Venin : des crocs violets, le poison coule de la morsure. */
+        POISON_FANG(Look.POISON, 1, 1, 0xF4E8FF, 0x8A40C0),
+        /** Croc Fatal : deux énormes incisives, la cible perd la moitié de ses forces. */
+        SUPER_FANG(Look.NORMAL, 1, 1.35, 0xFFFFFF, 0xE07888),
+        /** Force Poigne : deux grosses pinces d'acier qui se referment et serrent. */
+        VISE_GRIP(Look.STEEL, 1, 1.2, 0xF4F8FF, 0x8890A8),
+        /** Guillotine : deux pinces géantes qui se referment d'un coup sec. */
+        GUILLOTINE(Look.STEEL, 1, 1.7, 0xFFFFFF, 0x707890),
+        /** Crocs Fatals : deux grandes incisives qui mordent fort. */
+        HYPER_FANG(Look.NORMAL, 1, 1.25, 0xFFFFFF, 0xE89090),
+        /** Claquoir : une coquille se referme sur la cible. */
+        CLAMP(Look.WATER, 1, 1.2, 0xF0E8FF, 0x8070B0),
+        /** Croque Fatale : des crocs sombres qui ne lâchent plus. */
+        JAW_LOCK(Look.DARK, 2, 1.3, 0xFFE8E8, 0x5A2C92),
+        /** Branchicrok : de grandes mâchoires d'eau. */
+        FISHIOUS_REND(Look.WATER, 2, 1.4, 0xF0F8FF, 0x4880C0),
+        /** Psycho-Croc : des crocs roses, psychiques. */
+        PSYCHIC_FANGS(Look.MAGIC, 2, 1.3, 0xFFE8F8, 0xC060C0);
 
         private final Look look;
         private final int chomps;
@@ -118,6 +138,15 @@ final class BiteAttack extends RushAttack {
         } else if (style == Style.ICE_FANG) {
             add(new Mark(level, Ink.FROST, null, ground(at), around + 0.6 * power, 5, 90));
             spikes(ground(at), around, 8, 0.9 * power);
+        } else if (style == Style.POISON_FANG) {
+            // Le venin coule de la morsure et fait des bulles
+            for (int i = 0; i < 8; i++) {
+                add(Bit.sprite(Ink.GLOW, at.add(anywhere(-1).scale(0.2 * power)), random.nextInt(16, 26), random).speed(anywhere(-0.2).scale(0.05).add(0, -0.02, 0)).fall(0.015, 0.95).floor(ground(at).y + 0.04).color(0x8A40C0, 1).size(0.16 * power, 0.08 * power));
+                add(Bit.sprite(Ink.BUBBLE, at.add(anywhere(-1).scale(0.35 * power)), random.nextInt(12, 20), random).speed(new Vec3(0, 0.03, 0)).color(0xD8A8FF, 1).size(0.14 * power, 0.26 * power));
+            }
+        } else if (style == Style.SUPER_FANG && last) {
+            Shake.at(at, 0.8);
+            knock(0.25);
         }
     }
 

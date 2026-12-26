@@ -9,6 +9,8 @@ final class ThrowAttack extends RushAttack {
         SEISMIC_TOSS(1.25F, 0.95F, 2),
         /** Corps Perdu : il la fait passer par-dessus son épaule. */
         VITAL_THROW(1F, 0.38F, 1.7),
+        /** Projection : il la fait tourner au-dessus de lui et la jette loin. */
+        CIRCLE_THROW(1F, 0.38F, 1.8),
         /** Sacrifice : ils roulent ensemble au sol. Il se blesse aussi. */
         SUBMISSION(1.05F, 0.85F, 1.6),
         /** Force : il la soulève au-dessus de sa tête et la jette. */
@@ -47,7 +49,7 @@ final class ThrowAttack extends RushAttack {
 
     /** Où elle est jetée. */
     private Vec3 fallen() {
-        return style == Style.VITAL_THROW ? forward.scale(-2 * grip) : Vec3.ZERO;
+        return style == Style.VITAL_THROW || style == Style.CIRCLE_THROW ? forward.scale(-2 * grip) : Vec3.ZERO;
     }
 
     @Override
@@ -69,7 +71,7 @@ final class ThrowAttack extends RushAttack {
         }
         switch (style) {
             case SEISMIC_TOSS -> toss(since);
-            case VITAL_THROW -> shoulder(since);
+            case VITAL_THROW, CIRCLE_THROW -> shoulder(since);
             case SUBMISSION -> wrestle(since);
             case STRENGTH -> lift(since, time);
         }

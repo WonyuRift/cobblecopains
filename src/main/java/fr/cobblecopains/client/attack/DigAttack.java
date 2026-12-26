@@ -6,7 +6,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Tunnel : il s'enfonce dans le sol, une bosse de terre court jusqu'à la cible, puis il jaillit sous elle. */
+/** Tunnel : il s'enfonce dans le sol, une bosse de terre court jusqu'à la cible, puis il jaillit sous elle.
+ * Plongée : pareil dans une flaque, une vague court et il jaillit dans un geyser. */
 final class DigAttack extends RushAttack {
     /** La demi-largeur de la bosse, en blocs. */
     private static final double HUMP = 1.3;
@@ -18,9 +19,16 @@ final class DigAttack extends RushAttack {
     /** Jusqu'où il s'enfonce. */
     private final double deep;
     private boolean opened;
+    /** Plongée : de l'eau au lieu de la terre. */
+    private final boolean water;
 
     DigAttack(Setup setup) {
+        this(setup, false);
+    }
+
+    DigAttack(Setup setup, boolean water) {
         super(setup, 0.25F);
+        this.water = water;
         this.deep = attacker.getBbHeight() + 0.4;
         if (lead) {
             findCells();
@@ -81,14 +89,14 @@ final class DigAttack extends RushAttack {
             if (!opened) {
                 opened = true;
                 Vec3 feet = body(attacker, 0);
-                add(new Mark(level, Ink.MUD, null, new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), girth(attacker) * 1.4, 8, 90));
+                add(new Mark(level, water ? Ink.PUDDLE : Ink.MUD, null, new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), girth(attacker) * 1.4, 8, 90));
             }
         }
         if (time > charge && time < strike()) {
             Vec3 at = hump(time);
             Shake.at(at, 0.35);
             spray(at, 1, 0.12);
-            add(smoke(Look.MUD, at.add(anywhere(-1).multiply(1, 0, 1).scale(0.5)).add(0, 0.2, 0), 16).speed(new Vec3(0, 0.03, 0)).size(0.3 * power, 0.9 * power));
+            add(smoke(water ? Look.WATER : Look.MUD, at.add(anywhere(-1).multiply(1, 0, 1).scale(0.5)).add(0, 0.2, 0), 16).speed(new Vec3(0, 0.03, 0)).size(0.3 * power, 0.9 * power));
         }
         if (hit && time > strike()) {
             // La cible est projetée en l'air
@@ -103,6 +111,12 @@ final class DigAttack extends RushAttack {
     private void spray(Vec3 at, int count, double speed) {
         double floor = groundBelow(level, at.add(0, 1.5, 0));
         for (int i = 0; i < count; i++) {
+            if (water) {
+                // Des gouttes et des bulles au lieu des mottes
+                add(Bit.sprite(Ink.BUBBLE, new Vec3(at.x, floor + 0.1, at.z).add(anywhere(-1).multiply(1, 0, 1).scale(0.4)), random.nextInt(14, 22), random).speed(anywhere(0.5).scale(between(0.6, 1.2) * speed).add(0, speed, 0))
+                        .fall(0.03, 0.97).color(0xB8E8FF, 0.95).size(between(0.14, 0.26) * breath, 0.08));
+                continue;
+            }
             add(Bit.cube(Ink.MUD_CUBE, new Vec3(at.x, floor + 0.1, at.z).add(anywhere(-1).multiply(1, 0, 1).scale(0.4)), random.nextInt(18, 28), random).speed(anywhere(0.5).scale(between(0.6, 1.2) * speed).add(0, speed, 0))
                     .fall(0.035, 0.97).floor(floor + 0.05).lit().size(between(0.12, 0.26) * breath, 0.06));
         }
@@ -124,15 +138,24 @@ final class DigAttack extends RushAttack {
         Shake.at(ground, 1.2);
         spray(ground, 14, 0.24);
         dust(ground, 0.9 * power, 14);
-        add(new Mark(level, Ink.CRACK, null, ground, 0.7 + 0.8 * power, 4, 80));
+        add(new Mark(level, water ? Ink.PUDDLE : Ink.CRACK, null, ground, 0.7 + 0.8 * power, 4, 80));
+        if (water) {
+            // Le geyser : une colonne d'eau qui monte
+            for (int i = 0; i < 18; i++) {
+                // De l'eau opaque : elle sort du sol et y retombe
+                add(Bit.cube(Ink.WATER_CUBE, ground.add(anywhere(-1).multiply(1, 0, 1).scale(0.35 * power)).add(0, 0.1, 0), random.nextInt(26, 34), random).speed(new Vec3(0, between(0.25, 0.4) * power, 0).add(anywhere(-1).multiply(1, 0, 1).scale(0.05)))
+                        .fall(0.035, 0.97).floor(ground.y + 0.05).lit().size(between(0.14, 0.26) * breath, 0.06));
+            }
+        }
         if (hit) {
-            impact(Look.MUD, body(target, 0.3), 1.8);
+            impact(water ? Look.WATER : Look.MUD, body(target, 0.3), 1.8);
         }
     }
 
     @Override
     protected void draw(Brush brush, float time) {
-        if (!lead || time < charge - 0.15F || time > strike() + 0.3F) {
+        if (!lead || water || time < charge - 0.15F || time > strike() + 0.3F) {
+            // Plongée : pas de bosse de terre, la vague d'eau suffit
             return;
         }
         Vec3 at = hump(time);

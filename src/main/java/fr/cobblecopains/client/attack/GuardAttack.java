@@ -24,7 +24,19 @@ final class GuardAttack extends Attack {
         /** Air Veinard : des signes dorés tournent autour de lui, des étoiles tombent. */
         LUCKY_CHANT(0xFFD860, 0xFFF4B0, null),
         /** Acidarmure : il fond en flaque, puis se reforme sous une couche liquide. */
-        ACID_ARMOR(0xB070E8, 0xE8D0FF, null);
+        ACID_ARMOR(0xB070E8, 0xE8D0FF, null),
+        /** Armure : il se raidit, une couche dure et grise se referme sur lui, et des éclats de pierre tombent. */
+        HARDEN(0xA8A094, 0xFFFFFF, null),
+        /** Cotogarde : un épais manteau de coton blanc l'enveloppe. */
+        COTTON_GUARD(0xF8F6F0, 0xFFFFFF, null),
+        /** Garde Florale : des pétales roses se collent à lui et forment un bouclier. */
+        FLOWER_SHIELD(0xFFB0D8, 0xFFE4F0, null),
+        /** Blockhaus : la bulle hérissée, en violet poison. */
+        BANEFUL_BUNKER(0xB070E8, 0xE8D0FF, null),
+        /** Brasier Ultime : la bulle hérissée, en feu, et des flammes montent autour. */
+        BURNING_BULWARK(0xFF7030, 0xFFD8A8, null),
+        /** Gardomax : la bulle rouge du Dynamax. */
+        MAX_GUARD(0xFF2A5A, 0xFFC8D8, null);
 
         private final int tint;
         private final int shine;
@@ -95,6 +107,26 @@ final class GuardAttack extends Attack {
                 add(Bit.sprite(Ink.BUBBLE, at.add(Math.cos(angle) * radius * 0.9, 0.05, Math.sin(angle) * radius * 0.9), 14, random).speed(new Vec3(0, 0.04, 0)).color(0xD0A0FF, 1).size(0.2 * breath, 0.08));
             }
         }
+        if (style == Style.HARDEN && time > 0.25F && time < ready() + 0.1F) {
+            // Il se raidit et tremble de l'effort
+            double tense = pulse(time, 0.25, 0.3, ready(), 0.1);
+            Nudge.swell(attacker, 0.06 * tense, -0.05 * tense);
+            Nudge.move(attacker, side.scale((random.nextBoolean() ? 1 : -1) * 0.025 * tense * breath));
+        }
+        if (style == Style.HARDEN && shut && time < end() - 0.3F && random.nextInt(2) == 0) {
+            // La couche durcie s'écaille un peu
+            add(shard(Look.ROCK, middle().add(anywhere(-0.4).scale(radius)), 18).fall(0.03, 0.97).floor(groundBelow(level, middle()) + 0.05).lit().size(0.09 * breath, 0.05));
+        }
+        if (style == Style.FLOWER_SHIELD && time > 0.25F && time < ready() + 0.2F) {
+            // Des pétales viennent se coller à lui
+            Vec3 away = anywhere(-0.3).scale(radius * between(1.6, 2.4));
+            add(shard(Look.PETAL, middle().add(away), 15).speed(away.scale(-1 / 16.0)).size(0.3 * breath, 0.2 * breath));
+        }
+        if (style == Style.COTTON_GUARD && time > 0.25F && time < ready() + 0.2F) {
+            // Des flocons de coton viennent se coller à lui
+            Vec3 away = anywhere(-0.3).scale(radius * between(1.6, 2.4));
+            add(Bit.sprite(Ink.PUFF, middle().add(away), 14, random).speed(away.scale(-1 / 15.0)).color(0xFFFFFF, 0.95).lit().size(0.35 * breath, 0.22 * breath));
+        }
         if (style == Style.DEFENSE_CURL) {
             Nudge.tilt(attacker, side.reverse(), 360 * ease((time - 0.25) / (ready() - 0.25)));
             Nudge.move(attacker, new Vec3(0, 0.5 * breath * Math.sin(Math.PI * Math.clamp((time - 0.25) / (ready() - 0.25), 0, 1)), 0));
@@ -103,6 +135,10 @@ final class GuardAttack extends Attack {
             // La carapace tremble avant de céder
             Nudge.move(attacker, side.scale((random.nextBoolean() ? 1 : -1) * 0.05 * time * breath));
             add(shard(Look.NORMAL, middle().add(anywhere(-0.5).scale(radius * 0.8)), 14).fall(0.03, 0.97).size(0.1 * breath, 0.05));
+        }
+        if (style == Style.BURNING_BULWARK && shut && time < end() - 0.2F) {
+            Vec3 spot = middle().add(anywhere(-0.3).multiply(1, 0, 1).normalize().scale(radius * 1.2)).add(0, between(-0.4, 0.3) * radius, 0);
+            add(Bit.sprite(Ink.FLAME, spot, random.nextInt(8, 14), random).speed(new Vec3(0, between(0.03, 0.06), 0)).fall(-0.002, 0.9).size(0.35 * breath, 0.1));
         }
         if (style == Style.LUCKY_CHANT && shut && time < end() - 0.2F && random.nextInt(2) == 0) {
             add(Bit.sprite(Ink.STAR, middle().add(anywhere(-0.3).scale(radius * 1.3)), 18, random).speed(new Vec3(0, -0.02, 0)).color(style.tint, 1).size(0.25 * breath, 0.08));
@@ -158,17 +194,18 @@ final class GuardAttack extends Attack {
             double tall = tall() * 1.3 * pop;
             brush.bright();
             if (style != Style.SAFEGUARD && style != Style.DEFENSE_CURL && style != Style.LUCKY_CHANT) {
-                brush.color(style.tint, 0.85 * gone * flicker).bubble(style == Style.ACID_ARMOR ? Ink.STREAM : Ink.HEX, middle, radius * 1.25 * pop, tall, dome, 4, time * 0.15);
+                double hug = style == Style.HARDEN ? 0.95 : 1.25;
+                brush.color(style.tint, 0.85 * gone * flicker).bubble(style == Style.ACID_ARMOR ? Ink.STREAM : style == Style.COTTON_GUARD || style == Style.FLOWER_SHIELD ? Ink.WIND : Ink.HEX, middle, radius * hug * pop, tall * (style == Style.HARDEN ? 0.85 : 1), dome, 4, time * 0.15);
             }
             brush.color(style.tint, 0.28 * gone).bubble(Ink.HALO, middle, radius * 1.2 * pop, tall * 0.96, dome, 2, -time * 0.3);
-            if (style == Style.SPIKY_SHIELD) {
+            if (style == Style.SPIKY_SHIELD || style == Style.BANEFUL_BUNKER || style == Style.BURNING_BULWARK) {
                 // Des épines sortent de la bulle
                 double length = 0.45 * breath * Math.min(1, dome) * gone;
                 for (int i = 0; i < 16; i++) {
                     double angle = Math.PI * 2 * (i % 8) / 8 + (i / 8) * 0.4;
                     Vec3 out = new Vec3(Math.cos(angle), i < 8 ? 0.45 : -0.2, Math.sin(angle)).normalize();
                     Vec3 base = middle.add(out.x * radius * 1.2 * pop, out.y * tall, out.z * radius * 1.2 * pop);
-                    brush.color(0xB8F070, 0.95).tube(Ink.BEAM_CORE, new Vec3[]{base, base.add(out.scale(length))}, new double[]{0.08 * breath, 0.005}, 5, 0.5, 0);
+                    brush.color(style == Style.SPIKY_SHIELD ? 0xB8F070 : style == Style.BANEFUL_BUNKER ? 0xD8A8FF : 0xFFC070, 0.95).tube(Ink.BEAM_CORE, new Vec3[]{base, base.add(out.scale(length))}, new double[]{0.08 * breath, 0.005}, 5, 0.5, 0);
                 }
             }
             // Un reflet parcourt la défense de bas en haut

@@ -16,7 +16,9 @@ final class SeedAttack extends VolleyAttack {
         SEED_BOMB(Ink.SEED, 4, 0.13F, 0.4, 0.28),
         LEECH_SEED(Ink.SEED, 3, 0.1F, 0.22, 0.32),
         WORRY_SEED(Ink.SEED, 1, 0, 0.3, 0.3),
-        NATURAL_GIFT(Ink.BERRY, 1, 0, 0.62, 0.3);
+        NATURAL_GIFT(Ink.BERRY, 1, 0, 0.62, 0.3),
+        /** Balle Graine : il crache des graines en rafale, comme une mitraillette. */
+        BULLET_SEED(Ink.SEED, 5, 0.09F, 0.2, 0.03);
 
         private final Ink ink;
         private final int count;
@@ -75,9 +77,10 @@ final class SeedAttack extends VolleyAttack {
 
     @Override
     protected Shot launch(int index) {
-        Vec3 from = top();
-        add(puff(Look.GRASS, from, 10).speed(new Vec3(0, 0.08, 0)).size(0.3 * power, 0.7 * power));
+        Vec3 from = style == Style.BULLET_SEED ? mouth() : top();
+        add(puff(Look.GRASS, from, 10).speed(style == Style.BULLET_SEED ? forward.scale(0.1) : new Vec3(0, 0.08, 0)).size(0.3 * power, 0.7 * power));
         return switch (style) {
+            case BULLET_SEED -> shot(index, from, between(0.02, 0.06), style.arch);
             case SEED_BOMB, NATURAL_GIFT -> shot(index, from, 0.06, style.arch);
             case WORRY_SEED -> shot(index, from, hit ? body(target, 1) : aim(), 0, style.arch);
             case LEECH_SEED -> {
@@ -101,6 +104,11 @@ final class SeedAttack extends VolleyAttack {
     protected void land(Shot shot) {
         switch (style) {
             case SEED_BOMB -> impact(Look.GRASS, shot.to, last(shot) ? 1.5 : 0.9);
+            case BULLET_SEED -> {
+                impact(Look.GRASS, shot.to, last(shot) ? 1.1 : 0.6);
+                // La graine rebondit sur la cible
+                add(Bit.cube(Ink.SEED, shot.to, random.nextInt(16, 24), random).speed(forward.scale(-0.08).add(anywhere(0).scale(0.05)).add(0, 0.12, 0)).fall(0.035, 0.97).floor(ground(shot.to).y + 0.05).lit().size(0.14 * power, 0.08));
+            }
             case NATURAL_GIFT -> {
                 impact(Look.GRASS, shot.to, 1.7);
                 double floor = ground(shot.to).y + 0.06;
@@ -129,7 +137,7 @@ final class SeedAttack extends VolleyAttack {
     protected void draw(Brush brush, float time) {
         double grown = ease((time - 0.25) / (charge - 0.25));
         if (grown > 0 && time < charge) {
-            Vec3 top = top();
+            Vec3 top = style == Style.BULLET_SEED ? mouth() : top();
             brush.bright().color(Look.GRASS.glow, 0.5 * grown).sprite(Ink.GLOW, 0, top, 1.4 * grown * breath, 0);
             seed(brush, top, style.size * grown * breath, time * 3);
         }

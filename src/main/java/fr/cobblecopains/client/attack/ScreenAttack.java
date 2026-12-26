@@ -15,7 +15,11 @@ final class ScreenAttack extends Attack {
         /** Bouclier : un mur de carreaux bleu-vert, dur comme du verre. */
         BARRIER(0x70E0D8, 0xE0FFFA, Ink.HEX, 7, 1),
         /** Garde Large : un mur bien plus large, qui couvre aussi ses alliés. */
-        WIDE_GUARD(0xE89A50, 0xFFEAC8, Ink.HEX, 13, 1.5);
+        WIDE_GUARD(0xE89A50, 0xFFEAC8, Ink.HEX, 13, 1.5),
+        /** Reflet Magik : un miroir violet qui renvoie les attaques. */
+        MAGIC_COAT(0xC8A0FF, 0xF0E4FF, Ink.PANE, 7, 1),
+        /** Voile Aurore : un grand voile vert et bleu, comme une aurore. */
+        AURORA_VEIL(0x80F0D8, 0xE8FFF8, Ink.PANE, 11, 1.3);
 
         private final int tint;
         private final int shine;

@@ -28,6 +28,42 @@ final class TackleAttack extends RushAttack {
         AQUA_JET(Look.WATER, Ink.STREAM, 0xFFFFFF, 1.3),
         /** Il tourne sur lui-même comme une vrille. */
         DRILL_PECK(Look.WIND, Ink.WIND, 0xFFFFFF, 1.5),
+        /** Tunnelier : il tourne sur lui-même comme une foreuse, la terre vole. */
+        DRILL_RUN(Look.SAND, Ink.WIND, 0xE8D8B0, 1.5),
+        /** Empal'Korne : sa corne tourne comme une foreuse. */
+        HORN_DRILL(Look.NORMAL, Ink.WIND, 0xFFFFFF, 1.6),
+        /** Perce-Vrille : une foreuse encore plus grosse. */
+        HYPER_DRILL(Look.NORMAL, Ink.WIND, 0xFFFFFF, 1.8),
+        /** Sprint Bouclier : il fonce derrière un bouclier psychique. */
+        PSYSHIELD_BASH(Look.MAGIC, Ink.WIND, 0xFF90E0, 1.5),
+        /** Retour : il fonce, plein d'affection. */
+        RETURN(Look.NORMAL, Ink.WIND, 0xFFD8EC, 1.4),
+        /** Frustration : il fonce, plein de rancune. */
+        FRUSTRATION(Look.DARK, Ink.WIND, 0x9080B0, 1.4),
+        /** Électrikipik : il fonce en piquant, plein d'électricité. */
+        ZING_ZAP(Look.ELECTRIC, Ink.BEAM, 0xFFF080, 1.4),
+        /** Prise de Bec : son bec chargé d'électricité. */
+        BOLT_BEAK(Look.ELECTRIC, Ink.BEAM, 0xFFE860, 1.6),
+        /** Vif Roc : une charge rapide, des cailloux volent. */
+        ACCELEROCK(Look.ROCK, Ink.WIND, 0xE0D0B0, 1.2),
+        /** Bec-Canon : son bec chauffé à blanc, il fonce dans les flammes. */
+        BEAK_BLAST(Look.FIRE, Ink.FIRE_STREAM, 0xFFFFFF, 1.6),
+        /** Sentier Fleuri : il fonce, des feuilles derrière lui. */
+        TRAILBLAZE(Look.GRASS, Ink.WIND, 0xC8F08A, 1.3),
+        /** Glissade Herbe : il glisse sur l'herbe, très vite. */
+        GRASSY_GLIDE(Look.GRASS, Ink.WIND, 0xB0F070, 1.2),
+        /** Colère Ardente : il fonce, rouge de colère. */
+        TEMPER_FLARE(Look.FIRE, Ink.FIRE_STREAM, 0xFFFFFF, 1.5),
+        /** Charge Supercellule : il s'abat sur la cible, plein d'électricité. */
+        SUPERCELL_SLAM(Look.ELECTRIC, Ink.BEAM, 0xFFE860, 1.8),
+        /** Escarmouche : il fonce dès son arrivée, une lueur verte. */
+        FIRST_IMPRESSION(Look.BUG, Ink.WIND, 0xD8F8A0, 1.4),
+        /** Ravage Rampant : il file au ras du sol comme un insecte. */
+        SKITTER_SMACK(Look.BUG, Ink.WIND, 0xB0D070, 1.3),
+        /** Bulldoboule : il roule sur la cible. */
+        STEAMROLLER(Look.BUG, Ink.WIND, 0xC8E890, 1.4),
+        /** Furie-Bond : il bondit sur la cible, une lueur verte d'insecte. */
+        LUNGE(Look.BUG, Ink.WIND, 0xD8F8A0, 1.4),
         /** Il fait mine d'attaquer d'un côté, son double y reste, et il frappe de l'autre. */
         FEINT(Look.NORMAL, Ink.WIND, 0xEEE4FF, 1.1),
         /** Deux bonds, une pirouette, puis il retombe sur la cible. */
@@ -58,6 +94,8 @@ final class TackleAttack extends RushAttack {
         AQUA_STEP(Look.WATER, Ink.STREAM, 0xFFFFFF, 1.5),
         /** Étincelle : il fonce couvert d'éclairs. */
         SPARK(Look.ELECTRIC, Ink.BEAM, 0xFFE860, 1.3),
+        /** Éclair Fou : il fonce dans une boule d'éclairs, l'impact tonne et l'électricité lui revient dessus. */
+        WILD_CHARGE(Look.ELECTRIC, Ink.BEAM, 0xFFF080, 1.7),
         /** Frotte-Frimousse : il se jette sur la cible et frotte ses joues électriques contre elle. */
         NUZZLE(Look.ELECTRIC, Ink.WIND, 0xFFF4B0, 0.8),
         /** Vitesse Extrême : plus vite que Vive-Attaque, en zigzag, cinq traits de lumière derrière lui. */
@@ -96,10 +134,29 @@ final class TackleAttack extends RushAttack {
     }
 
     private final Style style;
+    /** Grand spectacle des charges puissantes : le temps que le choc se calme. */
+    private static final float AFTER = 0.8F;
+    /** Le final du grand spectacle, ou null. */
+    private final Finale finale;
 
     TackleAttack(Setup setup, Style style) {
         super(setup, style == Style.PLAY_ROUGH ? 0.6F : style == Style.NUZZLE ? 0.45F : 0.12F);
         this.style = style;
+        this.finale = switch (style) {
+            case FLARE_BLITZ -> new Finale(0x1E0800, 0xFF8030, 0xFFE8C8);
+            case HEAD_SMASH -> new Finale(0x140C06, 0xFFB050, 0xFFF0D8);
+            case SKY_ATTACK -> new Finale(0x0C1018, 0xFFD070, 0xFFF8E0);
+            case DOUBLE_EDGE, LAST_RESORT -> new Finale(0x101014, 0xFFE8A0, 0xFFFFFF);
+            case WAVE_CRASH -> new Finale(0x021020, 0x50B8FF, 0xE0F4FF);
+            case HEADLONG_RUSH -> new Finale(0x140A04, 0xD89048, 0xFFE8C8);
+            case PHANTOM_FORCE -> new Finale(0x0A0414, 0xA070FF, 0xF0E0FF);
+            default -> null;
+        };
+    }
+
+    @Override
+    protected float end() {
+        return super.end() + (finale != null ? AFTER : 0);
     }
 
     private boolean element() {
@@ -117,7 +174,7 @@ final class TackleAttack extends RushAttack {
         double done = done(time);
         boolean running = time > charge && time < strike();
         switch (style) {
-            case DRILL_PECK -> {
+            case DRILL_PECK, DRILL_RUN, HORN_DRILL, HYPER_DRILL -> {
                 if (running) {
                     Nudge.tilt(attacker, forward, 1080 * done);
                 }
@@ -316,7 +373,7 @@ final class TackleAttack extends RushAttack {
     @Override
     protected void rush(Vec3 center) {
         super.rush(center);
-        for (int i = 0; i < (style == Style.ACROBATICS || style == Style.DRILL_PECK || style.look == Look.ELECTRIC ? 2 : element() ? 5 : 1); i++) {
+        for (int i = 0; i < (style == Style.ACROBATICS || style == Style.DRILL_PECK || style == Style.DRILL_RUN || style == Style.HORN_DRILL || style == Style.HYPER_DRILL || style.look == Look.ELECTRIC ? 2 : element() ? 5 : 1); i++) {
             Vec3 at = center.add(anywhere(-1).scale(bulk * 0.45));
             add(puff(style.look, at, random.nextInt(9, 16)).speed(forward.scale(-0.05).add(anywhere(0).scale(0.03))).size(0.55 * breath, (style.look.shines() ? 0.15 : 0.8) * breath));
             add(shard(style.look, at, 16).speed(anywhere(0).scale(0.1)).fall(0.03, 0.96).size(0.12 * breath, 0.04));
@@ -339,6 +396,10 @@ final class TackleAttack extends RushAttack {
         }
         impact(style.look, at, style.force);
         Vec3 ground = ground(at);
+        if (finale != null) {
+            // Grand spectacle : le choc fend le sol
+            finale.strike(at, strike(), 14);
+        }
         if (style.force >= 1.5) {
             dust(ground, 0.8 * power, 12);
         }
@@ -385,7 +446,11 @@ final class TackleAttack extends RushAttack {
             }
         }
         if (style.look == Look.ELECTRIC) {
-            burst(at, Zap.YELLOW, (style == Style.SPARK ? 1.3 : 0.9) * power);
+            burst(at, Zap.YELLOW, (style == Style.WILD_CHARGE ? 1.8 : style == Style.SPARK ? 1.3 : 0.9) * power);
+            if (style == Style.WILD_CHARGE) {
+                Shake.at(at, 1.1);
+                add(Bit.sprite(Ink.FLASH, at, 6, random).color(0xFFF4A0, 1).size(2.4 * power, 0.2));
+            }
             for (int i = 0; i < 10; i++) {
                 add(Bit.sprite(Ink.SPARK, at, random.nextInt(8, 16), random).speed(anywhere(-0.3).scale(between(0.1, 0.22) * power)).fall(0.02, 0.9).color(i % 3 == 0 ? 0xFFFFFF : Zap.YELLOW, 1).size(0.3 * power, 0.06));
             }
@@ -489,6 +554,9 @@ final class TackleAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (finale != null) {
+            finale.draw(brush, time);
+        }
         double shown = pulse(time, charge - 0.1, 0.15, strike() + 0.14, 0.14);
         Vec3 center = shown(attacker, 0.5, brush);
         if (element() && time < charge) {
@@ -549,6 +617,18 @@ final class TackleAttack extends RushAttack {
             if (zap > 0) {
                 Zap.crackle(brush, center, bulk * 0.7, 3, 0.05 * breath, zap, Zap.YELLOW, Zap.flicker(time, 2));
             }
+            if (style == Style.WILD_CHARGE) {
+                // Une boule d'éclairs l'entoure, et le contrecoup crépite sur lui après le choc
+                double ball = pulse(time, 0.3, 0.2, strike() + 0.05, 0.1);
+                if (ball > 0) {
+                    brush.bright().color(0xFFE860, 0.45 * ball).sprite(Ink.GLOW, 0, brush.closer(center, bulk * 0.5), bulk * 3.2, 0);
+                    Zap.crackle(brush, center, bulk * 1.05, 5, 0.06 * breath, ball, 0xFFFFFF, Zap.flicker(time, 5));
+                }
+                double back = hit ? pulse(time, strike() + 0.1, 0.05, strike() + 0.55, 0.15) : 0;
+                if (back > 0) {
+                    Zap.crackle(brush, center, bulk * 0.6, 3, 0.04 * breath, back, Zap.YELLOW, Zap.flicker(time, 9));
+                }
+            }
         }
         if (style == Style.ACROBATICS) {
             trail(brush, time);
@@ -593,7 +673,7 @@ final class TackleAttack extends RushAttack {
         if (style == Style.DOUBLE_EDGE) {
             brush.color(0xFFC850, 0.4 * shown).tube(Ink.HALO, path, inside, 12, 3, time * 8, 2, -time);
         }
-        if (style == Style.DRILL_PECK) {
+        if (style == Style.DRILL_PECK || style == Style.DRILL_RUN || style == Style.HORN_DRILL || style == Style.HYPER_DRILL) {
             drill(brush, center, shown, time);
         }
         if (style == Style.SKULL_BASH || style == Style.DOUBLE_EDGE || style == Style.HEAD_SMASH) {

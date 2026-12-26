@@ -374,4 +374,62 @@ abstract class Attack {
         add(Bit.sprite(Ink.GLOW, at, 7, random).color(rgb, 0.9).size(size * 1.6, size * 2));
         add(Bit.sprite(Ink.RING, at, 8, random).color(rgb, 0.9).size(size * 0.4, size * 2));
     }
+
+    /** La puissance Z : pendant l'élan, une aura dorée monte de l'attaquant, avec un anneau de lumière à ses pieds. */
+    protected final void zPower(Brush brush, float time) {
+        double lit = pulse(time, 0.1, 0.3, charge + 0.15, 0.25);
+        if (lit <= 0) {
+            return;
+        }
+        aura(brush, 0xFFC830, lit, time);
+        double wide = girth(attacker) * (1.2 + 0.15 * Math.sin(time * 8));
+        brush.bright().color(0xFFE070, 0.7 * lit).band(Ink.HALO, shown(attacker, 0, brush).add(0, 0.05, 0), wide, wide * 1.15, 0.6 * breath, 8, time * 2);
+        brush.color(0xFFF4C0, 0.45 * lit).sprite(Ink.GLOW, 0, shown(attacker, 0.5, brush), 2.4 * girth(attacker) * lit, 0);
+    }
+
+    /**
+     * Le final d'une attaque puissante : le monde prend une teinte, puis au choc un flash, deux ondes
+     * et des fissures qui brillent. Créer avec les couleurs, appeler {@link #strike} au choc et {@link #draw} dans draw.
+     */
+    protected final class Finale {
+        private final int sky;
+        private final int glow;
+        private final int pale;
+        private List<Vec3[]> lines = List.of();
+        private Vec3 ground;
+        private float at = -1;
+
+        /** {@code sky} : la teinte du monde ; {@code glow} : la lueur des fissures ; {@code pale} : le flash. */
+        protected Finale(int sky, int glow, int pale) {
+            this.sky = sky;
+            this.glow = glow;
+            this.pale = pale;
+        }
+
+        /** Le choc : le sol se fend, tremble, et des pierres volent si {@code stones} est plus grand que 0. */
+        protected void strike(Vec3 spot, float time, int stones) {
+            if (at >= 0) {
+                return;
+            }
+            at = time;
+            ground = ground(spot);
+            lines = cracks(ground, 9, 2.4 * power);
+            Shake.at(spot, 1.5);
+            if (stones > 0) {
+                debris(ground, stones, 0.32 * power);
+            }
+        }
+
+        protected void draw(Brush brush, float time) {
+            float since = at < 0 ? -1 : time - at;
+            double boom = since < 0 ? 0 : pulse(since, -0.02, 0.03, 0.3, 0.2);
+            dim(brush, sky, 0.45 * pulse(time, 0.1, 0.5, end(), 0.5) * (1 - 0.4 * boom));
+            flash(brush, pale, 0.25 * boom);
+            if (since >= 0) {
+                shockwave(brush, ground, since / 0.5, 4.2 * power, pale);
+                shockwave(brush, ground, (since - 0.12) / 0.6, 5 * power, glow);
+                glowCracks(brush, lines, since / 0.22, pulse(since, 0, 0.05, end() - at - 0.1F, 0.5), glow, 0.2 * power);
+            }
+        }
+    }
 }

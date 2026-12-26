@@ -11,11 +11,14 @@ final class SpinAttack extends RushAttack {
     private final Look look;
     private final int hits;
     private int struck;
+    /** Danse Fleurs, grand spectacle : le monde rosit, et le dernier coup fend le sol. Null pour les autres. */
+    private final Finale finale;
 
     SpinAttack(Setup setup, Look look, int hits) {
         super(setup, hits * 0.16F);
         this.look = look;
         this.hits = hits;
+        this.finale = look == Look.PETAL ? new Finale(0x140410, 0xFF9CD8, 0xFFF0FA) : null;
     }
 
     private boolean petals() {
@@ -43,6 +46,9 @@ final class SpinAttack extends RushAttack {
             if (hit) {
                 Vec3 at = aim().add(side.scale(between(-0.3, 0.3) * target.getBbWidth())).add(0, between(-0.25, 0.25) * target.getBbHeight(), 0);
                 impact(look, at, struck == hits ? 1.4 : 0.7);
+                if (struck == hits && finale != null) {
+                    finale.strike(at, time, 0);
+                }
             }
         }
     }
@@ -54,6 +60,9 @@ final class SpinAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (finale != null) {
+            finale.draw(brush, time);
+        }
         double shown = pulse(time, START, 0.3, end() - 0.05F, 0.25);
         if (shown <= 0) {
             return;

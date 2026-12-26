@@ -65,6 +65,64 @@ final class PunchAttack extends RushAttack {
         MEGA_KICK(Look.NORMAL, 0xFFF0C8, Limb.FOOT, Move.STRAIGHT, 1, 0, 1.6, 1.9),
         /** Poing Éclair : le poing crépite d'éclairs. */
         THUNDER_PUNCH(Look.ELECTRIC, 0xFFE860, Limb.FIST, Move.STRAIGHT, 1, 0, 1.15, 1.4),
+        /** Poing Glace : un poing couvert de givre, la glace éclate sur la cible. */
+        /** Pince-Masse : une grosse pince pleine d'eau qui s'abat sur la cible. */
+        CRABHAMMER(Look.WATER, 0x80D0FF, Limb.FIST, Move.DROP, 1, 0, 1.3, 1.5),
+        /** Uppercut : un coup de poing qui fait tourner la tête, des étoiles tournent ensuite. */
+        DIZZY_PUNCH(Look.NORMAL, 0xFFE8A0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.1, 1.2),
+        /** Pied Sauté : il saute et retombe le pied en avant. */
+        JUMP_KICK(Look.FIGHT, 0xFFA060, Limb.FOOT, Move.DROP, 1, 0, 1.15, 1.4),
+        /** Passe-Passe : des coups sombres, venus de toute part. */
+        BEAT_UP(Look.DARK, 0x7A5AB8, Limb.FIST, Move.STRAIGHT, 3, 0.16F, 0.9, 0.8),
+        /** Mitra-Poing : il se concentre, puis frappe de toutes ses forces. */
+        FOCUS_PUNCH(Look.FIGHT, 0xFFB040, Limb.FIST, Move.STRAIGHT, 1, 0, 1.9, 2.2),
+        /** Poing Comète : une rafale de petits coups de poing. */
+        COMET_PUNCH(Look.NORMAL, 0xFFE8A0, Limb.FIST, Move.STRAIGHT, 3, 0.14F, 0.9, 0.7),
+        /** Ultimapoing : un gros coup de poing. */
+        MEGA_PUNCH(Look.NORMAL, 0xFFF0C0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.4, 1.6),
+        /** Vampipoing : un poing vert qui prend des forces à la cible. */
+        DRAIN_PUNCH(Look.FIGHT, 0x9CF070, Limb.FIST, Move.STRAIGHT, 1, 0, 1.2, 1.3),
+        /** Encornebois : sa corne verte prend des forces à la cible. */
+        HORN_LEECH(Look.GRASS, 0x9CF070, Limb.BEAK, Move.STRAIGHT, 1, 0, 1.2, 1.3),
+        /** Crève-Cœur : un petit coup rose, tout mignon. */
+        HEART_STAMP(Look.MAGIC, 0xFF90C8, Limb.HAND, Move.DROP, 1, 0, 1.1, 1.2),
+        /** Vindicte : il rend le coup reçu, plus fort. */
+        COMEUPPANCE(Look.DARK, 0x7A5AB8, Limb.FIST, Move.STRAIGHT, 1, 0, 1.3, 1.5),
+        /** Talon-Marteau : il lève la jambe et l'abat sur la cible. */
+        AXE_KICK(Look.FIGHT, 0xFF8C40, Limb.FOOT, Move.DROP, 1, 0, 1.35, 1.8),
+        /** Mawashi Geri : un coup de pied tournant. */
+        ROLLING_KICK(Look.FIGHT, 0xFFA060, Limb.FOOT, Move.SWING, 1, 0, 1.15, 1.3),
+        /** Poing de Colère : un poing d'ombre, gonflé de rage. */
+        RAGE_FIST(Look.GHOST, 0xB080FF, Limb.FIST, Move.STRAIGHT, 1, 0, 1.6, 1.8),
+        /** Massd'Os : un coup d'os sur la tête. */
+        BONE_CLUB(Look.SAND, 0xE8D8B0, Limb.BONE, Move.DROP, 1, 0, 1.2, 1.3),
+        /** Osmerang : l'os frappe à l'aller et au retour. */
+        BONEMERANG(Look.SAND, 0xE8D8B0, Limb.BONE, Move.STRAIGHT, 2, 0.22F, 1.1, 1.1),
+        /** Stimulant : une gifle qui réveille. */
+        SMELLING_SALTS(Look.NORMAL, 0xFFF0C8, Limb.HAND, Move.SIDE, 1, 0, 1.1, 1.2),
+        /** Triple Pied : trois coups de pied, de plus en plus forts. */
+        TRIPLE_KICK(Look.FIGHT, 0xFFC070, Limb.FOOT, Move.STRAIGHT, 3, 0.16F, 1, 1),
+        /** Marteau de Glace : un gros poing glacé qui s'abat. */
+        ICE_HAMMER(Look.ICE, 0xB8E8FF, Limb.FIST, Move.DROP, 1, 0, 1.5, 1.8),
+        /** Botte Sucrette : un coup de pied plein de fruits. */
+        TROP_KICK(Look.GRASS, 0xC8F070, Limb.FOOT, Move.SWING, 1, 0, 1.2, 1.3),
+        /** Choc Émotionnel : un coup rose, plein de magie. */
+        SPIRIT_BREAK(Look.MAGIC, 0xFF90D0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.3, 1.5),
+        /** Poing Jet : un poing d'eau très rapide. */
+        JET_PUNCH(Look.WATER, 0x80D0FF, Limb.FIST, Move.STRAIGHT, 1, 0, 1.1, 1.2),
+        /** Cent Rancunes : un coup plein de colère. */
+        LASH_OUT(Look.DARK, 0xB080E0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.2, 1.4),
+        /** Presse : il écrase la cible de tout son poids. */
+        HARD_PRESS(Look.STEEL, 0xD0DCEC, Limb.HAND, Move.DROP, 1, 0, 1.4, 1.8),
+        /** Triple Axel : trois coups de pied glacés, en tournant. */
+        TRIPLE_AXEL(Look.ICE, 0xB8E8FF, Limb.FOOT, Move.SWING, 3, 0.16F, 1, 1),
+        /** Draco-Marteau : sa tête s'abat comme un marteau de dragon. */
+        DRAGON_HAMMER(Look.DRAGON, 0xB088FF, Limb.FIST, Move.DROP, 1, 0, 1.5, 1.8),
+        /** Marteau Gigatonne : un énorme marteau d'acier s'abat sur la cible. */
+        GIGATON_HAMMER(Look.STEEL, 0xD8E4F4, Limb.FIST, Move.DROP, 1, 0, 1.9, 2.2),
+        ICE_PUNCH(Look.ICE, 0xA8E8FF, Limb.FIST, Move.STRAIGHT, 1, 0, 1.15, 1.4),
+        /** Koud'Korne : il charge la corne en avant. */
+        HORN_ATTACK(Look.NORMAL, 0xFFF4E0, Limb.BEAK, Move.STRAIGHT, 1, 0, 1.1, 1.2),
         /** Représailles : un coup de poing sombre, plus fort quand il frappe en second. */
         PAYBACK(Look.DARK, 0x6A48A0, Limb.FIST, Move.STRAIGHT, 1, 0, 1.2, 1.5),
         /** Poing Ombre : un poing entouré de flammes de spectre. */
@@ -92,7 +150,13 @@ final class PunchAttack extends RushAttack {
         /** Dynamo-Poing : un poing énorme qui explose sur la cible, qui en reste tout étourdie. */
         DYNAMIC_PUNCH(Look.FIGHT, 0xFF7028, Limb.FIST, Move.STRAIGHT, 1, 0, 1.8, 2.1),
         /** Pisto-Poing : un poing d'acier, si vite qu'on ne voit que des traits. */
-        BULLET_PUNCH(Look.STEEL, 0xD8E8FF, Limb.FIST, Move.STRAIGHT, 1, 0, 1, 1.2);
+        BULLET_PUNCH(Look.STEEL, 0xD8E8FF, Limb.FIST, Move.STRAIGHT, 1, 0, 1, 1.2),
+        /** Direct Toxik : une main violette qui pique, des bulles de poison. */
+        POISON_JAB(Look.POISON, 0xC070F0, Limb.HAND, Move.STRAIGHT, 1, 0, 1.15, 1.3),
+        /** Écrasement : un grand pied qui écrase la cible d'en haut. */
+        STOMP(Look.NORMAL, 0xFFE4C0, Limb.FOOT, Move.DROP, 1, 0, 1.25, 1.4),
+        /** Tricherie : une main d'ombre qui retourne la force de la cible contre elle. */
+        FOUL_PLAY(Look.DARK, 0x7A50B8, Limb.HAND, Move.SIDE, 1, 0, 1.25, 1.5);
 
         private final Look look;
         private final int tint;
@@ -360,13 +424,13 @@ final class PunchAttack extends RushAttack {
         }
         if (grand()) {
             // Chaque coup éclate, et le dernier fend le sol
-            add(Bit.sprite(Ink.FLASH, at, 5, random).color(end ? 0xFFFFFF : 0xFFD0A0, 1).size((end ? 2.6 : 0.9) * power, 0.3));
+            add(Bit.sprite(Ink.FLASH, at, 5, random).color(end ? 0xFFFFFF : palette()[2], 1).size((end ? 2.6 : 0.9) * power, 0.3));
             Shake.at(at, end ? 2.4 : 0.5);
             if (end) {
                 finale = hitAt(i);
                 finalAt = at;
                 knock(0.45);
-                burst(at, 0xFF8030, 1.7 * power);
+                burst(at, palette()[1], 1.7 * power);
                 debris(ground, 18, 0.35 * power);
                 dust(ground, 1.6 * power, 18);
                 add(new Mark(level, Ink.CRACK, null, ground, 1.5 * power + target.getBbWidth() * 0.5, 3, 110));
@@ -404,6 +468,9 @@ final class PunchAttack extends RushAttack {
             case AURA -> add(Bit.sprite(Ink.SPARK, at.add(anywhere(-1).scale(width * 0.5)), 8, random).speed(anywhere(-1).scale(0.03)).color(0x80C0FF, 1).size(0.25 * width, 0.05));
             case STEEL -> add(Bit.sprite(Ink.STAR, at.add(anywhere(-1).scale(width * 0.4)), 10, random).speed(new Vec3(0, 0.02, 0)).color(0xFFF0B0, 1).size(0.3 * width, 0.05));
             case ELECTRIC -> add(Bit.sprite(Ink.SPARK, at.add(anywhere(-1).scale(width * 0.5)), 7, random).speed(anywhere(-1).scale(0.05)).color(Zap.YELLOW, 1).size(0.3 * width, 0.05));
+            case WATER -> add(Bit.sprite(Ink.BUBBLE, at.add(anywhere(-1).scale(width * 0.4)), 12, random).speed(new Vec3(0, 0.03, 0)).color(0xB8E8FF, 0.9).size(0.16 * width, 0.22 * width));
+            case ICE -> add(Bit.sprite(Ink.SPARK, at.add(anywhere(-1).scale(width * 0.5)), 10, random).speed(new Vec3(0, -0.02, 0)).color(0xD8F6FF, 1).size(0.28 * width, 0.05));
+            case POISON -> add(Bit.sprite(Ink.BUBBLE, at.add(anywhere(-1).scale(width * 0.4)), 12, random).speed(new Vec3(0, 0.03, 0)).color(0xC070F0, 0.9).size(0.18 * width, 0.25 * width));
             default -> { }
         }
     }
@@ -474,7 +541,7 @@ final class PunchAttack extends RushAttack {
             spectacle(brush, time);
         }
         if (style == Style.REVERSAL || style == Style.REVENGE || grand()) {
-            aura(brush, style.tint, pulse(time, 0.2, 0.3, last() + 0.25, 0.25), time);
+            aura(brush, style == Style.WOOD_HAMMER ? 0x9CFF50 : style.tint, pulse(time, 0.2, 0.3, last() + 0.25, 0.25), time);
         }
         for (int i = 0; i < style.hits; i++) {
             double since = time - hitAt(i);
@@ -506,20 +573,32 @@ final class PunchAttack extends RushAttack {
         }
     }
 
-    /** Close Combat et Dynamo-Poing ont droit au grand spectacle. */
+    /** Ont droit au grand spectacle : Close Combat, Dynamo-Poing, Mitra-Poing, Martobois, Marteau Gigatonne, Pied Voltige, Ultimawashi et Talon-Marteau. */
     private boolean grand() {
-        return style == Style.CLOSE_COMBAT || style == Style.DYNAMIC_PUNCH;
+        return style == Style.CLOSE_COMBAT || style == Style.DYNAMIC_PUNCH || style == Style.FOCUS_PUNCH || style == Style.GIGATON_HAMMER || style == Style.WOOD_HAMMER
+                || style == Style.HIGH_JUMP_KICK || style == Style.MEGA_KICK || style == Style.AXE_KICK;
+    }
+
+    /** Les couleurs du grand spectacle : teinte du monde, lueur, pâleur du choc, onde. Martobois est vert. */
+    private int[] palette() {
+        return switch (style) {
+            case WOOD_HAMMER -> new int[] {0x061404, 0x9CFF50, 0xF0FFD8, 0x60D040};
+            case MEGA_KICK -> new int[] {0x101014, 0xFFE8A0, 0xFFFFFF, 0xFFD070};
+            case AXE_KICK -> new int[] {0x140608, 0xFF6050, 0xFFE0D8, 0xFF5040};
+            default -> new int[] {0x1A0804, 0xFF8030, 0xFFE0B0, 0xFF7030};
+        };
     }
 
     /** Close Combat : le monde s'assombrit pendant la rafale, puis le dernier coup fait trembler tout le terrain. */
     private void spectacle(Brush brush, float time) {
+        int[] c = palette();
         float since = finale < 0 ? -1 : time - finale;
         double boom = since < 0 ? 0 : pulse(since, -0.02, 0.03, 0.3, 0.2);
-        dim(brush, 0x1A0804, 0.42 * pulse(time, 0.2, 0.4, end(), 0.5) * (1 - 0.4 * boom));
-        flash(brush, 0xFFF0E0, 0.28 * boom);
+        dim(brush, c[0], 0.42 * pulse(time, 0.2, 0.4, end(), 0.5) * (1 - 0.4 * boom));
+        flash(brush, c[2], 0.28 * boom);
         if (hit && time > strike() && finale < 0) {
             // La cible prend coup sur coup : elle rougeoit
-            brush.bright().color(0xFF7030, 0.3).sprite(Ink.GLOW, 0, brush.closer(shown(target, 0.5, brush), girth(target)), girth(target) * 3, 0);
+            brush.bright().color(c[3], 0.3).sprite(Ink.GLOW, 0, brush.closer(shown(target, 0.5, brush), girth(target)), girth(target) * 3, 0);
         }
         if (since < 0 || finalAt == null) {
             return;
@@ -527,11 +606,11 @@ final class PunchAttack extends RushAttack {
         Vec3 ground = ground(finalAt);
         double fading = pulse(since, 0, 0.03, 0.9, 0.5);
         double big = ease(since / 0.4);
-        brush.bright().color(0xFF8030, 0.45 * fading).bubble(Ink.HALO, finalAt, power * (0.5 + 1.2 * big), power * (0.4 + 0.9 * big), 1, 4, time * 2);
-        brush.color(0xFFE0B0, 0.8 * boom).sprite(Ink.GLOW, 0, brush.closer(finalAt, 0.5), 5 * power, 0);
-        shockwave(brush, ground, since / 0.5, 4.2 * power, 0xFFE0B0);
-        shockwave(brush, ground, (since - 0.1) / 0.6, 5 * power, 0xFF7030);
-        glowCracks(brush, cracks, since / 0.22, pulse(since, 0, 0.05, 0.8, 0.5), 0xFF8030, 0.2 * power);
+        brush.bright().color(c[1], 0.45 * fading).bubble(Ink.HALO, finalAt, power * (0.5 + 1.2 * big), power * (0.4 + 0.9 * big), 1, 4, time * 2);
+        brush.color(c[2], 0.8 * boom).sprite(Ink.GLOW, 0, brush.closer(finalAt, 0.5), 5 * power, 0);
+        shockwave(brush, ground, since / 0.5, 4.2 * power, c[2]);
+        shockwave(brush, ground, (since - 0.1) / 0.6, 5 * power, c[3]);
+        glowCracks(brush, cracks, since / 0.22, pulse(since, 0, 0.05, 0.8, 0.5), c[1], 0.2 * power);
     }
 
     private void limb(Brush brush, int i, double since, float time) {

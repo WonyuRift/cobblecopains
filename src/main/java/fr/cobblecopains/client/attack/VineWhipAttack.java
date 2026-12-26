@@ -18,10 +18,13 @@ final class VineWhipAttack extends Attack {
     private final Vec3 aim;
     private final boolean giant;
     private final boolean[] landed;
+    /** Mégafouet, grand spectacle : le monde verdit, et la liane fend le sol. Null pour Fouet Lianes. */
+    private final Finale finale;
 
     VineWhipAttack(Setup setup, boolean giant) {
         super(setup);
         this.giant = giant;
+        this.finale = giant ? new Finale(0x061404, 0x9CFF50, 0xF0FFD8) : null;
         this.landed = new boolean[giant ? 1 : 2];
         this.aim = aim();
     }
@@ -114,6 +117,7 @@ final class VineWhipAttack extends Attack {
         if (giant) {
             impact(Look.GRASS, aim, 1.8);
             dust(ground, 1.1 * power, 14);
+            finale.strike(aim, strike(0), 12);
         }
         knock(giant ? 0.35 : 0.14);
         Shake.at(aim, 0.9);
@@ -131,6 +135,9 @@ final class VineWhipAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (finale != null) {
+            finale.draw(brush, time);
+        }
         for (int vine = 0; vine < landed.length; vine++) {
             if (time < 0.18F + vine * 0.12F) {
                 continue;

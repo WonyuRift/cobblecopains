@@ -34,7 +34,19 @@ final class TeaseAttack extends Attack {
         /** À la Queue : une grande main d'ombre appuie sur la tête de la cible, qui passera la dernière. */
         QUASH,
         /** Après Vous : il s'incline, une lumière dorée passe à la cible, qui jouera juste après lui. */
-        AFTER_YOU
+        AFTER_YOU,
+        /** Flatterie : il applaudit la cible, qui se rengorge, puis la tête lui tourne. */
+        FLATTER,
+        /** Croco Larme : de grosses larmes, trop grosses pour être vraies, et la cible baisse sa garde. */
+        FAKE_TEARS,
+        /** Attraction : des cœurs volent jusqu'à la cible, qui tombe sous le charme ; des cœurs tournent autour de sa tête. */
+        ATTRACT,
+        /** Chatouille : deux plumes filent jusqu'à la cible et la chatouillent, elle se tord de rire. */
+        TICKLE,
+        /** Ten-Danse : il danse, des notes volent jusqu'à la cible, qui se met à danser comme lui. */
+        ENTRAINMENT,
+        /** Danse Folle : il danse en titubant, la cible se met à tituber et la tête lui tourne. */
+        TEETER_DANCE
     }
 
     private final Style style;
@@ -70,7 +82,9 @@ final class TeaseAttack extends Attack {
                     Nudge.move(attacker, new Vec3(0, 0.25 * breath * Math.abs(Math.sin((time - 0.2) * 9)) * acting, 0));
                     Nudge.turn(attacker, 25 * Math.sin((time - 0.2) * 9) * acting);
                 }
-                case CHARM, BABY_DOLL_EYES, CAPTIVATE, SWEET_KISS -> Nudge.tilt(attacker, forward, 14 * Math.sin((time - 0.2) * 6) * acting);
+                case CHARM, BABY_DOLL_EYES, CAPTIVATE, SWEET_KISS, ATTRACT -> Nudge.tilt(attacker, forward, 14 * Math.sin((time - 0.2) * 6) * acting);
+                case TICKLE -> Nudge.turn(attacker, 12 * Math.sin((time - 0.2) * 22) * acting);
+                case ENTRAINMENT, TEETER_DANCE -> dance(attacker, time - 0.2F, acting, breath);
                 case PLAY_NICE -> {
                     // Il sautille gentiment
                     Nudge.move(attacker, new Vec3(0, 0.15 * breath * Math.abs(Math.sin((time - 0.2) * 10)) * acting, 0));
@@ -84,11 +98,12 @@ final class TeaseAttack extends Attack {
                         add(Bit.sprite(Ink.SPARK, at.add(0, 0.25 * power, 0), 14, random).speed(anywhere(0).scale(0.02)).color(random.nextBoolean() ? 0xFFE070 : 0xFFFFFF, 1).size(0.34 * breath, 0.1));
                     }
                 }
-                case TEARFUL_LOOK -> {
-                    // Des larmes coulent de ses yeux
+                case TEARFUL_LOOK, FAKE_TEARS -> {
+                    // Des larmes coulent de ses yeux : de vraies, ou de trop grosses
+                    double big = style == Style.FAKE_TEARS ? 1.7 : 1;
                     Nudge.tilt(attacker, forward, 8 * Math.sin((time - 0.2) * 4) * acting);
                     Vec3 eye = mouth().add(0, 0.12 * breath, 0).add(side.scale((random.nextBoolean() ? 1 : -1) * 0.15 * breath));
-                    add(Bit.sprite(Ink.BUBBLE, eye, 16, random).speed(new Vec3(0, -0.03, 0)).fall(0.008, 0.98).color(0x9CD8FF, 1).lit().size(0.16 * breath, 0.1 * breath));
+                    add(Bit.sprite(Ink.BUBBLE, eye, 16, random).speed(new Vec3(0, -0.03, 0)).fall(0.008, 0.98).color(0x9CD8FF, 1).lit().size(0.16 * breath * big, 0.1 * breath * big));
                 }
                 case SPITE -> {
                     if (random.nextInt(2) == 0) {
@@ -104,7 +119,7 @@ final class TeaseAttack extends Attack {
                         add(Bit.sprite(Ink.FLASH, body(attacker, between(0.3, 1)).add(anywhere(-1).scale(girth(attacker) * 0.8)), 8, random).color(0xFFE070, 1).size(0.5 * breath, 0.05));
                     }
                 }
-                case ENCORE -> {
+                case ENCORE, FLATTER -> {
                     // Il sautille en applaudissant
                     Nudge.move(attacker, new Vec3(0, 0.12 * breath * Math.abs(Math.sin((time - 0.2) * 12)) * acting, 0));
                     if ((int) (time * 20) % 4 == 0 && time < reach()) {
@@ -126,17 +141,19 @@ final class TeaseAttack extends Attack {
                 burst(body(target, 0.7), switch (style) {
                     case TAUNT, SWAGGER -> 0xFF5040;
                     case TORMENT -> 0xA060E0;
-                    case CHARM, BABY_DOLL_EYES, CAPTIVATE, SWEET_KISS, PLAY_NICE -> 0xFF90C8;
+                    case CHARM, BABY_DOLL_EYES, CAPTIVATE, SWEET_KISS, PLAY_NICE, ATTRACT -> 0xFF90C8;
+                    case TICKLE -> 0xFFF0B0;
+                    case ENTRAINMENT, TEETER_DANCE -> 0xFFE070;
                     case SPITE, QUASH -> 0x8050D0;
-                    case TEARFUL_LOOK -> 0x80C0FF;
-                    case ENCORE, AFTER_YOU -> 0xFFE070;
+                    case TEARFUL_LOOK, FAKE_TEARS -> 0x80C0FF;
+                    case ENCORE, AFTER_YOU, FLATTER -> 0xFFE070;
                 }, 1.1 * power);
             }
         }
         if (!hit) {
             return;
         }
-        shiver(style == Style.CHARM || style == Style.BABY_DOLL_EYES || style == Style.CAPTIVATE || style == Style.SWEET_KISS || style == Style.PLAY_NICE ? 0.01 : 0.03);
+        shiver(style == Style.CHARM || style == Style.BABY_DOLL_EYES || style == Style.CAPTIVATE || style == Style.SWEET_KISS || style == Style.PLAY_NICE || style == Style.ATTRACT || style == Style.ENTRAINMENT ? 0.01 : 0.03);
         Vec3 head = body(target, 1).add(0, 0.1, 0);
         double far = girth(target) * 0.7;
         double angle = between(0, Math.PI * 2);
@@ -155,7 +172,43 @@ final class TeaseAttack extends Attack {
                     add(Bit.sprite(Ink.STAR, spot, 16, random).speed(new Vec3(0, 0.03, 0)).whirl(body(target, 0), 0.25).color(0xFFE070, 1).size(0.28 * power, 0.1));
                 }
             }
-            case TEARFUL_LOOK -> add(Bit.sprite(Ink.SPARK, spot, 12, random).speed(new Vec3(0, -0.07, 0)).color(0x80B0FF, 1).size(0.28 * power, 0.1));
+            case TEARFUL_LOOK, FAKE_TEARS -> add(Bit.sprite(Ink.SPARK, spot, 12, random).speed(new Vec3(0, -0.07, 0)).color(0x80B0FF, 1).size(0.28 * power, 0.1));
+            case ATTRACT -> {
+                // Sous le charme, elle se balance doucement
+                Nudge.tilt(target, side, 10 * Math.sin((time - reach()) * 5) * pulse(time, reach(), 0.15, end() - 0.2, 0.2));
+                Vec3 low = body(target, between(0.6, 1.1)).add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
+                add(Bit.sprite(Ink.SPARK, low, 12, random).speed(new Vec3(0, -0.05, 0)).color(0xFF90C8, 1).size(0.26 * power, 0.1));
+            }
+            case TICKLE -> {
+                // Elle se tord de rire
+                double laugh = pulse(time, reach(), 0.08, end() - 0.2, 0.2);
+                Nudge.tilt(target, forward, 14 * Math.sin((time - reach()) * 24) * laugh);
+                Nudge.move(target, new Vec3(0, 0.12 * power * Math.abs(Math.sin((time - reach()) * 16)) * laugh, 0));
+                if (random.nextInt(2) == 0) {
+                    add(Bit.sprite(Ink.STAR, spot, 12, random).speed(anywhere(0.3).scale(0.05)).color(0xFFF0A0, 1).size(0.2 * power, 0.06));
+                }
+            }
+            case TEETER_DANCE -> {
+                // Elle titube
+                double sway = pulse(time, reach(), 0.15, end() - 0.2, 0.2);
+                Nudge.tilt(target, side, 16 * Math.sin((time - reach()) * 4) * sway);
+                Nudge.turn(target, 25 * Math.sin((time - reach()) * 2.5) * sway);
+            }
+            case ENTRAINMENT -> {
+                // Elle danse comme lui
+                dance(target, time - reach(), pulse(time, reach(), 0.15, end() - 0.2, 0.2), power);
+                if (random.nextInt(3) == 0) {
+                    add(Bit.sprite(Ink.NOTE, spot, 18, random).speed(new Vec3(0, 0.04, 0)).whirl(body(target, 0), 0.2).color(random.nextBoolean() ? 0xFFE070 : 0xFF90C8, 1).size(0.3 * power, 0.1));
+                }
+            }
+            case FLATTER -> {
+                // Flattée, elle se rengorge, puis la tête lui tourne
+                double proud = pulse(time, reach(), 0.15, end() - 0.3, 0.2);
+                Nudge.swell(target, 0.12 * proud, 0.1 * proud);
+                if (random.nextInt(2) == 0) {
+                    add(Bit.sprite(Ink.STAR, spot, 14, random).speed(new Vec3(0, 0.02, 0)).whirl(body(target, 0), 0.3).color(0xFFE070, 1).size(0.22 * power, 0.08));
+                }
+            }
             case AFTER_YOU -> {
                 // Elle bondit, prête à jouer
                 Nudge.move(target, new Vec3(0, 0.3 * power * Math.abs(Math.sin((time - reach()) * 8)) * pulse(time, reach(), 0.05, end() - 0.2, 0.2), 0));
@@ -191,6 +244,18 @@ final class TeaseAttack extends Attack {
             case TAUNT -> anger(brush, time, 0xFFFFFF);
             case TORMENT -> torment(brush, time);
             case CHARM, BABY_DOLL_EYES, CAPTIVATE, PLAY_NICE -> charm(brush, time);
+            case ATTRACT -> {
+                charm(brush, time);
+                smitten(brush, time);
+            }
+            case TICKLE -> tickle(brush, time);
+            case ENTRAINMENT -> notes(brush, time);
+            case TEETER_DANCE -> {
+                notes(brush, time);
+                if (hit) {
+                    dizzy(brush, time);
+                }
+            }
             case SWEET_KISS -> {
                 charm(brush, time);
                 if (hit) {
@@ -206,7 +271,12 @@ final class TeaseAttack extends Attack {
                     brush.bright().color(0xFFD850, 0.9 * lit * (1 - rise)).band(Ink.BEAM, body(target, 0).add(0, rise * target.getBbHeight() * 1.2, 0), girth(target), girth(target), 0.15 * power, 5, time * 2);
                 }
             }
-            case TEARFUL_LOOK -> tears(brush, time);
+            case TEARFUL_LOOK, FAKE_TEARS -> tears(brush, time);
+            case FLATTER -> {
+                if (hit) {
+                    dizzy(brush, time);
+                }
+            }
             case ENCORE -> encore(brush, time);
             case SWAGGER -> {
                 if (hit) {
@@ -354,6 +424,69 @@ final class TeaseAttack extends Attack {
                 Vec3 at = brush.closer(brush.slide(head, (k - 1) * 0.55 * girth(target), (0.25 + 0.2 * since) * power), girth(target) * 0.6);
                 heart(brush, at, (0.35 + 0.06 * k) * power * shown, 0.25F * (k - 1));
             }
+        }
+    }
+
+    /** Ten-Danse : il se dandine et sautille en rythme. */
+    private void dance(net.minecraft.world.entity.Entity who, float since, double amount, double size) {
+        if (amount <= 0) {
+            return;
+        }
+        Nudge.move(who, new Vec3(0, 0.18 * size * Math.abs(Math.sin(since * 9)) * amount, 0));
+        Nudge.turn(who, 35 * Math.sin(since * 4.5) * amount);
+        Nudge.tilt(who, forward, 12 * Math.sin(since * 9) * amount);
+    }
+
+    /** Attraction : des cœurs tournent autour de sa tête. */
+    private void smitten(Brush brush, float time) {
+        double shown = hit ? pulse(time, reach() + 0.15, 0.2, end(), 0.3) : 0;
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 head = shown(target, 1, brush).add(0, 0.2 * power, 0);
+        double far = girth(target) * 0.9;
+        for (int k = 0; k < 4; k++) {
+            double angle = time * 3 + k * Math.PI / 2;
+            Vec3 at = head.add(Math.cos(angle) * far, 0.12 * power * Math.sin(angle * 2), Math.sin(angle) * far);
+            heart(brush, at, 0.3 * power * shown, 0.2F * (float) Math.sin(time * 5 + k));
+        }
+    }
+
+    /** Chatouille : deux plumes volent jusqu'à elle, puis la chatouillent de chaque côté. */
+    private void tickle(Brush brush, float time) {
+        double fly = ease((time - charge) / travel);
+        double shown = pulse(time, charge - 0.1, 0.1, end() - 0.1, 0.2);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 from = mouth();
+        Vec3 to = hit ? shown(target, 0.55, brush) : aim();
+        for (int k = -1; k <= 1; k += 2) {
+            Vec3 at;
+            if (time < reach()) {
+                at = from.lerp(to, fly).add(side.scale(k * 0.4 * power * Math.sin(Math.PI * fly))).add(0, 0.25 * power * Math.sin(Math.PI * fly), 0);
+            } else {
+                // Elles s'agitent de chaque côté de la cible
+                double wag = Math.sin((time - reach()) * 26 + k);
+                at = to.add(side.scale(k * (girth(target) * 0.9 + 0.1 * wag * power))).add(0, (0.15 * wag - 0.1) * power, 0);
+            }
+            float roll = (float) (k * 0.6 + 0.5 * Math.sin(time * 26 + k));
+            brush.bright().color(0xFFFFFF, shown).sprite(Ink.FEATHER, 0, brush.closer(at, 0.2), 0.5 * power, roll);
+        }
+    }
+
+    /** Ten-Danse : des notes volent de lui jusqu'à elle en ondulant. */
+    private void notes(Brush brush, float time) {
+        Vec3 from = mouth();
+        Vec3 to = hit ? shown(target, 0.8, brush) : aim();
+        for (int k = 0; k < 6 && lead; k++) {
+            double done = (time - charge * 0.6 - k * 0.1) / (travel + charge * 0.4 + 0.1);
+            if (done <= 0 || done >= 1) {
+                continue;
+            }
+            Vec3 at = from.lerp(to, done).add(0, 0.3 * power * Math.sin(done * Math.PI * 3 + k), 0).add(side.scale(0.25 * power * Math.cos(done * Math.PI * 2 + k)));
+            double size = 0.34 * power * Math.min(1, done * 6) * Math.min(1, (1 - done) * 4);
+            brush.bright().color(k % 2 == 0 ? 0xFFE070 : 0xFF90C8, 1).sprite(Ink.NOTE, 0, brush.closer(at, 0.2), size, 0.3F * (float) Math.sin(time * 8 + k));
         }
     }
 
