@@ -1,0 +1,12 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "glare", "charge": 0.9, "travel": 0.35 },
+    { "type": "animation", "animation": ["glare", "status"], "delay": 0.9 },
+    { "type": "pause", "pause": 0.35 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.thundershock.target');"] },
+    { "type": "pause", "pause": 1 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

@@ -21,6 +21,24 @@ final class StreamAttack extends Attack {
         OVERHEAT(Look.FIRE, Ink.FIRE_CORE, Ink.FIRE_STREAM, 0xFFFFFF, 0.36, 1.7, 0, 1.3F, 2.4),
         DRAGON_BREATH(Look.DRAGON, Ink.DRAGON_CORE, Ink.DRAGON_STREAM, 0xFFFFFF, 0.2, 1.8, 0.01, 1, 1.3),
         FLASH_CANNON(Look.STEEL, Ink.BEAM_CORE, Ink.BEAM, 0x8CB8F4, 0.26, 0.4, 0, 0.8F, 1.4),
+        /** Miroi-Tir : un rayon d'acier brillant comme un miroir. */
+        /** Souffle Glacé : un souffle froid, plein de givre. */
+        FROST_BREATH(Look.ICE, Ink.STREAM_CORE, Ink.STREAM, 0xD8F4FF, 0.2, 1.6, 0.01, 1, 1.2),
+        /** Rayon Simple : un rayon blanc et doux. */
+        SIMPLE_BEAM(Look.NORMAL, Ink.BEAM_CORE, Ink.BEAM, 0xFFF4D0, 0.18, 0.3, 0, 0.9F, 1.2),
+        /** Rayon Signal : un rayon vert qui clignote. */
+        SIGNAL_BEAM(Look.BUG, Ink.BEAM_CORE, Ink.BEAM, 0xD8FF90, 0.18, 0.3, 0, 0.9F, 1.3),
+        /** Téra Explosion : un rayon de lumière cristalline. */
+        TERA_BLAST(Look.STAR, Ink.BEAM_CORE, Ink.BEAM, 0xC8F4FF, 0.2, 0.3, 0, 0.95F, 1.4),
+        /** Eau Revigorante : un jet d'eau glacée. */
+        CHILLING_WATER(Look.WATER, Ink.STREAM_CORE, Ink.STREAM, 0xE0F6FF, 0.17, 0.65, 0.05, 0.85F, 1),
+        /** Matcha Gotcha : un jet de thé vert, qui brûle. */
+        MATCHA_GOTCHA(Look.GRASS, Ink.STREAM_CORE, Ink.STREAM, 0xD0F0A8, 0.24, 0.55, 0.03, 1.0F, 1.4),
+        /** Ébullilave : un jet d'eau brûlante, qui fume. */
+        SCALD(Look.WATER, Ink.STREAM_CORE, Ink.STREAM, 0xFFE8D8, 0.2, 0.6, 0.04, 0.9F, 1.2),
+        /** Double Laser : deux rayons roses, l'un après l'autre. */
+        TWIN_BEAM(Look.MAGIC, Ink.BEAM_CORE, Ink.BEAM, 0xFF90E0, 0.16, 0.3, 0, 0.9F, 1.2),
+        MIRROR_SHOT(Look.STEEL, Ink.BEAM_CORE, Ink.BEAM, 0xE4EEFF, 0.2, 0.3, 0, 0.8F, 1.3),
         SOLAR_BEAM(Look.GRASS, Ink.BEAM_CORE, Ink.BEAM, 0xE8FFA0, 0.4, 0.4, 0, 1.15F, 2),
         /** Détrempage : un jet en cloche qui trempe la cible. Elle devient de type Eau. */
         SOAK(Look.WATER, Ink.STREAM_CORE, Ink.STREAM, 0xFFFFFF, 0.18, 1.3, 0.28, 0.9F, 0.6),
@@ -40,6 +58,8 @@ final class StreamAttack extends Attack {
         POWER_GEM(Look.ROCK, Ink.BEAM_CORE, Ink.BEAM, 0xFF70B8, 0.1, 0.4, 0, 0.9F, 1.4),
         /** Onde Boréale : un rayon froid, entouré d'anneaux aux couleurs de l'arc-en-ciel. */
         AURORA_BEAM(Look.ICE, Ink.BEAM_CORE, Ink.BEAM, 0x70D8FF, 0.18, 0.4, 0, 0.9F, 1.3),
+        /** Rayon Chargé : un rayon jaune plein d'éclairs. */
+        CHARGE_BEAM(Look.ELECTRIC, Ink.BEAM_CORE, Ink.BEAM, 0xFFE860, 0.18, 0.3, 0, 0.9F, 1.3),
         /** Laser Glace : un rayon bleu, et la glace prend où il touche. */
         ICE_BEAM(Look.ICE, Ink.BEAM_CORE, Ink.BEAM, 0x50C0FF, 0.2, 0.3, 0, 1F, 1.5),
         /** Regard Glaçant : deux rayons fins sortent de ses yeux. */
@@ -79,6 +99,21 @@ final class StreamAttack extends Attack {
             return jacket == Ink.BEAM;
         }
 
+        /** Grand spectacle : le monde change de teinte, et le choc fend le sol. */
+        private boolean grand() {
+            return this == OVERHEAT || this == SOLAR_BEAM || this == ORIGIN_PULSE || this == HYDRO_PUMP;
+        }
+
+        /** Teinte du monde, lueur des fissures et pâleur du choc, pour le grand spectacle. */
+        private int[] spectacle() {
+            return switch (this) {
+                case OVERHEAT -> new int[] {0x1E0800, 0xFF8030, 0xFFE0B0};
+                case SOLAR_BEAM -> new int[] {0x0A1404, 0xC8FF60, 0xF8FFD0};
+                case HYDRO_PUMP -> new int[] {0x021020, 0x50B8FF, 0xE0F4FF};
+                default -> new int[] {0x020818, 0x3088FF, 0xD8ECFF};
+            };
+        }
+
         /** Un feu si fort qu'il fume encore après. */
         private boolean hot() {
             return this == OVERHEAT || this == BURN_UP;
@@ -94,6 +129,12 @@ final class StreamAttack extends Attack {
     private List<Vec3> from = List.of();
     private Vec3 to;
     private boolean touched;
+    /** Le temps que le grand choc se calme. */
+    private static final float AFTER = 0.9F;
+    private List<Vec3[]> struck = List.of();
+    private Vec3 hitGround;
+    private float now;
+    private float struckAt = -1;
 
     StreamAttack(Setup setup, Style style) {
         super(setup);
@@ -102,7 +143,7 @@ final class StreamAttack extends Attack {
 
     @Override
     protected float end() {
-        return charge + style.duration + travel + (style == Style.SOAK && hit ? DRENCH : 0);
+        return charge + style.duration + travel + (style == Style.SOAK && hit ? DRENCH : 0) + (style.grand() ? AFTER : 0);
     }
 
     /** D'où part le flot : les deux canons de Tortank, la fleur de Florizarre, ou la bouche. */
@@ -161,6 +202,7 @@ final class StreamAttack extends Attack {
 
     @Override
     protected void tick(float time) {
+        now = time;
         boolean water = style.look == Look.WATER;
         if (time > 0.25F && time < charge) {
             for (Vec3 muzzle : muzzles()) {
@@ -240,6 +282,16 @@ final class StreamAttack extends Attack {
             if (style.look.mark != null && !style.beam()) {
                 add(new Mark(level, style.look.mark, style.look.embers, ground, (hit ? target.getBbWidth() * 0.6 : 0.3) + 1.1 * Math.sqrt(force) * power, 18, 80));
             }
+            if (style.grand()) {
+                // Le grand choc : le sol se fend et tremble
+                struckAt = now;
+                hitGround = ground;
+                struck = cracks(ground, 9, 2.4 * power);
+                Shake.at(to, 1.4);
+                if (style == Style.OVERHEAT) {
+                    debris(ground, 14, 0.3 * power);
+                }
+            }
             if (style == Style.SOLAR_BEAM) {
                 impact(Look.GRASS, to, 1.8);
             }
@@ -307,6 +359,18 @@ final class StreamAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (style.grand()) {
+            int[] c = style.spectacle();
+            float since = struckAt < 0 ? -1 : time - struckAt;
+            double boom = since < 0 ? 0 : pulse(since, -0.02, 0.03, 0.3, 0.2);
+            dim(brush, c[0], 0.45 * pulse(time, 0.1, 0.5, end(), 0.6) * (1 - 0.4 * boom));
+            flash(brush, c[2], 0.28 * boom);
+            if (since >= 0 && hitGround != null) {
+                shockwave(brush, hitGround, since / 0.5, 4.2 * power, c[2]);
+                shockwave(brush, hitGround, (since - 0.12) / 0.6, 5 * power, c[1]);
+                glowCracks(brush, struck, since / 0.22, pulse(since, 0, 0.05, end() - struckAt - 0.1F, 0.5), c[1], 0.2 * power);
+            }
+        }
         double grown = ease((time - 0.25) / (charge - 0.25)) * (1 - ease((time - charge) / 0.15));
         if (grown > 0) {
             muzzles().forEach(muzzle -> ball(brush, muzzle, grown, time));

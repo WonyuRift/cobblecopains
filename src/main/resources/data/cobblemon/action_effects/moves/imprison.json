@@ -1,0 +1,12 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "imprison", "charge": 0.8, "travel": 0.3 },
+    { "type": "animation", "animation": ["imprison", "status"], "delay": 0.8 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.confusion.actor');"] },
+    { "type": "pause", "pause": 0.3 },
+    { "type": "pause", "pause": 0.9 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

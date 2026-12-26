@@ -9,6 +9,8 @@ final class DrainAttack extends Attack {
     enum Style {
         /** Seulement des boules d'énergie, sans torsade. */
         ABSORB(0, 6, 0.9F, 0.75),
+        /** Vampirisme : il mord, et des forces vert vif lui reviennent. */
+        LEECH_LIFE(2, 6, 1F, 0.85),
         MEGA_DRAIN(2, 7, 1.1F, 0.9),
         GIGA_DRAIN(4, 8, 1.4F, 1),
         /** Balance : les deux partagent leurs PV, l'énergie va et vient. */
@@ -16,7 +18,11 @@ final class DrainAttack extends Attack {
         /** Dévorêve : il mange les rêves de la cible, une énergie rose et violette. */
         DREAM_EATER(3, 7, 1.3F, 0.95),
         /** Vampibaiser : un baiser vole vers la cible, et ses forces reviennent en rose. */
-        DRAINING_KISS(2, 6, 1.1F, 0.85);
+        DRAINING_KISS(2, 6, 1.1F, 0.85),
+        /** Vol-Force : il aspire la force de la cible, en orange. */
+        STRENGTH_SAP(2, 7, 1.1F, 0.9),
+        /** Parabocharge : l'électricité de la cible lui revient en jaune. */
+        PARABOLIC_CHARGE(3, 7, 1.1F, 0.9);
 
         private final int strands;
         private final int orbs;
@@ -45,9 +51,12 @@ final class DrainAttack extends Attack {
         boolean split = style == Style.PAIN_SPLIT;
         boolean dream = style == Style.DREAM_EATER;
         boolean kiss = style == Style.DRAINING_KISS;
-        this.tint = split ? 0xC070FF : dream ? 0xE070FF : kiss ? 0xFF70B8 : GREEN;
-        this.light = split ? 0xFFB8E8 : dream ? 0xFFC8F0 : kiss ? 0xFFD8EC : 0xE4FFB8;
-        this.look = split || dream ? Look.MAGIC : kiss ? Look.PETAL : Look.GRASS;
+        boolean leech = style == Style.LEECH_LIFE;
+        boolean sap = style == Style.STRENGTH_SAP;
+        boolean volt = style == Style.PARABOLIC_CHARGE;
+        this.tint = split ? 0xC070FF : dream ? 0xE070FF : kiss ? 0xFF70B8 : leech ? 0xFF6070 : sap ? 0xFFA040 : volt ? 0xFFE040 : GREEN;
+        this.light = split ? 0xFFB8E8 : dream ? 0xFFC8F0 : kiss ? 0xFFD8EC : leech ? 0xFFD0D8 : sap ? 0xFFE0B0 : volt ? 0xFFF8C0 : 0xE4FFB8;
+        this.look = split || dream ? Look.MAGIC : kiss ? Look.PETAL : style == Style.PARABOLIC_CHARGE ? Look.ELECTRIC : Look.GRASS;
     }
 
     /** Quand l'énergie commence à sortir. Si l'attaque rate, il n'y a presque rien à prendre. */

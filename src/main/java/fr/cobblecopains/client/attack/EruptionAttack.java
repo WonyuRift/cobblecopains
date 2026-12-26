@@ -4,11 +4,15 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Éruption et Giclédo : le dos de l'attaquant explose comme un volcan, et des rochers en feu ou des trombes d'eau retombent sur la cible. */
+import java.util.List;
+
+/** Éruption et Giclédo : le dos de l'attaquant explose comme un volcan, et des rochers en feu ou des trombes d'eau retombent sur la cible. Grand spectacle : le monde rougit (ou bleuit), le sol se fend autour de lui, et le dernier rocher fait trembler le terrain. */
 final class EruptionAttack extends VolleyAttack {
     private static final int SHOTS = 8;
     /** Combien de temps la lave jaillit. */
     private static final float FOUNTAIN = 0.9F;
+    /** Le temps que le choc final se calme. */
+    private static final float AFTER = 1.0F;
 
     /** Giclédo : de l'eau au lieu de la lave. */
     private final boolean water;
@@ -16,6 +20,11 @@ final class EruptionAttack extends VolleyAttack {
     private final Ink rock;
     private boolean erupted;
     private boolean cracked;
+    private List<Vec3[]> home = List.of();
+    private List<Vec3[]> struck = List.of();
+    private Vec3 hitGround;
+    private float now;
+    private float landed = -1;
 
     EruptionAttack(Setup setup, boolean water) {
         super(setup, SHOTS, 0.09F);
@@ -24,12 +33,22 @@ final class EruptionAttack extends VolleyAttack {
         this.rock = water ? Ink.WATER_CUBE : Ink.MAGMA_CUBE;
     }
 
+    @Override
+    protected float end() {
+        return super.end() + AFTER;
+    }
+
+    private int glow() {
+        return water ? 0x60C8FF : 0xFF7A20;
+    }
+
     private Vec3 crater() {
         return body(attacker, 0.85).subtract(forward.scale(attacker.getBbWidth() * 0.15));
     }
 
     @Override
     protected void tick(float time) {
+        now = time;
         Vec3 crater = crater();
         if (lead && time > 0.2F && time < charge) {
             // Le sol gronde
@@ -42,6 +61,8 @@ final class EruptionAttack extends VolleyAttack {
                 Vec3 feet = body(attacker, 0);
                 add(new Mark(level, look.mark, look.embers, feet, girth(attacker) * 1.5, 12, 90));
                 dust(feet, girth(attacker), 10);
+                // Le sol se fend autour de lui
+                home = cracks(feet, 8, girth(attacker) * 1.6 + 0.8);
             }
         }
         if (lead && time >= charge && time < charge + FOUNTAIN) {
@@ -90,6 +111,14 @@ final class EruptionAttack extends VolleyAttack {
         Vec3 ground = ground(shot.to);
         if (last) {
             impact(look, shot.to, 2);
+            // Le dernier rocher fait trembler tout le terrain
+            landed = now;
+            hitGround = ground;
+            struck = cracks(ground, 9, 2.6 * power);
+            Shake.at(shot.to, 1.6);
+            if (!water) {
+                debris(ground, 18, 0.35 * power);
+            }
             dust(ground, 1.1 * power, 12);
             if (water) {
                 add(new Mark(level, Ink.PUDDLE, null, ground, target.getBbWidth() * 0.6 + power, 8, 90));
@@ -116,6 +145,17 @@ final class EruptionAttack extends VolleyAttack {
     @Override
     protected void draw(Brush brush, float time) {
         Vec3 crater = crater();
+        float since = landed < 0 ? -1 : time - landed;
+        double boom = since < 0 ? 0 : pulse(since, -0.02, 0.03, 0.3, 0.2);
+        double blast = pulse(time, charge - 0.02, 0.03, charge + 0.25, 0.2);
+        dim(brush, water ? 0x02101E : 0x1E0700, 0.45 * pulse(time, 0.1, 0.6, end(), 0.6) * (1 - 0.4 * boom));
+        flash(brush, water ? 0xE0F4FF : 0xFFE8C8, 0.25 * Math.max(boom, blast));
+        glowCracks(brush, home, (time - charge * 0.5) / (charge * 0.5), pulse(time, charge * 0.5, 0.1, charge + FOUNTAIN, 0.4), glow(), 0.16 * breath);
+        if (since >= 0 && hitGround != null) {
+            shockwave(brush, hitGround, since / 0.5, 4.2 * power, water ? 0xE0F6FF : 0xFFE0B0);
+            shockwave(brush, hitGround, (since - 0.12) / 0.6, 5 * power, glow());
+            glowCracks(brush, struck, since / 0.22, pulse(since, 0, 0.05, AFTER - 0.1, 0.5), glow(), 0.2 * power);
+        }
         double grown = pulse(time, 0.2, charge - 0.2, charge + FOUNTAIN, 0.3);
         if (lead) {
             brush.bright().color(look.glow, 0.6 * grown).sprite(Ink.GLOW, 0, crater, 2.2 * grown * breath, 0);

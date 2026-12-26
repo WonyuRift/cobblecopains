@@ -1,0 +1,14 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "ominous_wind", "charge": 0.9, "travel": 0.4 },
+    { "type": "animation", "animation": ["astralbarrage", "wing", "special"], "delay": 0.9 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.gust.actor');"] },
+    { "type": "pause", "pause": 0.4 },
+    { "type": "entity_sound", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "sound": "'cobblemon:impact.ghost'" },
+    { "type": "animation", "entityCondition": "q.entity.is_user == false && q.hurt(q.entity.uuid) == true && q.missed(q.entity.uuid) == false", "animation": ["recoil"] },
+    { "type": "pause", "pause": 0.6 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

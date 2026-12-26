@@ -11,7 +11,21 @@ final class PowderAttack extends Attack {
         POISON(0xB070DC, 0xF0C8FF),
         SCENT(0xFFA8D4, 0xFFE8F4),
         /** Danse Plumes : il tourne sur lui-même et des plumes tombent sur la cible. */
-        FEATHER(0xF4F8FF, 0xFFFFFF);
+        FEATHER(0xF4F8FF, 0xFFFFFF),
+        /** Para-Spore : une poudre jaune, et la cible crépite d'électricité. */
+        STUN(0xE8D040, 0xFFF4A0),
+        /** Spore Coton : des flocons de coton blanc flottent et collent à la cible. */
+        COTTON(0xF4F4F0, 0xFFFFFF),
+        /** Spore : un nuage de spores beiges qui endort. */
+        SPORE(0xD8C8A0, 0xFFF4D8),
+        /** Poudre Fureur : une poudre rouge qui attire les coups sur lui. */
+        RAGE(0xE84830, 0xFFA080),
+        /** Poudre Magique : une poudre violette qui change le type. */
+        MAGIC_POWDER(0xC080F0, 0xF0D0FF),
+        /** Nuée de Poudre : un nuage de poudre claire, prêt à s'enflammer. */
+        POWDER(0xE8D0A0, 0xFFF4DC),
+        /** Nappage : de la crème et des pépites roses et blanches. */
+        DECORATE(0xFFB8DC, 0xFFFFFF);
 
         private final int cloud;
         private final int grain;
@@ -109,6 +123,10 @@ final class PowderAttack extends Attack {
         if (hit && shown > 0) {
             Vec3 middle = feet.add(0, target.getBbHeight() * 0.6, 0);
             brush.color(style.cloud, 0.4 * shown).sprite(Ink.GLOW, 0, middle, girth(target) * 2.8, 0);
+            if (style == Style.STUN) {
+                // Elle est paralysée : de petits éclairs courent sur elle
+                Zap.crackle(brush, middle, girth(target) * 0.9, 3, 0.035 * power, shown, Zap.YELLOW, Zap.flicker(time, 30));
+            }
         }
     }
 }

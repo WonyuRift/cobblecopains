@@ -31,7 +31,27 @@ final class TauntAttack extends Attack {
         /** Écho : sa voix part vers la cible, puis revient en écho, plus pâle. */
         ECHOED_VOICE,
         /** Siffl'Herbe : il siffle dans une herbe, des notes et des feuilles endorment la cible. */
-        GRASS_WHISTLE
+        GRASS_WHISTLE,
+        /** Bourdon : il fait vibrer ses ailes, des ondes vertes bourdonnent jusqu'à la cible. */
+        BUG_BUZZ,
+        /** Sonic Boom : trois anneaux d'air claquent jusqu'à la cible. */
+        SONIC_BOOM,
+        /** Synchropeine : des ondes violettes partent de lui en rythme. */
+        SYNCHRONOISE,
+        /** Ondes Étranges : des ondes jaunes, bizarres, qui affaiblissent. */
+        EERIE_IMPULSE,
+        /** Confidence : il chuchote un secret, de petites ondes roses. */
+        CONFIDE,
+        /** Babil : un bavardage, de petites notes en rafale. */
+        CHATTER,
+        /** Vibrécaille : ses écailles s'entrechoquent, des ondes violettes. */
+        CLANGING_SCALES,
+        /** Overdrive : il gratte, une grande onde violette et jaune. */
+        OVERDRIVE,
+        /** Bruit Psychique : un bruit rose qui trouble l'esprit. */
+        PSYCHIC_NOISE,
+        /** Voix Envoûtante : une voix douce, des ondes roses. */
+        ALLURING_VOICE
     }
 
     private static final int[] NOTES = {0xFF90C8, 0x90D0FF, 0xFFE070, 0xA0F0A0};
@@ -40,10 +60,13 @@ final class TauntAttack extends Attack {
 
     private final Style style;
     private boolean scared;
+    /** Le final du grand spectacle (Bang Sonique, Vacarme Écailleux), ou null. */
+    private final Finale finale;
 
     TauntAttack(Setup setup, Style style) {
         super(setup);
         this.style = style;
+        this.finale = style == Style.BOOMBURST ? new Finale(0x0C0C12, 0xE8ECFF, 0xFFFFFF) : style == Style.CLANGING_SCALES ? new Finale(0x0C0418, 0xA070FF, 0xF0E0FF) : null;
     }
 
     /** Berceuse et Siffl'Herbe : la cible s'endort. */
@@ -175,6 +198,13 @@ final class TauntAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, spot, 14, random).speed(new Vec3(0, 0.07, 0)).color(0xFF6048, 1).size(0.3 * breath, 0.1));
                 }
             }
+            case BUG_BUZZ -> {
+                if (acting && lead) {
+                    // Il vibre si vite qu'il en tremble
+                    Nudge.move(attacker, side.scale((random.nextBoolean() ? 1 : -1) * 0.04 * breath));
+                    add(Bit.sprite(Ink.SPARK, mouth().add(anywhere(-1).scale(0.4 * breath)), 10, random).speed(forward.scale(0.15)).color(0xC8F060, 1).size(0.25 * breath, 0.06));
+                }
+            }
             case HYPER_VOICE -> {
                 if (acting && lead) {
                     Shake.at(mouth(), 0.9);
@@ -207,11 +237,15 @@ final class TauntAttack extends Attack {
         if (time >= charge + travel && time < end() - 0.15F) {
             if (!scared) {
                 scared = true;
+                if (finale != null && hit) {
+                    // Le son fend le sol sous la cible
+                    finale.strike(aim(), time, 10);
+                }
                 if (style == Style.SCARY_FACE) {
                     Shake.at(aim(), 1);
                     burst(aim(), Look.DARK.glow, 1.5 * power);
                 }
-                knock(style == Style.TAIL_WHIP || sleepy() ? 0.05 : style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.BOOMBURST ? 0.4 : 0.18);
+                knock(style == Style.TAIL_WHIP || sleepy() ? 0.05 : style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.BOOMBURST ? 0.4 : style == Style.BUG_BUZZ ? 0.3 : 0.18);
                 if (style == Style.ROAR && hit) {
                     burst(body(target, 0.6), 0xFFE8B0, 1.2 * power);
                 }
@@ -224,6 +258,9 @@ final class TauntAttack extends Attack {
                 if (style == Style.HYPER_VOICE && hit) {
                     burst(body(target, 0.6), 0xFFF4D0, 1.4 * power);
                     Shake.at(aim(), 0.8);
+                }
+                if (style == Style.BUG_BUZZ && hit) {
+                    impact(Look.BUG, body(target, 0.55), 1.3);
                 }
                 if (style == Style.ECHOED_VOICE && hit) {
                     burst(body(target, 0.6), 0xD8E8FF, 1.1 * power);
@@ -243,8 +280,8 @@ final class TauntAttack extends Attack {
                     fires(Ink.FLAME, ground(aim()), target.getBbWidth() * 0.6 + 0.5 * power, 8);
                 }
             }
-            shiver(style == Style.TAIL_WHIP || sleepy() ? 0.012 : style == Style.SCREECH || style == Style.METAL_SOUND || style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.UPROAR || style == Style.BOOMBURST ? 0.06 : 0.035);
-            if (hit && style != Style.SUPERSONIC && style != Style.ROAR && style != Style.ROUND && style != Style.DISARMING_VOICE && !sleepy() && style != Style.HYPER_VOICE && style != Style.UPROAR && style != Style.BOOMBURST && style != Style.TORCH_SONG && style != Style.ECHOED_VOICE) {
+            shiver(style == Style.TAIL_WHIP || sleepy() ? 0.012 : style == Style.SCREECH || style == Style.METAL_SOUND || style == Style.ROAR || style == Style.HYPER_VOICE || style == Style.UPROAR || style == Style.BOOMBURST || style == Style.BUG_BUZZ ? 0.06 : 0.035);
+            if (hit && style != Style.SUPERSONIC && style != Style.ROAR && style != Style.ROUND && style != Style.DISARMING_VOICE && !sleepy() && style != Style.HYPER_VOICE && style != Style.UPROAR && style != Style.BOOMBURST && style != Style.TORCH_SONG && style != Style.ECHOED_VOICE && style != Style.BUG_BUZZ && style != Style.SONIC_BOOM && style != Style.SYNCHRONOISE && style != Style.EERIE_IMPULSE && style != Style.CONFIDE && style != Style.CHATTER && style != Style.CLANGING_SCALES && style != Style.OVERDRIVE && style != Style.PSYCHIC_NOISE && style != Style.ALLURING_VOICE) {
                 // Ses forces le quittent : de petites lumières tombent
                 double angle = between(0, Math.PI * 2);
                 double far = girth(target) * 0.8;
@@ -371,6 +408,9 @@ final class TauntAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (finale != null) {
+            finale.draw(brush, time);
+        }
         switch (style) {
             case LEER -> leer(brush, time);
             case SUPERSONIC -> {
@@ -431,6 +471,16 @@ final class TauntAttack extends Attack {
                 }
             }
             case HYPER_VOICE -> voice(brush, time, 7, 0.08, 1.3, 0xFFFFFF, 0xFFE8A0);
+            case BUG_BUZZ -> voice(brush, time, 8, 0.07, 1.15, 0xE8FFB8, 0x80C020);
+            case SONIC_BOOM -> voice(brush, time, 3, 0.12, 1.1, 0xFFFFFF, 0xD0D8E0);
+            case SYNCHRONOISE -> voice(brush, time, 6, 0.09, 1.2, 0xF0D8FF, 0xA060E0);
+            case EERIE_IMPULSE -> voice(brush, time, 7, 0.08, 1.1, 0xFFF4A0, 0xD8B020);
+            case CONFIDE -> voice(brush, time, 3, 0.1, 0.8, 0xFFE0F0, 0xFF90C8);
+            case CHATTER -> voice(brush, time, 6, 0.07, 1, 0xFFF8D0, 0x90D0FF);
+            case PSYCHIC_NOISE -> voice(brush, time, 6, 0.08, 1.1, 0xFFD0F0, 0xE070D0);
+            case ALLURING_VOICE -> voice(brush, time, 5, 0.09, 1, 0xFFE0F4, 0xFF90C8);
+            case OVERDRIVE -> voice(brush, time, 9, 0.07, 1.5, 0xF0D0FF, 0xFFE040);
+            case CLANGING_SCALES -> voice(brush, time, 7, 0.08, 1.2, 0xE0C8FF, 0x8058E0);
             case ECHOED_VOICE -> echo(brush, time);
             case NOBLE_ROAR -> voice(brush, time, 6, 0.11, 0.9, 0xFFE8A0, 0xFFC040);
             case UPROAR -> voice(brush, time, 8, 0.07, 1, 0xFFF0A0, 0xFFC040);

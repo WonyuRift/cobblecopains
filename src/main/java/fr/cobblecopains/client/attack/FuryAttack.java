@@ -15,7 +15,7 @@ final class FuryAttack extends RushAttack {
         ENDEAVOR(Look.NORMAL, 0xFFF4C8, 3, 0.22F, 0.9),
         /** Grand Courroux : il se déchaîne, couvert de flammes. */
         RAGING_FURY(Look.FIRE, 0xFF7030, 4, 0.2F, 1.2),
-        /** Colère : une aura de dragon rouge, et il frappe sans s'arrêter. */
+        /** Colère : une aura de dragon rouge, et il frappe sans s'arrêter. Grand spectacle (aussi Surpuissance, Mania et Grand Courroux) : le monde rougit, et le dernier coup fend le sol. */
         OUTRAGE(Look.DRAGON, 0xFF4A3A, 4, 0.2F, 1.3);
 
         private final Look look;
@@ -37,10 +37,27 @@ final class FuryAttack extends RushAttack {
 
     private final Style style;
     private int struck;
+    /** Le temps que le grand choc se calme. */
+    private static final float AFTER = 0.8F;
+    /** Le final du grand spectacle, ou null. */
+    private final Finale finale;
+    private float now;
 
     FuryAttack(Setup setup, Style style) {
         super(setup, (style.hits - 1) * style.gap + 0.12F);
         this.style = style;
+        this.finale = switch (style) {
+            case OUTRAGE -> new Finale(0x1C0406, 0xFF5040, 0xFFD8D0);
+            case SUPERPOWER -> new Finale(0x140A04, 0xFFA040, 0xFFF0D8);
+            case THRASH -> new Finale(0x1A0606, 0xFF7848, 0xFFE0D0);
+            case RAGING_FURY -> new Finale(0x200800, 0xFF7030, 0xFFE8C8);
+            default -> null;
+        };
+    }
+
+    @Override
+    protected float end() {
+        return super.end() + (finale != null ? AFTER : 0);
     }
 
     /** L'instant du dernier coup. */
@@ -50,6 +67,7 @@ final class FuryAttack extends RushAttack {
 
     @Override
     protected void tick(float time) {
+        now = time;
         super.tick(time);
         move(time);
         if (struck < style.hits && time >= strike() + struck * style.gap) {
@@ -106,6 +124,10 @@ final class FuryAttack extends RushAttack {
 
     private void strike(boolean end) {
         Vec3 at = aim().add(side.scale((struck % 2 == 0 ? -0.2 : 0.2) * target.getBbWidth())).add(0, (style.hits > 1 ? between(-0.2, 0.2) : 0) * target.getBbHeight(), 0);
+        if (end && finale != null) {
+            // Le dernier coup fend le sol
+            finale.strike(at, now, 14);
+        }
         impact(style.look, at, style.force * (end ? 1.2 : 0.75));
         if (style == Style.CHIP_AWAY) {
             // La défense de la cible part en morceaux
@@ -117,6 +139,8 @@ final class FuryAttack extends RushAttack {
         } else if (style == Style.SUPERPOWER) {
             Shake.at(at, 1.4);
             dust(ground(at), 1.2 * power, 14);
+        } else if (style == Style.OUTRAGE) {
+            Shake.at(at, end ? 1.6 : 0.6);
         } else if (style == Style.RAGING_FURY) {
             fires(Ink.FLAME, ground(at), target.getBbWidth() * 0.6 + 0.4 * power, end ? 10 : 4);
         }
@@ -131,6 +155,9 @@ final class FuryAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (finale != null) {
+            finale.draw(brush, time);
+        }
         if (style.aura != 0) {
             aura(brush, style.aura, pulse(time, 0.15, 0.25, last() + 0.35, 0.25), time);
         }

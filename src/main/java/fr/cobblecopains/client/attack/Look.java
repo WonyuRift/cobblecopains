@@ -23,7 +23,9 @@ enum Look {
     SAND(Ink.DUST_CUBE, 0xFFE9B0, Ink.PUFF, 0xFFE6B0, 0xF0DCB0, 0xD8C090, null, null),
     ELECTRIC(Ink.DUST_CUBE, 0xFFE860, Ink.SPARK, 0xFFE040, 0xB89A28, 0x5A5A48, Ink.SCORCH, null),
     /** L'aura, comme celle de Lucario : un bleu clair. */
-    AURA(Ink.DUST_CUBE, 0x9CCBFF, Ink.PUFF, 0x4A90FF, 0xE0F0FF, 0x7088A8, Ink.CRACK, null);
+    AURA(Ink.DUST_CUBE, 0x9CCBFF, Ink.PUFF, 0x4A90FF, 0xE0F0FF, 0x7088A8, Ink.CRACK, null),
+    /** Le poison : un violet sombre, des bulles. */
+    POISON(Ink.DUST_CUBE, 0xC890F0, Ink.PUFF, 0xB060E8, 0xD8B0F0, 0x5A3A70, null, null);
 
     final Ink shard;
     final int shardTint;

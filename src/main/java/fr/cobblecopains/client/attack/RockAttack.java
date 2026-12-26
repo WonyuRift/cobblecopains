@@ -20,7 +20,25 @@ final class RockAttack extends VolleyAttack {
         /** Jackpot : une pluie de pièces d'or, qui restent un moment par terre. */
         PAY_DAY(8, 0.06F),
         /** Atout : des cartes à jouer, lancées en éventail. */
-        TRUMP_CARD(5, 0.09F);
+        TRUMP_CARD(5, 0.09F),
+        /** Boule Roc : il crache des rochers à la suite, droit sur la cible. */
+        ROCK_BLAST(3, 0.2F),
+        /** Pics Toxik : des pointes violettes, pleines de poison, se plantent autour de la cible. */
+        TOXIC_SPIKES(6, 0.06F),
+        /** Piège de Roc : des pierres pointues flottent autour de la cible et y restent. */
+        STEALTH_ROCK(5, 0.07F),
+        /** Tomberoche : des rochers tombent en cercle autour de la cible et l'enferment. */
+        ROCK_TOMB(6, 0.08F),
+        /** Avalanche : des blocs de glace dégringolent du ciel. */
+        AVALANCHE(8, 0.07F),
+        /** Chute Glace : de grands glaçons pointus tombent sur la cible. */
+        ICICLE_CRASH(5, 0.08F),
+        /** Roc-Boulet : un rocher énorme, lancé de toutes ses forces. */
+        ROCK_WRECKER(1, 0),
+        /** Pièces en Pluie : une pluie de pièces d'or. */
+        MAKE_IT_RAIN(16, 0.04F),
+        /** Draco-Météore : des météores de dragon tombent du ciel. */
+        DRACO_METEOR(7, 0.08F);
 
         private final int count;
         private final float gap;
@@ -35,20 +53,55 @@ final class RockAttack extends VolleyAttack {
     private static final int GOLD = 0xFFDC90;
     private final Style style;
     private boolean cracked;
+    /** Grand spectacle : le temps que le choc se calme. */
+    private static final float AFTER = 0.8F;
+    /** Le final du grand spectacle, ou null. */
+    private final Finale finale;
+    private float now;
 
     RockAttack(Setup setup, Style style) {
         super(setup, style.count, style.gap);
         this.style = style;
+        this.finale = switch (style) {
+            case ROCK_WRECKER -> new Finale(0x140C06, 0xFFB050, 0xFFF0D8);
+            case DRACO_METEOR -> new Finale(0x0C0418, 0xB070FF, 0xF0E0FF);
+            case MAKE_IT_RAIN -> new Finale(0x141004, 0xFFD040, 0xFFF8D0);
+            case ICICLE_CRASH -> new Finale(0x041020, 0x9CD8FF, 0xF0FAFF);
+            default -> null;
+        };
+    }
+
+    @Override
+    protected float end() {
+        return super.end() + (finale != null ? AFTER : 0);
     }
 
     /** Les rochers sortis du sol devant lui. */
     private boolean thrown() {
-        return style == Style.ROCK_THROW || style == Style.SMACK_DOWN || style == Style.ANCIENT_POWER;
+        return style == Style.ROCK_THROW || style == Style.SMACK_DOWN || style == Style.ANCIENT_POWER || style == Style.ROCK_WRECKER;
+    }
+
+    /** Jackpot et Pièces en Pluie : des pièces d'or. */
+    private boolean coins() {
+        return style == Style.PAY_DAY || style == Style.MAKE_IT_RAIN;
     }
 
     /** Ce qui tombe du ciel. */
     private boolean sky() {
-        return style == Style.ROCK_SLIDE;
+        return style == Style.ROCK_SLIDE || style == Style.ROCK_TOMB || style == Style.DRACO_METEOR || icy();
+    }
+
+    /** Avalanche et Chute Glace : de la glace au lieu de la roche. */
+    private boolean icy() {
+        return style == Style.AVALANCHE || style == Style.ICICLE_CRASH;
+    }
+
+    private Look stone() {
+        return icy() ? Look.ICE : style == Style.DRACO_METEOR ? Look.DRAGON : Look.ROCK;
+    }
+
+    private Ink block() {
+        return icy() ? Ink.ICE_CUBE : style == Style.DRACO_METEOR ? Ink.DRAGON_CUBE : Ink.ROCK_CUBE;
     }
 
     private double size(int index) {
@@ -61,7 +114,26 @@ final class RockAttack extends VolleyAttack {
             case TRUMP_CARD -> 0.4 * power;
             case ANCIENT_POWER -> 0.32 * power;
             case ROCK_SLIDE -> (0.45 + 0.2 * (index % 3)) * power;
+            case ROCK_BLAST -> 0.42 * power;
+            case TOXIC_SPIKES -> 0.22 * power;
+            case STEALTH_ROCK -> 0.3 * power;
+            case ROCK_TOMB -> (0.5 + 0.15 * (index % 2)) * power;
+            case AVALANCHE -> (0.4 + 0.2 * (index % 3)) * power;
+            case ICICLE_CRASH -> 0.45 * power;
+            case ROCK_WRECKER -> 1.15 * power;
+            case MAKE_IT_RAIN -> 0.36 * power;
+            case DRACO_METEOR -> (0.5 + 0.2 * (index % 2)) * power;
         };
+    }
+
+    /** Picots et Pics Toxik : des pointes qui retombent au sol. */
+    private boolean spiky() {
+        return style == Style.SPIKES || style == Style.TOXIC_SPIKES;
+    }
+
+    /** La couleur des pointes. */
+    private int spikeColor() {
+        return style == Style.TOXIC_SPIKES ? 0xA868D8 : 0xB0A088;
     }
 
     /** Jet-Pierres : où attend le rocher {@code index}, sorti du sol devant l'attaquant. */
@@ -85,6 +157,7 @@ final class RockAttack extends VolleyAttack {
 
     @Override
     protected void tick(float time) {
+        now = time;
         if (thrown() && !cracked && time > 0.2F) {
             cracked = true;
             Vec3 feet = waiting(1, 0);
@@ -114,13 +187,24 @@ final class RockAttack extends VolleyAttack {
         if (style == Style.TRUMP_CARD) {
             return shot(index, body(attacker, 0.65).add(forward.scale(attacker.getBbWidth() * 0.5)), 0.12, 0.06);
         }
-        if (style == Style.PAY_DAY) {
+        if (coins()) {
             return shot(index, body(attacker, 0.65).add(forward.scale(attacker.getBbWidth() * 0.5)), 0.04, between(0.1, 0.25));
         }
         if (style == Style.FLING) {
             return shot(index, body(attacker, 0.65).add(forward.scale(attacker.getBbWidth() * 0.5)), 0, 0.25);
         }
-        if (style == Style.SPIKES) {
+        if (style == Style.ROCK_BLAST) {
+            return shot(index, mouth().add(forward.scale(0.2 * breath)), 0.04, 0.05);
+        }
+        if (style == Style.STEALTH_ROCK) {
+            // Elles s'arrêtent en l'air, en cercle autour de la cible
+            double angle = Math.PI * 2 * index / style.count + 0.4;
+            double far = (hit ? girth(target) : 0.3) + 0.6 * power;
+            Vec3 feet = hit ? body(target, 0) : ground(aim());
+            Vec3 to = feet.add(Math.cos(angle) * far, (0.45 + 0.2 * (index % 3)) * Math.max(1, target.getBbHeight()) , Math.sin(angle) * far);
+            return shot(index, body(attacker, 0.7), to, 0.05, 0.3);
+        }
+        if (spiky()) {
             // Elles retombent au sol, tout autour de la cible
             double angle = Math.PI * 2 * index / style.count + between(-0.3, 0.3);
             double far = (hit ? girth(target) : 0.3) + between(0.4, 1.1) * power;
@@ -132,40 +216,64 @@ final class RockAttack extends VolleyAttack {
         boolean last = index == style.count - 1;
         double wide = last ? 0 : target.getBbWidth() * 0.5 + 1.1;
         Vec3 to = aim().add(side.scale(between(-wide, wide))).add(forward.scale(between(-wide, wide) * 0.6));
-        if (!last && index % 2 == 1) {
+        if (style == Style.ROCK_TOMB && !last) {
+            // En cercle autour d'elle
+            double angle = Math.PI * 2 * index / (style.count - 1);
+            Vec3 around = body(target, 0).add(Math.cos(angle) * girth(target) * 1.1, 0, Math.sin(angle) * girth(target) * 1.1);
+            to = new Vec3(around.x, groundBelow(level, around.add(0, 1, 0)) + size(index) * 0.4, around.z);
+        } else if (!last && index % 2 == 1) {
             to = new Vec3(to.x, groundBelow(level, new Vec3(to.x, body(target, 0).y + 1, to.z)) + size(index) * 0.4, to.z);
         }
         Vec3 from = to.add(side.scale(between(-0.6, 0.6))).add(0, 4.5 + target.getBbHeight() + index * 0.25, 0);
         for (int i = 0; i < 3; i++) {
-            add(smoke(Look.ROCK, from.add(anywhere(-1).scale(0.5)), 16).speed(anywhere(-1).scale(0.03)).size(0.5 * power, 1.2 * power));
+            add(smoke(stone(), from.add(anywhere(-1).scale(0.5)), 16).speed(anywhere(-1).scale(0.03)).size(0.5 * power, 1.2 * power));
         }
         return shot(index, from, to, 0, 0);
     }
 
     @Override
     protected void trail(Shot shot, Vec3 at) {
-        if (style == Style.PAY_DAY || style == Style.TRUMP_CARD) {
+        if (coins() || style == Style.TRUMP_CARD) {
             add(Bit.sprite(Ink.SPARK, at, 8, random).color(0xFFE070, 1).size(0.2 * power, 0.05));
             return;
         }
-        if (style == Style.FLING || style == Style.SPIKES) {
-            add(Bit.sprite(Ink.SPARK, at, 8, random).color(0xFFFFFF, 0.8).size(0.18 * power, 0.05));
+        if (style == Style.FLING || spiky() || style == Style.STEALTH_ROCK) {
+            add(Bit.sprite(Ink.SPARK, at, 8, random).color(style == Style.TOXIC_SPIKES ? 0xB070E0 : 0xFFFFFF, 0.8).size(0.18 * power, 0.05));
             return;
         }
-        add(smoke(Look.ROCK, at.add(anywhere(-1).scale(size(shot.index) * 0.4)), 12).size(0.3 * power, 0.8 * power));
+        add(smoke(stone(), at.add(anywhere(-1).scale(size(shot.index) * 0.4)), 12).size(0.3 * power, 0.8 * power));
     }
 
     @Override
     protected void land(Shot shot) {
         boolean last = last(shot);
         Vec3 ground = ground(shot.to);
-        if (style == Style.SPIKES) {
+        if (last && finale != null) {
+            // Le dernier fend le sol
+            finale.strike(shot.to, now, 12);
+        }
+        if (spiky()) {
             // Les pointes restent plantées
             for (int i = 0; i < 3; i++) {
                 Vec3 way = anywhere(0).multiply(0.5, 0, 0.5).add(0, 1, 0).scale(between(0.25, 0.4) * power);
-                add(Bit.spike(Ink.CRYSTAL, new Vec3(shot.to.x, groundBelow(level, shot.to.add(0, 1, 0)) - 0.02, shot.to.z), way, random.nextInt(50, 70), random).color(0xB0A088, 1).lit());
+                add(Bit.spike(Ink.CRYSTAL, new Vec3(shot.to.x, groundBelow(level, shot.to.add(0, 1, 0)) - 0.02, shot.to.z), way, random.nextInt(50, 70), random).color(spikeColor(), 1).lit());
+            }
+            if (style == Style.TOXIC_SPIKES) {
+                // Le poison fait des bulles au pied des pointes
+                for (int i = 0; i < 3; i++) {
+                    add(Bit.sprite(Ink.BUBBLE, shot.to.add(anywhere(-1).multiply(1, 0, 1).scale(0.2 * power)), random.nextInt(16, 30), random).speed(new Vec3(0, 0.025, 0)).color(0xD0A0FF, 1).size(0.12 * power, 0.22 * power));
+                }
             }
             dust(ground, 0.3 * power, 4);
+            return;
+        }
+        if (style == Style.STEALTH_ROCK) {
+            // Les pierres pointues restent en l'air, la pointe en haut
+            for (int i = 0; i < 2; i++) {
+                Vec3 way = anywhere(-0.2).multiply(0.4, 0, 0.4).add(0, 1, 0).scale((i == 0 ? 0.45 : 0.3) * power);
+                add(Bit.spike(Ink.CRYSTAL, shot.to.add(anywhere(-1).scale(0.12 * power)).subtract(way.scale(0.5)), way, random.nextInt(55, 70), random).color(0xC8B894, 1).lit());
+            }
+            add(Bit.sprite(Ink.FLASH, shot.to, 6, random).color(0xFFF0C8, 1).size(0.5 * power, 0.2 * power));
             return;
         }
         if (style == Style.TRUMP_CARD) {
@@ -181,7 +289,7 @@ final class RockAttack extends VolleyAttack {
             }
             return;
         }
-        if (style == Style.PAY_DAY) {
+        if (coins()) {
             if (last) {
                 impact(Look.STAR, shot.to, 1.3);
             } else {
@@ -202,10 +310,10 @@ final class RockAttack extends VolleyAttack {
             }
             return;
         }
-        if (style == Style.SMACK_DOWN) {
+        if (style == Style.SMACK_DOWN || style == Style.ROCK_WRECKER) {
             // La cible est plaquée au sol
-            impact(Look.ROCK, shot.to, 1.6);
-            Shake.at(shot.to, 1.1);
+            impact(Look.ROCK, shot.to, style == Style.ROCK_WRECKER ? 2.2 : 1.6);
+            Shake.at(shot.to, style == Style.ROCK_WRECKER ? 1.6 : 1.1);
             knock(0.2);
             dust(ground, 1.2 * power, 14);
             add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + 0.8 * power, 4, 80));
@@ -215,21 +323,21 @@ final class RockAttack extends VolleyAttack {
             burst(shot.to, GOLD, (last ? 1.2 : 0.7) * power);
         }
         if (last) {
-            impact(Look.ROCK, shot.to, thrown() ? 1.4 : 1.8);
+            impact(stone(), shot.to, thrown() ? 1.4 : 1.8);
             dust(ground, 1.1 * power, 12);
         } else {
-            burst(shot.to, Look.ROCK.glow, 0.8 * power);
+            burst(shot.to, stone().glow, 0.8 * power);
             Shake.at(shot.to, 0.6);
             knock(0.1);
             dust(ground, 0.5 * power, 6);
         }
         for (int i = 0; i < (last ? 10 : 4); i++) {
-            add(Bit.cube(Ink.ROCK_CUBE, shot.to, random.nextInt(18, 32), random).speed(anywhere(0.2).scale(between(0.1, 0.22) * power)).fall(0.035, 0.97)
+            add(Bit.cube(block(), shot.to, random.nextInt(18, 32), random).speed(anywhere(0.2).scale(between(0.1, 0.22) * power)).fall(0.035, 0.97)
                     .floor(ground.y + 0.06).lit().size(between(0.12, 0.26) * power, 0.06));
         }
         if (sky()) {
             // Le rocher roule encore un peu
-            add(Bit.cube(Ink.ROCK_CUBE, shot.to, random.nextInt(24, 34), random).speed(forward.scale(0.06).add(side.scale(between(-0.05, 0.05)))).fall(0.03, 0.95)
+            add(Bit.cube(block(), shot.to, random.nextInt(24, 34), random).speed(forward.scale(0.06).add(side.scale(between(-0.05, 0.05)))).fall(0.03, 0.95)
                     .floor(ground.y + size(shot.index) * 0.4).lit().size(size(shot.index) * 0.8, size(shot.index) * 0.5));
         }
     }
@@ -254,14 +362,21 @@ final class RockAttack extends VolleyAttack {
     }
 
     private static void boulder(Brush brush, Vec3 at, double size, float turn) {
+        boulder(brush, at, size, turn, Ink.ROCK_CUBE);
+    }
+
+    private static void boulder(Brush brush, Vec3 at, double size, float turn, Ink ink) {
         brush.litAt(at).color(0xFFFFFF, 1);
-        brush.cube(Ink.ROCK_CUBE, at, size, new Quaternionf().rotationXYZ(turn, turn * 0.7F, 0.3F));
-        brush.cube(Ink.ROCK_CUBE, at.add(0.18 * size, 0.12 * size, -0.1 * size), size * 0.78, new Quaternionf().rotationXYZ(0.6F + turn, 0.2F, turn));
-        brush.cube(Ink.ROCK_CUBE, at.add(-0.2 * size, -0.08 * size, 0.15 * size), size * 0.7, new Quaternionf().rotationXYZ(1.1F, turn, 0.5F));
+        brush.cube(ink, at, size, new Quaternionf().rotationXYZ(turn, turn * 0.7F, 0.3F));
+        brush.cube(ink, at.add(0.18 * size, 0.12 * size, -0.1 * size), size * 0.78, new Quaternionf().rotationXYZ(0.6F + turn, 0.2F, turn));
+        brush.cube(ink, at.add(-0.2 * size, -0.08 * size, 0.15 * size), size * 0.7, new Quaternionf().rotationXYZ(1.1F, turn, 0.5F));
     }
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (finale != null) {
+            finale.draw(brush, time);
+        }
         if (thrown()) {
             for (int i = 0; i < style.count; i++) {
                 if (time > 0.2F && time < charge + i * gap) {
@@ -290,14 +405,14 @@ final class RockAttack extends VolleyAttack {
             brush.bright().color(0xFFF0D0, 0.6).streak(Ink.HALO, at, at.subtract(way.scale(1.2 * power)), 0.3 * power);
             return;
         }
-        if (style == Style.PAY_DAY) {
+        if (coins()) {
             coin(brush, at, size(shot.index), time * 16 + shot.index);
             return;
         }
-        if (style == Style.SPIKES) {
+        if (spiky() || style == Style.STEALTH_ROCK) {
             // Une boule de pointes
             double size = size(shot.index);
-            brush.litAt(at).color(0xB0A088, 1);
+            brush.litAt(at).color(style == Style.STEALTH_ROCK ? 0xC8B894 : spikeColor(), 1);
             for (int k = 0; k < 3; k++) {
                 Vec3 arm = new Vec3(k == 0 ? 1 : 0, k == 1 ? 1 : 0, k == 2 ? 1 : 0).scale(size);
                 brush.crossed(Ink.CRYSTAL, 0, at.subtract(arm), at.add(arm), size * 0.5, time * 6 + k);
@@ -305,10 +420,17 @@ final class RockAttack extends VolleyAttack {
             brush.bright();
             return;
         }
-        boulder(brush, at, size(shot.index), time * 8 + shot.index);
-        if (style == Style.ANCIENT_POWER) {
-            brush.bright().color(GOLD, 0.35).sprite(Ink.GLOW, 0, at, size(shot.index) * 2.4, 0);
+        if (style == Style.ICICLE_CRASH) {
+            // Un grand glaçon, la pointe en bas
+            double size = size(shot.index);
+            brush.litAt(at).color(0xD8F2FF, 1).crossed(Ink.CRYSTAL, 0, at.add(0, size * 1.6, 0), at.subtract(0, size * 1.1, 0), size * 0.9, shot.index);
+            brush.bright().color(0x9CDCFF, 0.3).sprite(Ink.GLOW, 0, at, size * 2.2, 0);
+            return;
         }
-        brush.bright().color(style == Style.ANCIENT_POWER ? GOLD : 0xE8DCC8, 0.5).streak(Ink.HALO, at, at.subtract(way.scale(1.4 * power)), size(shot.index) * 0.9);
+        boulder(brush, at, size(shot.index), time * 8 + shot.index, block());
+        if (style == Style.ANCIENT_POWER || style == Style.DRACO_METEOR) {
+            brush.bright().color(style == Style.DRACO_METEOR ? 0xB070FF : GOLD, 0.35).sprite(Ink.GLOW, 0, at, size(shot.index) * 2.4, 0);
+        }
+        brush.bright().color(style == Style.ANCIENT_POWER ? GOLD : style == Style.DRACO_METEOR ? 0xC090FF : 0xE8DCC8, 0.5).streak(Ink.HALO, at, at.subtract(way.scale(1.4 * power)), size(shot.index) * 0.9);
     }
 }

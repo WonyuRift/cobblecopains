@@ -27,6 +27,10 @@ final class BoostAttack extends Attack {
         PHANTOM_CHARGE(0x9070D0),
         /** Tunnel, premier tour : il s'enfonce dans le sol en tournant sur lui-même. */
         DIG_CHARGE(0xC8A070),
+        /** Plongée, premier tour : il s'enfonce dans une flaque en tournant. */
+        DIVE_CHARGE(0x80C8FF),
+        /** Coupe-Vent, premier tour : le vent se lève autour de lui. */
+        RAZOR_CHARGE(0xD8F4FF),
         /** Vol, premier tour : il s'envole très haut. */
         FLY_CHARGE(0xD8F4FF),
         /** Piqué, premier tour : une lumière l'enveloppe. */
@@ -34,7 +38,15 @@ final class BoostAttack extends Attack {
         /** Chargeur : l'électricité s'accumule sur lui. */
         CHARGE(0xFFE040),
         /** Magné-Contrôle : des lignes d'aimant, rouges et bleues, l'entourent. */
-        MAGNETIC_FLUX(0xA0C8FF);
+        MAGNETIC_FLUX(0xA0C8FF),
+        /** Vol Magnétik : des anneaux d'aimant, rouges et bleus, le soulèvent du sol. */
+        MAGNET_RISE(0xB0D0FF),
+        /** Poliroche : son corps de pierre brille comme poli, puis il file d'un côté à l'autre. */
+        ROCK_POLISH(0xF0DCA8),
+        /** Allègement : des morceaux de métal tombent de son corps, puis il file d'un côté à l'autre, plus léger. */
+        AUTOTOMIZE(0xD0D8E8),
+        /** Lilliput : il rapetisse d'un coup dans un éclair rose, des étincelles tournent autour de lui. */
+        MINIMIZE(0xFFC8E8);
 
         private final int tint;
 
@@ -57,6 +69,11 @@ final class BoostAttack extends Attack {
     @Override
     protected float end() {
         return charge + (style == Style.BOUNCE_CHARGE || style == Style.FLY_CHARGE ? JUMP + 0.4F : SHOW);
+    }
+
+    /** Vol Magnétik : il monte, flotte, puis se repose avant la fin. */
+    private double lift(float time) {
+        return pulse(time, 0.3, charge, end() - 0.2, 0.4);
     }
 
     private double shown(float time) {
@@ -91,11 +108,35 @@ final class BoostAttack extends Attack {
                     add(Bit.sprite(Ink.RING, body(attacker, 0.5), 10, random).color(style.tint, 1).size(far, far * 3.6));
                 }
             }
-            case AGILITY -> {
+            case MINIMIZE -> {
+                double small = pulse(time, 0.35, 0.2, end() - 0.45, 0.25);
+                Nudge.swell(attacker, -0.55 * small, -0.55 * small);
+                if (!started && time > 0.45F) {
+                    started = true;
+                    burst(body(attacker, 0.4), style.tint, 0.9 * breath);
+                    add(Bit.sprite(Ink.RING, body(attacker, 0.3), 10, random).color(0xFFFFFF, 1).size(far * 2.5, far * 0.4));
+                }
+                if (random.nextInt(2) == 0) {
+                    add(Bit.sprite(Ink.STAR, around.add(0, between(0.05, 0.4) * attacker.getBbHeight(), 0), 14, random).speed(new Vec3(0, 0.03, 0)).whirl(feet, 0.4).color(random.nextBoolean() ? 0xFFFFFF : style.tint, 1).size(0.2 * breath, 0.06));
+                }
+            }
+            case AGILITY, ROCK_POLISH, AUTOTOMIZE -> {
+                if (style == Style.AUTOTOMIZE && time < charge) {
+                    // Des morceaux de métal se détachent de lui
+                    add(Bit.cube(Ink.STEEL_CUBE, body(attacker, between(0.3, 0.9)).add(anywhere(-1).scale(girth(attacker) * 0.6)), random.nextInt(20, 30), random).speed(anywhere(-0.2).scale(0.05)).fall(0.03, 0.97).floor(feet.y + 0.05).lit().size(between(0.1, 0.18) * breath, 0.05));
+                    if (random.nextInt(3) == 0) {
+                        add(Bit.sprite(Ink.FLASH, body(attacker, between(0.3, 0.9)).add(anywhere(-1).scale(girth(attacker) * 0.6)), 6, random).color(0xFFFFFF, 1).size(0.35 * breath, 0.05));
+                    }
+                }
                 // Il file d'un côté à l'autre, si vite qu'on le voit à peine
+                boolean polish = style == Style.ROCK_POLISH;
                 Nudge.move(attacker, dash(time));
-                add(smoke(Look.WIND, attacker.position().add(0, 0.12, 0), 10).size(0.25 * breath, 0.6 * breath));
-                add(Bit.sprite(Ink.SPARK, around, 14, random).speed(new Vec3(0, 0.13, 0)).color(0xD8F6FF, 1).size(0.35 * breath, 0.1));
+                add(smoke(polish ? Look.ROCK : Look.WIND, attacker.position().add(0, 0.12, 0), 10).size(0.25 * breath, 0.6 * breath));
+                add(Bit.sprite(Ink.SPARK, around, 14, random).speed(new Vec3(0, 0.13, 0)).color(polish ? 0xFFF0C8 : 0xD8F6FF, 1).size(0.35 * breath, 0.1));
+                if (polish && random.nextInt(2) == 0) {
+                    // Des reflets brillent sur la pierre polie
+                    add(Bit.sprite(Ink.FLASH, body(attacker, between(0.2, 0.95)).add(anywhere(-1).scale(girth(attacker) * 0.6)), 8, random).color(0xFFF8E8, 1).size(0.45 * breath, 0.1));
+                }
             }
             case SOLAR_CHARGE -> {
                 // La lumière du ciel descend jusqu'à la fleur
@@ -105,7 +146,7 @@ final class BoostAttack extends Attack {
                     add(Bit.sprite(Ink.SPARK, top.add(away), 14, random).speed(away.scale(-1 / 14.5)).color(i == 0 ? 0xFFFFFF : style.tint, 1).size(0.4 * breath, 0.14 * breath));
                 }
             }
-            case FOCUS_ENERGY, SKY_CHARGE -> {
+            case FOCUS_ENERGY, SKY_CHARGE, RAZOR_CHARGE -> {
                 // L'énergie converge vers lui
                 Vec3 away = anywhere(-0.4).scale(between(1.2, 2.2) * breath);
                 add(Bit.sprite(Ink.SPARK, body(attacker, 0.5).add(away), 10, random).speed(away.scale(-1 / 10.5)).color(style.tint, 1).size(0.4 * breath, 0.12));
@@ -139,8 +180,12 @@ final class BoostAttack extends Attack {
                     add(Bit.flat(Ink.FEATHER, shownUp().add(anywhere(-1).scale(far * 0.6)), 30, random).speed(anywhere(0).scale(0.03)).fall(0.004, 0.94).lit().size(0.28 * breath, 0.24 * breath));
                 }
             }
-            case CHARGE, MAGNETIC_FLUX -> {
-                boolean magnet = style == Style.MAGNETIC_FLUX;
+            case CHARGE, MAGNETIC_FLUX, MAGNET_RISE -> {
+                boolean magnet = style != Style.CHARGE;
+                if (style == Style.MAGNET_RISE) {
+                    // Il flotte au-dessus du sol, en tanguant un peu
+                    Nudge.move(attacker, new Vec3(0, (0.45 + 0.06 * Math.sin(time * 5)) * breath * lift(time), 0));
+                }
                 if (random.nextInt(2) == 0) {
                     Vec3 away = anywhere(-0.3).scale(between(1, 1.8) * breath);
                     add(Bit.sprite(Ink.SPARK, body(attacker, 0.5).add(away), 9, random).speed(away.scale(-1 / 9.5)).color(magnet ? (random.nextBoolean() ? 0xFF7068 : 0x68A8FF) : Zap.YELLOW, 1).size(0.32 * breath, 0.1));
@@ -160,20 +205,21 @@ final class BoostAttack extends Attack {
                     add(smoke(Look.GHOST, feet.add(anywhere(-1).multiply(1, 0, 1).scale(far)), 16).speed(new Vec3(0, 0.05, 0)).size(0.5 * breath, 1.1 * breath));
                 }
             }
-            case DIG_CHARGE -> {
+            case DIG_CHARGE, DIVE_CHARGE -> {
+                boolean water = style == Style.DIVE_CHARGE;
                 double sunk = ease((time - 0.3) / (charge + 0.1));
                 Nudge.move(attacker, new Vec3(0, -(attacker.getBbHeight() + 0.4) * sunk, 0));
                 Nudge.turn(attacker, 900 * (time - 0.3));
                 if (!started) {
                     started = true;
-                    add(new Mark(level, Ink.MUD, null, new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), far * 1.4, 8, 80));
+                    add(new Mark(level, water ? Ink.PUDDLE : Ink.MUD, null, new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), far * 1.4, 8, 80));
                 }
                 for (int i = 0; sunk < 1 && i < 2; i++) {
                     Vec3 spot = around.add(0, 0.1, 0);
-                    add(Bit.cube(Ink.MUD_CUBE, spot, random.nextInt(18, 28), random).speed(around.subtract(feet).scale(0.12).add(0, between(0.16, 0.28), 0)).fall(0.035, 0.97).floor(feet.y + 0.05).lit().size(between(0.12, 0.26) * breath, 0.06));
+                    add(Bit.cube(water ? Ink.WATER_CUBE : Ink.MUD_CUBE, spot, random.nextInt(18, 28), random).speed(around.subtract(feet).scale(0.12).add(0, between(0.16, 0.28), 0)).fall(0.035, 0.97).floor(feet.y + 0.05).lit().size(between(0.12, 0.26) * breath, 0.06));
                 }
                 if (sunk < 1) {
-                    add(smoke(Look.MUD, around.add(0, 0.1, 0), 16).speed(new Vec3(0, 0.04, 0)).size(0.35 * breath, 0.9 * breath));
+                    add(smoke(water ? Look.WATER : Look.MUD, around.add(0, 0.1, 0), 16).speed(new Vec3(0, 0.04, 0)).size(0.35 * breath, 0.9 * breath));
                 }
             }
             case SKULL_CHARGE -> {
@@ -217,7 +263,16 @@ final class BoostAttack extends Attack {
                     brush.bright().color(style.tint, 0.85 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.3, 0), far, far, 0.14 * breath, 5, time);
                 }
             }
-            case AGILITY -> {
+            case MINIMIZE -> {
+                double small = pulse(time, 0.35, 0.2, end() - 0.45, 0.25);
+                aura(brush, style.tint, 0.6 * small, time);
+                double ring = (time - 0.35) / 0.35;
+                if (ring > 0 && ring < 1) {
+                    double radius = far * (1.8 - 1.4 * ease(ring));
+                    brush.bright().color(0xFFFFFF, 1 - ring).band(Ink.BEAM, feet.add(0, 0.05, 0), radius, radius, 0.5 * breath * (1 - ring), 8, time * 3);
+                }
+            }
+            case AGILITY, ROCK_POLISH, AUTOTOMIZE -> {
                 aura(brush, style.tint, shown, time);
                 int steps = 14;
                 for (int line = 0; line < 4; line++) {
@@ -252,7 +307,7 @@ final class BoostAttack extends Attack {
                 brush.color(0xFFFFFF, 1).sprite(Ink.GLOW, 0, front, 0.9 * size, 0);
                 brush.color(style.tint, 1).sprite(Ink.FLASH, 0, front, 1.5 * size, time * 1.5F);
             }
-            case FOCUS_ENERGY, SKY_CHARGE -> {
+            case FOCUS_ENERGY, SKY_CHARGE, RAZOR_CHARGE -> {
                 aura(brush, style.tint, shown, time);
                 Vec3 face = brush.closer(shown(attacker, 0.85, brush), 0.5 * breath);
                 double glint = pulse(time, charge - 0.1, 0.08, charge + 0.35, 0.2);
@@ -328,6 +383,19 @@ final class BoostAttack extends Attack {
                     brush.bright().color(k % 2 == 0 ? 0xFF6058 : 0x58A0FF, 1).tube(Ink.BEAM_CORE, path, wide, 5, 1, -time * 5);
                 }
                 brush.color(style.tint, 0.4 * shown).sprite(Ink.GLOW, 0, middle, far * 3, 0);
+                Zap.crackle(brush, middle, far, 2, 0.04 * breath, shown, 0xB0D0FF, Zap.flicker(time, 6));
+            }
+            case MAGNET_RISE -> {
+                // Des anneaux d'aimant sous lui, qui montent et le portent
+                Vec3 under = shown(attacker, 0, brush);
+                double floor = feet.y + 0.05;
+                for (int i = 0; i < 4; i++) {
+                    double rise = (time * 1.6 + i / 4.0) % 1;
+                    Vec3 at = new Vec3(under.x, floor + (under.y - floor) * rise, under.z);
+                    double radius = far * (1.2 - 0.4 * rise);
+                    brush.bright().color(i % 2 == 0 ? 0xFF6058 : 0x58A0FF, 0.9 * shown * Math.sin(Math.PI * rise)).band(Ink.BEAM, at, radius, radius, 0.1 * breath, 6, time * (i % 2 == 0 ? 2 : -2));
+                }
+                brush.color(style.tint, 0.35 * shown).sprite(Ink.GLOW, 0, under.add(0, 0.1, 0), far * 2.6, 0);
                 Zap.crackle(brush, middle, far, 2, 0.04 * breath, shown, 0xB0D0FF, Zap.flicker(time, 6));
             }
             case SKULL_CHARGE -> {

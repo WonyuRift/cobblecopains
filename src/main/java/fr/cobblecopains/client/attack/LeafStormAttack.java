@@ -4,12 +4,20 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Tempête Verte : une tornade couchée part de l'attaquant, pleine de feuilles, et engloutit la cible. */
+import java.util.List;
+
+/** Tempête Verte : une tornade couchée part de l'attaquant, pleine de feuilles, et engloutit la cible. Grand spectacle : le monde verdit, et le choc fend le sol en lignes de sève. */
 final class LeafStormAttack extends Attack {
     private static final float DURATION = 1.1F;
     private static final int LEAVES = 70;
     private static final int STEPS = 16;
     private boolean touched;
+    /** Le temps que le grand choc se calme. */
+    private static final float AFTER = 0.9F;
+    private static final int GLOW = 0x9CFF50;
+    private List<Vec3[]> struck = List.of();
+    private Vec3 hitGround;
+    private float struckAt = -1;
 
     LeafStormAttack(Setup setup) {
         super(setup);
@@ -17,7 +25,7 @@ final class LeafStormAttack extends Attack {
 
     @Override
     protected float end() {
-        return charge + DURATION + travel;
+        return charge + DURATION + travel + AFTER;
     }
 
     private Vec3 start() {
@@ -49,7 +57,7 @@ final class LeafStormAttack extends Attack {
                 add(shard(Look.GRASS, spot, 16).speed(new Vec3(0, 0.04, 0)).whirl(feet, 0.45).size(0.36 * breath, 0.3 * breath));
             }
         }
-        if (time < charge || time > end()) {
+        if (time < charge || time > charge + DURATION + travel) {
             return;
         }
         Vec3 to = aim();
@@ -58,6 +66,12 @@ final class LeafStormAttack extends Attack {
                 touched = true;
                 impact(Look.GRASS, to, 1.6);
                 knock(0.35);
+                // Le grand choc : le sol se fend
+                struckAt = time;
+                hitGround = ground(to);
+                struck = cracks(hitGround, 9, 2.4 * power);
+                Shake.at(to, 1.3);
+                debris(hitGround, 12, 0.3 * power);
             }
             shiver(0.05);
             Shake.at(to, 0.3);
@@ -69,6 +83,15 @@ final class LeafStormAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        float since = struckAt < 0 ? -1 : time - struckAt;
+        double boom = since < 0 ? 0 : pulse(since, -0.02, 0.03, 0.3, 0.2);
+        dim(brush, 0x061404, 0.45 * pulse(time, 0.1, 0.5, end(), 0.6) * (1 - 0.4 * boom));
+        flash(brush, 0xF0FFD8, 0.25 * boom);
+        if (since >= 0 && hitGround != null) {
+            shockwave(brush, hitGround, since / 0.5, 4.2 * power, 0xF0FFD8);
+            shockwave(brush, hitGround, (since - 0.12) / 0.6, 5 * power, GLOW);
+            glowCracks(brush, struck, since / 0.22, pulse(since, 0, 0.05, end() - struckAt - 0.1F, 0.5), GLOW, 0.2 * power);
+        }
         double head = head(time);
         double tail = tail(time);
         if (head - tail < 0.02) {

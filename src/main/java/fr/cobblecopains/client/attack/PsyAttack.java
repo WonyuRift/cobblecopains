@@ -11,12 +11,18 @@ final class PsyAttack extends Attack {
     enum Style {
         /** Psyko : la cible est soulevée et secouée dans des anneaux roses. */
         PSYCHIC(1),
+        /** Renversement : la cible est soulevée et retournée tête en bas. */
+        TOPSY_TURVY(1),
         /** Extrasenseur : un grand œil s'ouvre sur la cible. */
         EXTRASENSORY(0.6F),
         /** Prescience : une boule de lumière monte vers le ciel. Le coup tombera plus tard. */
         FUTURE_SIGHT(0.9F),
         /** Zone Magique : une grande pièce de lumière enferme le combat. */
         MAGIC_ROOM(1.4F),
+        /** Zone Étrange : comme Zone Magique, en orange. */
+        WONDER_ROOM(1.4F),
+        /** Gravité : comme Zone Magique, en violet sombre, tout est plaqué au sol. */
+        GRAVITY(1.4F),
         /** Distorsion : une pièce violette aux murs qui se tordent, les plus lents y passent devant. */
         TRICK_ROOM(1.4F),
         /** Échange Psy : ce qui le gênait part en bulles violettes sur la cible. */
@@ -44,7 +50,11 @@ final class PsyAttack extends Attack {
         /** Entrave : un sceau se referme autour de la cible, puis une croix rouge. */
         DISABLE(0.8F),
         /** Morphing : des anneaux le parcourent, un éclair, puis il a la forme de la cible. */
-        TRANSFORM(1F);
+        TRANSFORM(1F),
+        /** Possessif : un sceau de runes se forme autour de lui, puis s'étend sur tout le terrain. */
+        IMPRISON(0.9F),
+        /** Anti-Soin : un cercle de runes vertes se resserre sur la cible, une croix de soin y apparaît, puis elle est barrée. */
+        HEAL_BLOCK(0.9F);
 
         /** Combien de temps l'effet dure après le trajet. */
         private final float hold;
@@ -97,11 +107,15 @@ final class PsyAttack extends Attack {
         }
         double since = time - arrive();
         switch (style) {
-            case PSYCHIC -> {
+            case PSYCHIC, TOPSY_TURVY -> {
                 if (hit) {
                     // Soulevée, elle tourne un peu et tremble
                     double lift = Math.sin(Math.PI * Math.min(1, since / style.hold));
                     Nudge.move(target, new Vec3(0, 0.35 * power * lift, 0));
+                    if (style == Style.TOPSY_TURVY) {
+                        // Retournée tête en bas, puis remise à l'endroit
+                        Nudge.tilt(target, forward, 180 * lift);
+                    }
                     Nudge.turn(target, 18 * Math.sin(since * 14) * lift);
                     shiver(0.03);
                 }
@@ -112,7 +126,7 @@ final class PsyAttack extends Attack {
                 Vec3 orb = sky(since);
                 add(Bit.sprite(Ink.SPARK, orb, 12, random).speed(anywhere(0).scale(0.03)).color(VIOLET, 1).size(0.3 * breath, 0.08));
             }
-            case MAGIC_ROOM, TRICK_ROOM -> {
+            case MAGIC_ROOM, TRICK_ROOM, WONDER_ROOM, GRAVITY -> {
                 if (random.nextInt(2) == 0) {
                     Vec3 middle = room();
                     Vec3 spot = middle.add(between(-1, 1) * reach(), between(-0.4, 0), between(-1, 1) * reach());
@@ -148,7 +162,7 @@ final class PsyAttack extends Attack {
     /** L'effet arrive. */
     private void arrived() {
         switch (style) {
-            case PSYCHIC, EXTRASENSORY -> {
+            case PSYCHIC, EXTRASENSORY, TOPSY_TURVY -> {
                 burst(spot(), style == Style.PSYCHIC ? PINK : 0xFFB0FF, (hit ? 1.4 : 0.8) * power);
                 if (hit) {
                     knock(style == Style.PSYCHIC ? 0.05 : 0.15);
@@ -156,7 +170,7 @@ final class PsyAttack extends Attack {
                 }
             }
             case FUTURE_SIGHT -> burst(eyes(), VIOLET, 1.1 * breath);
-            case MAGIC_ROOM, TRICK_ROOM -> {
+            case MAGIC_ROOM, TRICK_ROOM, WONDER_ROOM, GRAVITY -> {
                 Shake.at(room(), 0.4);
                 burst(room(), roomTint(), 1.6);
             }
@@ -199,13 +213,17 @@ final class PsyAttack extends Attack {
                 burst(body(attacker, 0.5), swapTint(), 0.9 * breath);
                 burst(spot(), swapTint(), 0.9 * power);
             }
-            case DISABLE -> {
+            case DISABLE, HEAL_BLOCK -> {
                 if (hit) {
-                    burst(spot(), 0xFF5868, 0.9 * power);
+                    burst(spot(), style == Style.HEAL_BLOCK ? 0x70E080 : 0xFF5868, 0.9 * power);
                     Shake.at(spot(), 0.3);
                 }
             }
             case PSYCH_UP -> burst(spot(), PINK, (hit ? 1 : 0.6) * power);
+            case IMPRISON -> {
+                burst(body(attacker, 0.5), VIOLET, 1.1 * breath);
+                Shake.at(body(attacker, 0), 0.4);
+            }
             case TRANSFORM -> {
                 burst(body(attacker, 0.6), 0xFFFFFF, 1.3 * breath);
                 add(Bit.sprite(Ink.RING, body(attacker, 0.5), 10, random).color(0xFFD0F0, 1).size(girth(attacker), girth(attacker) * 3));
@@ -237,10 +255,10 @@ final class PsyAttack extends Attack {
             brush.color(0xFFFFFF, charging).sprite(Ink.FLASH, 0, eyes(), 0.35 * breath, time * 4);
         }
         switch (style) {
-            case PSYCHIC -> psychic(brush, time);
+            case PSYCHIC, TOPSY_TURVY -> psychic(brush, time);
             case EXTRASENSORY -> eye(brush, time);
             case FUTURE_SIGHT -> future(brush, time);
-            case MAGIC_ROOM, TRICK_ROOM -> room(brush, time);
+            case MAGIC_ROOM, TRICK_ROOM, WONDER_ROOM, GRAVITY -> room(brush, time);
             case PSYCHO_SHIFT -> shift(brush, time);
             case ROLE_PLAY -> copy(brush, time);
             case REFLECT_TYPE -> reflect(brush, time);
@@ -248,13 +266,14 @@ final class PsyAttack extends Attack {
             case PSYCH_UP -> psychUp(brush, time);
             case CONFUSION -> confusion(brush, time);
             case PSYWAVE -> psywave(brush, time);
-            case DISABLE -> disable(brush, time);
+            case DISABLE, HEAL_BLOCK -> disable(brush, time);
             case TRANSFORM -> transform(brush, time);
+            case IMPRISON -> imprison(brush, time);
         }
     }
 
     private int roomTint() {
-        return style == Style.TRICK_ROOM ? 0xB070FF : 0x80D0FF;
+        return style == Style.TRICK_ROOM ? 0xB070FF : style == Style.WONDER_ROOM ? 0xFFB050 : style == Style.GRAVITY ? 0x7050C8 : 0x80D0FF;
     }
 
     /** Échange Psy : quatre bulles sombres passent de lui à la cible. */
@@ -505,7 +524,8 @@ final class PsyAttack extends Attack {
 
     /** Entrave : un sceau de runes se resserre autour de la cible, puis une croix rouge. */
     private void disable(Brush brush, float time) {
-        waves(brush, time, PINK);
+        boolean heal = style == Style.HEAL_BLOCK;
+        waves(brush, time, heal ? 0x70E080 : PINK);
         double held = pulse(time, arrive(), 0.1, end(), 0.25);
         if (held <= 0) {
             return;
@@ -513,7 +533,16 @@ final class PsyAttack extends Attack {
         Vec3 middle = hit ? shown(target, 0.5, brush) : spot();
         double far = hit ? girth(target) : 0.5;
         double radius = far * (2.2 - 1.1 * ease((time - arrive()) / 0.35));
-        brush.bright().color(PINK, 0.7 * held).band(Ink.RUNE, middle.subtract(0, 0.15 * power, 0), radius, radius, 0.35 * power, 12, time * 3);
+        brush.bright().color(heal ? 0x70E080 : PINK, 0.7 * held).band(Ink.RUNE, middle.subtract(0, 0.15 * power, 0), radius, radius, 0.35 * power, 12, time * 3);
+        if (heal && hit) {
+            // La croix de soin, qui sera barrée
+            Vec3 back = brush.closer(middle, far * 1.0);
+            double arm = 0.36 * power * held;
+            brush.color(0x60E070, 0.9 * held).streak(Ink.BEAM, brush.slide(back, -arm, 0), brush.slide(back, arm, 0), 0.2 * power);
+            brush.streak(Ink.BEAM, brush.slide(back, 0, -arm), brush.slide(back, 0, arm), 0.2 * power);
+            brush.color(0xE8FFE8, held).streak(Ink.BEAM_CORE, brush.slide(back, -arm * 0.9, 0), brush.slide(back, arm * 0.9, 0), 0.06 * power);
+            brush.streak(Ink.BEAM_CORE, brush.slide(back, 0, -arm * 0.9), brush.slide(back, 0, arm * 0.9), 0.06 * power);
+        }
         double cross = pulse(time, arrive() + 0.3, 0.08, end(), 0.25);
         if (cross > 0 && hit) {
             // Deux traits droits, face à la caméra
@@ -524,6 +553,24 @@ final class PsyAttack extends Attack {
                 brush.color(0xFF3848, 0.95 * cross).streak(Ink.BEAM, brush.slide(front, -arm, s * arm), brush.slide(front, arm, -s * arm), 0.22 * power);
                 brush.color(0xFFE0E0, 0.9 * cross).streak(Ink.BEAM_CORE, brush.slide(front, -arm * 0.9, s * arm * 0.9), brush.slide(front, arm * 0.9, -s * arm * 0.9), 0.06 * power);
             }
+        }
+    }
+
+    /** Possessif : deux bandes de runes se resserrent sur lui, puis un cercle de runes court sur le sol jusqu'aux autres. */
+    private void imprison(Brush brush, float time) {
+        Vec3 middle = shown(attacker, 0.5, brush);
+        double far = girth(attacker);
+        double formed = pulse(time, 0.25, 0.4, end(), 0.3);
+        for (int k = -1; formed > 0 && k <= 1; k += 2) {
+            double radius = far * (1.9 - 0.5 * formed);
+            brush.bright().color(k > 0 ? VIOLET : PINK, 0.75 * formed).band(Ink.RUNE, middle.add(0, k * 0.25 * attacker.getBbHeight() - 0.15 * breath, 0), radius, radius, 0.3 * breath, 10, k * time * 2);
+        }
+        double spread = (time - arrive()) / 0.6;
+        if (spread > 0 && spread < 1) {
+            Vec3 feet = shown(attacker, 0, brush);
+            Vec3 ground = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)) + 0.05, feet.z);
+            double radius = far + 3.5 * ease(spread);
+            brush.bright().color(VIOLET, 0.7 * (1 - spread)).band(Ink.RUNE, ground, radius, radius, 0.28, 24, time);
         }
     }
 

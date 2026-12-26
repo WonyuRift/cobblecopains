@@ -25,7 +25,11 @@ final class VortexAttack extends Attack {
         /** Tornade : une petite tornade claire, pleine de plumes. */
         GUST,
         /** Fureur Ardente : une colonne de flammes sombres jaillit sous la cible. */
-        FIERY_WRATH
+        FIERY_WRATH,
+        /** Cyclone : une bourrasque claire tourne autour de la cible, la soulève et la repousse. */
+        WHIRLWIND,
+        /** Harcèlement : un essaim d'insectes tourne autour de la cible et la harcèle. */
+        INFESTATION
     }
 
     private final Style style;
@@ -47,8 +51,13 @@ final class VortexAttack extends Attack {
         this.water = style == Style.WHIRLPOOL;
         this.leaf = style == Style.LEAF_TORNADO;
         this.sand = style == Style.SAND_TOMB;
-        this.wind = style == Style.TWISTER || style == Style.HURRICANE || style == Style.GUST || sand;
-        this.look = water ? Look.WATER : leaf ? Look.GRASS : sand ? Look.SAND : wind ? Look.WIND : style == Style.FIERY_WRATH ? Look.GHOST : Look.FIRE;
+        this.wind = style == Style.TWISTER || style == Style.HURRICANE || breeze() || sand || style == Style.INFESTATION;
+        this.look = water ? Look.WATER : leaf ? Look.GRASS : sand ? Look.SAND : style == Style.INFESTATION ? Look.BUG : wind ? Look.WIND : style == Style.FIERY_WRATH ? Look.GHOST : Look.FIRE;
+    }
+
+    /** Tornade et Cyclone : un vent clair, léger. */
+    private boolean breeze() {
+        return style == Style.GUST || style == Style.WHIRLWIND;
     }
 
     /** Quand le feu se referme sur la cible. */
@@ -71,11 +80,11 @@ final class VortexAttack extends Attack {
 
     /** La couleur du vent : verte pour Ouragan, grise pour Vent Violent. */
     private int windTint() {
-        return sand ? 0xD0AC68 : style == Style.TWISTER ? 0x70E8C8 : style == Style.GUST ? 0x86B4D8 : 0x56668A;
+        return sand ? 0xD0AC68 : style == Style.INFESTATION ? 0x84B030 : style == Style.TWISTER ? 0x70E8C8 : breeze() ? 0x86B4D8 : 0x56668A;
     }
 
     private int windCore() {
-        return sand ? 0xE8CC90 : style == Style.TWISTER ? 0xE8FFF8 : style == Style.GUST ? 0xC8E0F0 : 0x8494B0;
+        return sand ? 0xE8CC90 : style == Style.INFESTATION ? 0xD8F0A0 : style == Style.TWISTER ? 0xE8FFF8 : breeze() ? 0xC8E0F0 : 0x8494B0;
     }
 
     @Override
@@ -85,6 +94,12 @@ final class VortexAttack extends Attack {
         }
         if (time > 0.25F && time < charge) {
             gather(look, mouth(), 1.1 * breath);
+        }
+        if (style == Style.WHIRLWIND && hit && time > start() && time < end()) {
+            // La bourrasque la soulève, la fait tourner et la repousse
+            double blown = pulse(time, start(), 0.3, end() - 0.3, 0.25);
+            Nudge.move(target, forward.scale(0.8 * power * blown).add(0, 0.45 * power * blown, 0));
+            Nudge.turn(target, 200 * blown * Math.sin((time - start()) * 6));
         }
         if (pillar && !lit && time > charge - 0.35F) {
             // Le sol rougit avant l'éruption
@@ -102,7 +117,7 @@ final class VortexAttack extends Attack {
                     add(puff(Look.WATER, at.add(0, 0.1, 0), random.nextInt(10, 16)).speed(new Vec3(0, 0.06, 0)).size(0.5 * power, 0.2 * power));
                     add(Bit.sprite(Ink.BUBBLE, at.add(0, 0.2, 0), 14, random).speed(new Vec3(0, 0.04, 0)).size(0.2 * power, 0.08));
                 } else if (wind) {
-                    add(smoke(Look.WIND, at.add(0, 0.1, 0), 10).color(windCore(), style == Style.GUST ? 0.3 : 0.6).size(0.3 * power, 0.7 * power));
+                    add(smoke(Look.WIND, at.add(0, 0.1, 0), 10).color(windCore(), breeze() ? 0.3 : 0.6).size(0.3 * power, 0.7 * power));
                     if (style == Style.TWISTER && random.nextInt(2) == 0) {
                         add(Bit.fire(Ink.DRAGON_FLAME, at, random.nextInt(10, 16), random).size(0.5 * power, 0.15 * power));
                     }
@@ -119,6 +134,9 @@ final class VortexAttack extends Attack {
         }
         if (!erupted) {
             erupted = true;
+            if (style == Style.HURRICANE && feet != null) {
+                Shake.at(feet, 1.2);
+            }
             if (pillar) {
                 impact(look, feet.add(0, 0.3, 0), 2);
                 dust(feet, radius() * 1.3, 14);
@@ -148,7 +166,7 @@ final class VortexAttack extends Attack {
         }
         Shake.at(feet, pillar ? 0.8 : 0.3);
         // Tornade : peu de nuages et bleutés, sinon ils font un mur blanc
-        boolean gust = style == Style.GUST;
+        boolean gust = breeze();
         for (int i = 0; i < (pillar ? 6 : gust ? 1 : 4); i++) {
             double angle = between(0, Math.PI * 2);
             double far = radius() * (pillar ? between(0.3, 1) : between(0.9, 1.15));
@@ -174,8 +192,8 @@ final class VortexAttack extends Attack {
         Vec3 top = feet.add(0, height(), 0);
         if (leaf || wind) {
             // Du vent clair, pas de fumée
-            if (style != Style.GUST || random.nextInt(3) == 0) {
-                add(smoke(Look.WIND, top.add(anywhere(-0.2).scale(radius() * 0.5)), 16).speed(new Vec3(0, 0.05, 0)).whirl(feet, 0.1).color(wind ? windCore() : 0xF0FFE8, style == Style.GUST ? 0.35 : 0.6).size(0.4 * power, 0.9 * power));
+            if (!breeze() || random.nextInt(3) == 0) {
+                add(smoke(Look.WIND, top.add(anywhere(-0.2).scale(radius() * 0.5)), 16).speed(new Vec3(0, 0.05, 0)).whirl(feet, 0.1).color(wind ? windCore() : 0xF0FFE8, breeze() ? 0.35 : 0.6).size(0.4 * power, 0.9 * power));
             }
             return;
         }
@@ -184,6 +202,15 @@ final class VortexAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (style == Style.HURRICANE && feet != null) {
+            // Grand spectacle : le ciel devient un ciel d'orage, et la tempête qui se referme souffle deux ondes
+            float since = time - start();
+            double boom = pulse(since, -0.02, 0.03, 0.3, 0.2);
+            dim(brush, 0x081420, 0.5 * pulse(time, 0.1, 0.5, end(), 0.5) * (1 - 0.4 * boom));
+            flash(brush, 0xE8F6FF, 0.25 * boom);
+            shockwave(brush, feet, since / 0.5, 4.4 * power, 0xF0FAFF);
+            shockwave(brush, feet, (since - 0.15) / 0.6, 5.4 * power, 0x9CD8FF);
+        }
         double grown = ease((time - 0.25) / (charge - 0.25)) * (1 - ease((time - charge) / 0.15));
         if (grown > 0) {
             Vec3 mouth = mouth();
@@ -229,7 +256,7 @@ final class VortexAttack extends Attack {
         // Le sable est opaque : de la lumière le rendrait blanc
         Ink core = water ? Ink.STREAM_CORE : sand ? Ink.BEAM_CORE : airy ? Ink.WIND : Ink.FIRE_CORE;
         Ink jacket = water ? Ink.STREAM : sand ? Ink.WIND : airy ? Ink.HALO : Ink.FIRE_STREAM;
-        if (style == Style.HURRICANE || style == Style.GUST || sand) {
+        if (style == Style.HURRICANE || breeze() || sand) {
             // Un vent gris ou du sable, opaque : la lumière ne s'additionne pas en blanc
             brush.litAt(feet.add(0, height() * 0.5, 0));
         }
@@ -246,7 +273,7 @@ final class VortexAttack extends Attack {
                 thick[i] = 0.2 * power * shown * (0.35 + 0.65 * Math.sin(Math.PI * i / steps)) * (style == Style.HURRICANE ? 0.6 : 1);
             }
             brush.color(leaf ? 0xF0FFE0 : wind ? windCore() : 0xFFFFFF, style == Style.HURRICANE ? 0.45 : airy ? 0.9 : 1).tube(core, path, thick, 6, 1.6, -time * 4);
-            if (style == Style.HURRICANE) {
+            if (style == Style.HURRICANE && feet != null) {
                 // Du vent gris, pas un mur blanc
                 brush.color(0x5A6A88, 0.35).tube(Ink.HALO, path, thick, 6, 2.2, -time * 7);
             }

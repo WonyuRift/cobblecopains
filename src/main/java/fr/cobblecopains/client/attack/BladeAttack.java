@@ -30,7 +30,29 @@ final class BladeAttack extends VolleyAttack {
         /** Coupe Psycho : une lame d'esprit rose, en croissant, file vers la cible. */
         PSYCHO_CUT(Look.MAGIC, 1, 0, 1.5, 0.02, 0.02),
         /** Éclats Glace : des éclats de glace pointus, lancés très vite. */
-        ICE_SHARD(Look.ICE, 4, 0.06F, 0.55, 0.02, 0.06);
+        ICE_SHARD(Look.ICE, 4, 0.06F, 0.55, 0.02, 0.06),
+        /** Dard-Venin : un seul dard violet, et le poison fait des bulles là où il pique. */
+        POISON_STING(Look.POISON, 1, 0, 0.7, 0.02, 0.04),
+        /** Tranch'Air : deux lames d'air, lancées l'une après l'autre. */
+        /** Dard Mortel : un grand dard vert, qui frappe fort. */
+        FELL_STINGER(Look.BUG, 1, 0, 0.9, 0.02, 0.04),
+        AIR_CUTTER(Look.WIND, 2, 0.13F, 1.6, 0.03, 0.03),
+        /** Coupe-Vent : il prend son élan un tour, puis trois grandes lames d'air partent. */
+        RAZOR_WIND(Look.WIND, 3, 0.1F, 2, 0.03, 0.03),
+        /** Picanon : des pointes blanches, tirées à la suite. */
+        SPIKE_CANNON(Look.NORMAL, 4, 0.1F, 0.6, 0.02, 0.04),
+        /** Stalagtite : des pics de glace, tirés à la suite. */
+        ICICLE_SPEAR(Look.ICE, 4, 0.1F, 0.6, 0.02, 0.05),
+        /** Double Dard : deux aiguilles vertes. */
+        TWINEEDLE(Look.BUG, 2, 0.12F, 0.7, 0.02, 0.04),
+        /** Lancécrou : deux engrenages d'acier qui tournent. */
+        GEAR_GRIND(Look.STEEL, 2, 0.16F, 0.8, 0.02, 0.05),
+        /** Draco Flèches : deux flèches de dragon. */
+        DRAGON_DARTS(Look.DRAGON, 2, 0.14F, 0.7, 0.02, 0.04),
+        /** Multi-Pointes : une volée de pointes empoisonnées. */
+        BARB_BARRAGE(Look.POISON, 3, 0.12F, 0.7, 0.02, 0.04),
+        /** Rafale Écailles : une rafale d'écailles de dragon. */
+        SCALE_SHOT(Look.DRAGON, 4, 0.1F, 0.7, 0.02, 0.04);
 
         private final Look look;
         private final int shots;
@@ -58,7 +80,7 @@ final class BladeAttack extends VolleyAttack {
     }
 
     private boolean wind() {
-        return style == Style.AIR_SLASH;
+        return style == Style.AIR_SLASH || style == Style.AIR_CUTTER || style == Style.RAZOR_WIND;
     }
 
     private int tint(int index) {
@@ -75,6 +97,17 @@ final class BladeAttack extends VolleyAttack {
             case AQUA_CUTTER -> 0x70D0FF;
             case PSYCHO_CUT -> 0xFF70C8;
             case ICE_SHARD -> 0x90DCFF;
+            case POISON_STING -> 0xA050E0;
+            case FELL_STINGER -> 0x98D040;
+            case AIR_CUTTER -> 0xC8F0FF;
+            case RAZOR_WIND -> 0xE0F4FF;
+            case SPIKE_CANNON -> 0xFFF4E0;
+            case ICICLE_SPEAR -> 0x90DCFF;
+            case TWINEEDLE -> 0xE0FFB0;
+            case GEAR_GRIND -> 0xC8D0E0;
+            case DRAGON_DARTS -> 0xB088FF;
+            case BARB_BARRAGE -> 0xC890F0;
+            case SCALE_SHOT -> 0xC0A0FF;
         };
     }
 
@@ -93,7 +126,7 @@ final class BladeAttack extends VolleyAttack {
             for (int i = 0; i < 2; i++) {
                 double angle = time * 8 + i * Math.PI;
                 Vec3 spot = feet.add(Math.cos(angle) * far, between(0.1, 0.9) * attacker.getBbHeight(), Math.sin(angle) * far);
-                Bit bit = wind() ? smoke(style.look, spot, 10).size(0.2 * breath, 0.45 * breath) : style == Style.PIN_MISSILE || style == Style.WATER_SHURIKEN || style == Style.SPIRIT_SHACKLE || style == Style.AQUA_CUTTER || style == Style.PSYCHO_CUT || style == Style.ICE_SHARD ? Bit.sprite(Ink.SPARK, spot, 12, random).color(tint(0), 1).size(0.3 * breath, 0.08) : piece(spot, 16, random.nextInt(5)).size(0.36 * breath, 0.3 * breath);
+                Bit bit = wind() ? smoke(style.look, spot, 10).size(0.2 * breath, 0.45 * breath) : style == Style.PIN_MISSILE || style == Style.POISON_STING || style == Style.FELL_STINGER || style == Style.WATER_SHURIKEN || style == Style.SPIRIT_SHACKLE || style == Style.AQUA_CUTTER || style == Style.PSYCHO_CUT || style == Style.ICE_SHARD ? Bit.sprite(Ink.SPARK, spot, 12, random).color(tint(0), 1).size(0.3 * breath, 0.08) : piece(spot, 16, random.nextInt(5)).size(0.36 * breath, 0.3 * breath);
                 add(bit.speed(new Vec3(0, 0.03, 0)).whirl(feet, 0.4));
             }
         }
@@ -105,10 +138,15 @@ final class BladeAttack extends VolleyAttack {
         Vec3 from = wind() || style == Style.WATER_SHURIKEN || style == Style.SPIRIT_SHACKLE || style == Style.SNIPE_SHOT || style == Style.AQUA_CUTTER || style == Style.PSYCHO_CUT ? body(attacker, 0.6).add(forward.scale(attacker.getBbWidth() * 0.5))
                 : body(attacker, between(0.5, 1.1)).add(side.scale(between(-0.6, 0.6) * attacker.getBbWidth()));
         double arch = switch (style) {
-            case AIR_SLASH -> 0.02;
+            case AIR_SLASH, AIR_CUTTER, RAZOR_WIND -> 0.02;
+            case POISON_STING, FELL_STINGER -> 0.03;
             case RAZOR_LEAF -> between(0, 0.1);
             case LEAFAGE -> between(0.25, 0.4);
-            case PIN_MISSILE, ICE_SHARD -> between(0, 0.05);
+            case PIN_MISSILE, ICE_SHARD, SPIKE_CANNON, ICICLE_SPEAR, TWINEEDLE -> between(0, 0.05);
+            case GEAR_GRIND -> 0.03;
+            case DRAGON_DARTS -> 0.02;
+            case BARB_BARRAGE -> 0.02;
+            case SCALE_SHOT -> 0.02;
             case WATER_SHURIKEN -> 0.03;
             case SPIRIT_SHACKLE -> 0.04;
             case SNIPE_SHOT -> 0;
@@ -148,6 +186,17 @@ final class BladeAttack extends VolleyAttack {
             // La lame tranche, une lueur rose
             add(Bit.sprite(Ink.SLASH, shot.to, 7, random).turn(-0.4).color(0xFFD8F0, 1).size(1.4 * power, 2.4 * power));
             burst(shot.to, 0xFF70C8, (hit ? 1 : 0.6) * power);
+        }
+        if (style == Style.FELL_STINGER && hit) {
+            // Le dard s'enfonce : un éclat vert et une secousse
+            burst(shot.to, 0xC8F070, 1.3 * power);
+            Shake.at(shot.to, 0.6);
+        }
+        if (style == Style.POISON_STING) {
+            // Le poison fait des bulles là où le dard a piqué
+            for (int i = 0; i < 8; i++) {
+                add(Bit.sprite(Ink.BUBBLE, shot.to.add(anywhere(-1).scale(0.3 * power)), random.nextInt(12, 22), random).speed(anywhere(-0.3).scale(0.03).add(0, 0.02, 0)).color(0xD0A0FF, 1).size(0.14 * power, 0.26 * power));
+            }
         }
         if (style == Style.SPIRIT_SHACKLE && hit) {
             // La flèche cloue son ombre au sol
@@ -204,13 +253,14 @@ final class BladeAttack extends VolleyAttack {
             case RAZOR_LEAF, LEAFAGE -> leaf(brush.litAt(at).color(0xFFFFFF, 1), Ink.LEAF, at, size, turn);
             case MAGICAL_LEAF -> leaf(brush.bright().color(tint, 1), Ink.MAGIC_LEAF, at, size, turn);
             case SWIFT -> brush.bright().color(0xFFFFFF, 1).sprite(Ink.STAR, 0, at, size, time * 16 + shot.index);
-            case PIN_MISSILE -> {
-                // Une aiguille, la pointe en avant
-                Vec3 back = at.subtract(way.scale(size * 1.3));
-                brush.bright().color(0xF4FFE0, 1).tube(Ink.BEAM_CORE, new Vec3[]{back, at}, new double[]{0.06 * power, 0.01}, 6, 0.6, 0);
+            case PIN_MISSILE, POISON_STING, FELL_STINGER, SPIKE_CANNON, TWINEEDLE, DRAGON_DARTS, BARB_BARRAGE, SCALE_SHOT -> {
+                // Une aiguille, la pointe en avant ; le Dard Mortel est plus long et plus épais
+                double big = style == Style.FELL_STINGER ? 1.8 : 1;
+                Vec3 back = at.subtract(way.scale(size * 1.3 * big));
+                brush.bright().color(style == Style.POISON_STING ? 0xE8D0FF : 0xF4FFE0, 1).tube(Ink.BEAM_CORE, new Vec3[]{back, at}, new double[]{0.06 * power * big, 0.01}, 6, 0.6, 0);
                 brush.color(tint, 0.6).sprite(Ink.GLOW, 0, at, size * 0.9, 0);
             }
-            case ICE_SHARD -> {
+            case ICE_SHARD, ICICLE_SPEAR -> {
                 // Un éclat plein, pointu des deux bouts
                 Vec3 back = at.subtract(way.scale(size * 1.7));
                 brush.bright().color(0xA8E4FF, 1).tube(Ink.BEAM_CORE, new Vec3[]{back, at.subtract(way.scale(size * 0.55)), at}, new double[]{0, 0.17 * power, 0}, 5, 0.6, 0);
@@ -229,6 +279,12 @@ final class BladeAttack extends VolleyAttack {
                 brush.bright().color(0xD8C0FF, 1).tube(Ink.BEAM_CORE, new Vec3[]{back, at}, new double[]{0.05 * power, 0.015}, 6, 0.6, 0);
                 brush.color(0x9060E0, 0.9).crossed(Ink.SLASH, 0, back, back.add(way.scale(size * 0.6)), 0.3 * power, 0);
                 brush.color(tint, 0.6).sprite(Ink.GLOW, 0, at, size * 0.8, 0);
+            }
+            case GEAR_GRIND -> {
+                // Un engrenage : une roue pleine, ses dents tournent
+                brush.litAt(at).color(0xD8DEE8, 1).sprite(Ink.FLASH, 0, at, size * 1.4, time * 30 + shot.index);
+                brush.color(0x8890A8, 1).sprite(Ink.FLASH, 0, at, size * 1.1, time * 30 + 0.39F);
+                brush.color(Look.STEEL.glow, 0.4).sprite(Ink.GLOW, 0, at, size * 1.8, 0);
             }
             case WATER_SHURIKEN -> {
                 brush.bright().color(0xE8F8FF, 1).sprite(Ink.FLASH, 0, at, size * 1.3, time * 40 + shot.index);
@@ -251,7 +307,7 @@ final class BladeAttack extends VolleyAttack {
                 brush.color(0xFFF0FA, 1).cut(Ink.BEAM_CORE, at.add(way.scale(0.08 * power)), size * 0.95, roll, 0, 1, 0.12 * power, -time * 6);
                 return;
             }
-            case AIR_SLASH -> {
+            case AIR_SLASH, AIR_CUTTER, RAZOR_WIND -> {
                 double roll = brush.rollOf(way) + (shot.index - 1) * 0.35;
                 brush.bright().color(tint, 0.8).cut(Ink.HALO, at, size * 1.1, roll, 0, 1, 0.8 * power, time * 3);
                 brush.color(0xE6FAFF, 1).cut(Ink.BEAM, at, size, roll, 0, 1, 0.4 * power, -time * 6);

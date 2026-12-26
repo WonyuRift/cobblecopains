@@ -2,28 +2,38 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Protection et Mur Lumière : des carreaux de lumière s'assemblent en un grand mur devant l'attaquant. */
+/** Protection, Mur Lumière et Garde Large : des carreaux de lumière s'assemblent en un grand mur devant l'attaquant. */
 final class ScreenAttack extends Attack {
     private static final float HOLD = 1.05F;
-    private static final int COLUMNS = 7;
     private static final int ROWS = 4;
 
     enum Style {
-        REFLECT(0x78B4FF, 0xE4F2FF, Ink.PANE),
-        LIGHT_SCREEN(0xFFD45A, 0xFFF8D8, Ink.PANE),
+        REFLECT(0x78B4FF, 0xE4F2FF, Ink.PANE, 7, 1),
+        LIGHT_SCREEN(0xFFD45A, 0xFFF8D8, Ink.PANE, 7, 1),
         /** Prévention : un mur d'écailles qui se monte en un éclair. */
-        QUICK_GUARD(0xFFB45A, 0xFFF0D0, Ink.HEX),
+        QUICK_GUARD(0xFFB45A, 0xFFF0D0, Ink.HEX, 7, 1),
         /** Bouclier : un mur de carreaux bleu-vert, dur comme du verre. */
-        BARRIER(0x70E0D8, 0xE0FFFA, Ink.HEX);
+        BARRIER(0x70E0D8, 0xE0FFFA, Ink.HEX, 7, 1),
+        /** Garde Large : un mur bien plus large, qui couvre aussi ses alliés. */
+        WIDE_GUARD(0xE89A50, 0xFFEAC8, Ink.HEX, 13, 1.5),
+        /** Reflet Magik : un miroir violet qui renvoie les attaques. */
+        MAGIC_COAT(0xC8A0FF, 0xF0E4FF, Ink.PANE, 7, 1),
+        /** Voile Aurore : un grand voile vert et bleu, comme une aurore. */
+        AURORA_VEIL(0x80F0D8, 0xE8FFF8, Ink.PANE, 11, 1.3);
 
         private final int tint;
         private final int shine;
         private final Ink tile;
+        /** Le nombre de colonnes de carreaux, et à quelle distance de lui est le mur. */
+        private final int columns;
+        private final double spread;
 
-        Style(int tint, int shine, Ink tile) {
+        Style(int tint, int shine, Ink tile, int columns, double spread) {
             this.tint = tint;
             this.shine = shine;
             this.tile = tile;
+            this.columns = columns;
+            this.spread = spread;
         }
     }
 
@@ -37,8 +47,9 @@ final class ScreenAttack extends Attack {
     ScreenAttack(Setup setup, Style style) {
         super(setup);
         this.style = style;
-        this.radius = girth(attacker) * 1.1 + 0.5;
-        this.tile = Math.max(0.27 * radius, (attacker.getBbHeight() + 0.5) / ROWS);
+        double near = girth(attacker) * 1.1 + 0.5;
+        this.radius = near * style.spread;
+        this.tile = Math.max(0.27 * near, (attacker.getBbHeight() + 0.5) / ROWS);
     }
 
     private float ready() {
@@ -52,7 +63,7 @@ final class ScreenAttack extends Attack {
 
     /** Vers où regarde une colonne de carreaux. */
     private Vec3 way(int column) {
-        return forward.yRot((float) ((column - (COLUMNS - 1) / 2.0) * tile / radius));
+        return forward.yRot((float) ((column - (style.columns - 1) / 2.0) * tile / radius));
     }
 
     private Vec3 place(int column, int row) {
@@ -74,12 +85,12 @@ final class ScreenAttack extends Attack {
         }
         if (style == Style.LIGHT_SCREEN && shut && !broken) {
             // De la lumière monte le long du mur
-            Vec3 foot = place(random.nextInt(COLUMNS), 0);
+            Vec3 foot = place(random.nextInt(style.columns), 0);
             add(Bit.sprite(Ink.SPARK, foot, 16, random).speed(new Vec3(0, 0.09 * breath, 0)).color(style.shine, 1).size(0.34 * breath, 0.1));
         }
         if (!broken && time >= end() - 0.2F) {
             broken = true;
-            for (int column = 0; column < COLUMNS; column++) {
+            for (int column = 0; column < style.columns; column++) {
                 for (int row = 0; row < ROWS; row++) {
                     add(Bit.sprite(Ink.SPARK, place(column, row), random.nextInt(8, 16), random).speed(way(column).scale(0.04).add(0, 0.03, 0)).color(style.tint, 1).size(0.36 * breath, 0.08));
                 }
@@ -90,11 +101,11 @@ final class ScreenAttack extends Attack {
     @Override
     protected void draw(Brush brush, float time) {
         double gone = ease((end() - time) / 0.22);
-        double sweep = (time - ready()) / 0.5 * (COLUMNS + ROWS + 2) - 1;
-        for (int column = 0; column < COLUMNS; column++) {
+        double sweep = (time - ready()) / 0.5 * (style.columns + ROWS + 2) - 1;
+        for (int column = 0; column < style.columns; column++) {
             for (int row = 0; row < ROWS; row++) {
                 // Le mur se monte à partir du milieu, en bas
-                double order = Math.abs(column - (COLUMNS - 1) / 2.0) + row;
+                double order = Math.abs(column - (style.columns - 1) / 2.0) + row;
                 double grown = ease((time - charge * 0.55 - order * 0.07) / 0.22);
                 if (grown <= 0) {
                     continue;

@@ -70,6 +70,12 @@ final class Brush {
     }
 
     /** Brille dans le noir. */
+    /** La droite de la caméra, à plat : pour dresser une chose face à elle. */
+    Vec3 facing() {
+        Vec3 flat = new Vec3(right.x, 0, right.z);
+        return flat.lengthSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : flat.normalize();
+    }
+
     Brush bright() {
         light = LightTexture.FULL_BRIGHT;
         return this;

@@ -15,6 +15,10 @@ final class SpellAttack extends Attack {
         CONFUSE_RAY(1.1F),
         /** Regard Noir : ses yeux rougeoient, un œil s'ouvre au-dessus de la cible, des anneaux sombres l'enchaînent. */
         MEAN_LOOK(1F),
+        /** Regard Médusant : des yeux jaunes qui paralysent la cible. */
+        GLARE(1F),
+        /** Maléfice Sylvain : des yeux verts, et des runes de lierre l'entourent. */
+        FORESTS_CURSE(1F),
         /** Cauchemar : un nuage noir plein de visages flotte au-dessus de la cible. */
         NIGHTMARE(1.2F),
         /** Lien du Destin : des flammes violettes l'entourent, son esprit sort de lui puis revient. */
@@ -79,6 +83,8 @@ final class SpellAttack extends Attack {
                 burst(spot(), switch (style) {
                     case CONFUSE_RAY -> 0xFFC860;
                     case MEAN_LOOK -> RED;
+                    case GLARE -> 0xFFE040;
+                    case FORESTS_CURSE -> 0x80E050;
                     case NIGHTMARE -> 0x6A40B0;
                     default -> VIOLET;
                 }, power);
@@ -100,6 +106,13 @@ final class SpellAttack extends Attack {
             }
             case CONFUSE_RAY -> Nudge.tilt(target, side, 9 * Math.sin(since * 7) * Math.min(1, since * 4));
             case MEAN_LOOK -> shiver(0.015);
+            case FORESTS_CURSE -> shiver(0.015);
+            case GLARE -> {
+                shiver(0.02);
+                if (random.nextInt(2) == 0) {
+                    add(Bit.sprite(Ink.SPARK, body(target, between(0.2, 1)).add(anywhere(-1).scale(girth(target) * 0.7)), 7, random).speed(anywhere(-1).scale(0.05)).color(Zap.YELLOW, 1).size(0.28 * power, 0.05));
+                }
+            }
             case NIGHTMARE -> {
                 // Elle se tord dans son sommeil
                 shiver(0.03);
@@ -121,7 +134,7 @@ final class SpellAttack extends Attack {
         switch (style) {
             case HYPNOSIS -> hypnosis(brush, time);
             case CONFUSE_RAY -> confuse(brush, time);
-            case MEAN_LOOK -> meanLook(brush, time);
+            case MEAN_LOOK, GLARE, FORESTS_CURSE -> meanLook(brush, time);
             case NIGHTMARE -> nightmare(brush, time);
             case DESTINY_BOND -> bond(brush, time);
             case PERISH_SONG -> song(brush, time);
@@ -230,15 +243,18 @@ final class SpellAttack extends Attack {
 
     /** Regard Noir : un œil rouge s'ouvre au-dessus de la cible, des anneaux de signes la serrent. */
     private void meanLook(Brush brush, float time) {
-        glare(brush, time, RED, pulse(time, 0.25, 0.2, arrive() + 0.3, 0.2));
-        wisp(brush, time, RED);
+        boolean yellow = style == Style.GLARE;
+        boolean green = style == Style.FORESTS_CURSE;
+        int eyes = yellow ? 0xFFD830 : green ? 0x70D040 : RED;
+        glare(brush, time, eyes, pulse(time, 0.25, 0.2, arrive() + 0.3, 0.2));
+        wisp(brush, time, eyes);
         double open = pulse(time, arrive() - 0.1, 0.2, end(), 0.25);
         if (open <= 0) {
             return;
         }
         Vec3 over = brush.closer(hit ? body(target, 1).add(0, 0.5 * power, 0) : spot().add(0, 1, 0), 0.3);
-        brush.bright().color(0xA01020, 0.5 * open).sprite(Ink.GLOW, 0, over, 1.6 * power, 0);
-        brush.color(0xFF5060, open).sprite(Ink.EYE, 0, over, 0.9 * power * open, 0);
+        brush.bright().color(yellow ? 0x806010 : green ? 0x2E5A18 : 0xA01020, 0.5 * open).sprite(Ink.GLOW, 0, over, 1.6 * power, 0);
+        brush.color(yellow ? 0xFFE860 : green ? 0xA8F070 : 0xFF5060, open).sprite(Ink.EYE, 0, over, 0.9 * power * open, 0);
         if (!hit) {
             return;
         }
@@ -246,7 +262,7 @@ final class SpellAttack extends Attack {
         double far = girth(target) * (1.3 - 0.35 * ease((time - arrive()) / 0.3));
         for (int i = 0; i < 2; i++) {
             double level = target.getBbHeight() * (0.3 + 0.35 * i);
-            brush.color(0x8048C0, 0.85 * open).band(Ink.RUNE, feet.add(0, level, 0), far, far, 0.25 * power, 10, time * (i == 0 ? 1.5 : -1.5));
+            brush.color(yellow ? 0xE8C020 : green ? 0x58B030 : 0x8048C0, 0.85 * open).band(Ink.RUNE, feet.add(0, level, 0), far, far, 0.25 * power, 10, time * (i == 0 ? 1.5 : -1.5));
         }
     }
 

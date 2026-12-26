@@ -15,7 +15,9 @@ final class SightAttack extends Attack {
         /** Œil Miracle : comme Clairvoyance, en rose. */
         MIRACLE_EYE,
         /** Lire-Esprit : il lit les gestes de la cible, une mire se pose sur elle. */
-        MIND_READER
+        MIND_READER,
+        /** Verrouillage : un fin rayon rouge part de ses yeux, une mire rouge tourne puis se fixe sur la cible. */
+        LOCK_ON
     }
 
     private final Style style;
@@ -37,7 +39,7 @@ final class SightAttack extends Attack {
     }
 
     private int tint() {
-        return style == Style.MIRACLE_EYE ? 0xFF80D0 : style == Style.MIND_READER ? 0x50E8C0 : TINT;
+        return style == Style.MIRACLE_EYE ? 0xFF80D0 : style == Style.MIND_READER ? 0x50E8C0 : style == Style.LOCK_ON ? 0xFF4040 : TINT;
     }
 
     /** L'œil de Clairvoyance, au-dessus de sa tête. */
@@ -104,6 +106,10 @@ final class SightAttack extends Attack {
                 lock(brush, time);
             }
             case ODOR_SLEUTH -> sleuth(brush, time);
+            case LOCK_ON -> {
+                laser(brush, time);
+                lock(brush, time);
+            }
         }
     }
 
@@ -174,7 +180,27 @@ final class SightAttack extends Attack {
             double angle = Math.PI / 2 * i;
             Vec3 out = brush.slide(middle, Math.cos(angle) * size, Math.sin(angle) * size);
             Vec3 in = brush.slide(middle, Math.cos(angle) * size * 0.55, Math.sin(angle) * size * 0.55);
-            brush.bright().color(0x30D8A8, 1).tube(Ink.BEAM_CORE, new Vec3[]{out, in}, new double[]{0.05 * power * shown, 0.05 * power * shown}, 6, 1, 0);
+            brush.bright().color(style == Style.LOCK_ON ? 0xFF3030 : 0x30D8A8, 1).tube(Ink.BEAM_CORE, new Vec3[]{out, in}, new double[]{0.05 * power * shown, 0.05 * power * shown}, 6, 1, 0);
+        }
+    }
+
+    /** Verrouillage : le rayon de visée, puis un cercle qui tourne et se resserre autour de la mire. */
+    private void laser(Brush brush, float time) {
+        Vec3 eyes = mouth().add(0, 0.1 * breath, 0);
+        Vec3 spot = hit ? shown(target, 0.5, brush) : aim();
+        double beam = pulse(time, 0.35, 0.15, arrival() + 0.3, 0.2);
+        if (beam > 0) {
+            double flick = 0.7 + 0.3 * Math.sin(time * 40);
+            brush.bright().color(0xFF3030, 0.8 * beam * flick).streak(Ink.BEAM, eyes, spot, 0.07 * breath);
+            brush.color(0xFFE0E0, beam).streak(Ink.BEAM_CORE, eyes, spot, 0.02 * breath);
+            brush.color(0xFF4040, 0.8 * beam).sprite(Ink.GLOW, 0, eyes, 0.5 * breath, 0);
+        }
+        double ring = hit ? pulse(time, arrival(), 0.15, end(), 0.2) : 0;
+        if (ring > 0) {
+            Vec3 middle = brush.closer(spot, girth(target) + 0.2);
+            double size = girth(target) * (3.6 - 1.6 * ease((time - arrival()) / 0.4));
+            brush.bright().color(0xFF4040, 0.85 * ring).sprite(Ink.RING, 0, middle, size, (float) (time * 4 * (1 - ease((time - arrival()) / 0.5))));
+            brush.color(0xFF2020, 0.3 * ring).sprite(Ink.GLOW, 0, middle, size * 0.8, 0);
         }
     }
 

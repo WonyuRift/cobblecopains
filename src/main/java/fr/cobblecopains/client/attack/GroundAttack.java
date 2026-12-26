@@ -8,7 +8,7 @@ import org.joml.Quaternionf;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Telluriforce, Lame Pangéenne et Abîme : c'est le sol lui-même qui frappe la cible. */
+/** Telluriforce, Lame Pangéenne, Abîme et Lame de Roc : c'est le sol lui-même qui frappe la cible. */
 final class GroundAttack extends Attack {
     private static final float SHOW = 1.1F;
     /** Le nombre de lames sur le chemin, puis autour de la cible. */
@@ -23,7 +23,9 @@ final class GroundAttack extends Attack {
         /** Lame Pangéenne : des lames de pierre sortent du sol jusqu'à la cible. */
         PRECIPICE_BLADES,
         /** Abîme : la terre s'ouvre, et la cible tombe dedans. */
-        FISSURE
+        FISSURE,
+        /** Lame de Roc : des pierres pointues jaillissent du sol tout autour de la cible et se referment sur elle. */
+        STONE_EDGE
     }
 
     /** Un bloc au bord de la faille. {@code along} : sa distance le long de la faille, {@code out} : de quel côté il est. */
@@ -44,6 +46,8 @@ final class GroundAttack extends Attack {
     private int cracks;
     /** Abîme : les fissures qui partent de la faille. */
     private List<Vec3[]> branches = List.of();
+    /** Lame Pangéenne, grand spectacle : les fissures de lave autour de la cible. */
+    private List<Vec3[]> lava = List.of();
 
     GroundAttack(Setup setup, Style style) {
         super(setup);
@@ -55,7 +59,7 @@ final class GroundAttack extends Attack {
         this.way = flat.lengthSqr() < 1.0E-4 ? forward : flat.normalize();
         if (style == Style.FISSURE && lead) {
             findCells();
-        } else if (style == Style.PRECIPICE_BLADES) {
+        } else if (style == Style.PRECIPICE_BLADES || style == Style.STONE_EDGE) {
             findBlades();
         }
     }
@@ -99,20 +103,24 @@ final class GroundAttack extends Attack {
     }
 
     private void findBlades() {
-        for (int i = 0; lead && i < ROW; i++) {
+        for (int i = 0; lead && style == Style.PRECIPICE_BLADES && i < ROW; i++) {
             double part = (i + 0.5) / (ROW + 0.5);
             Vec3 foot = path(length * part).add(side.scale((i % 2 == 0 ? 0.35 : -0.35) * power));
             Vec3 lean = way.scale(0.45).add(side.scale(i % 2 == 0 ? 0.2 : -0.2)).add(0, 1, 0);
             blades.add(new Blade(new Vec3(foot.x, groundBelow(level, foot.add(0, 2, 0)), foot.z), lean.normalize().scale((0.9 + 0.5 * part) * power), 0.2 * power, (float) (charge + travel * part)));
         }
         double far = (hit ? girth(target) : 0.4) * 0.75 + 0.15 * power;
-        for (int i = 0; i < CROWN; i++) {
-            // Une couronne de lames autour de la cible, penchées vers elle
-            double angle = Math.PI * 2 * i / CROWN + 0.3;
+        boolean edge = style == Style.STONE_EDGE;
+        int count = edge ? 10 : CROWN;
+        for (int i = 0; i < count; i++) {
+            // Une couronne de lames autour de la cible, penchées vers elle. Lame de Roc : deux rangs, celui de dehors plus bas
+            double angle = Math.PI * 2 * i / count + 0.3;
+            boolean outer = edge && i % 2 == 1;
             Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
-            Vec3 foot = to.add(out.scale(far));
-            double tall = (0.8 + 0.35 * (i % 3)) * power + target.getBbHeight() * 0.55;
-            blades.add(new Blade(new Vec3(foot.x, groundBelow(level, foot.add(0, 2, 0)), foot.z), out.scale(-0.25).add(0, 1, 0).normalize().scale(tall), 0.26 * power, arrive() + 0.03F * i));
+            Vec3 foot = to.add(out.scale(far * (outer ? 1.6 : 1)));
+            double tall = (0.8 + 0.35 * (i % 3)) * power * (outer ? 0.7 : 1) + target.getBbHeight() * 0.55;
+            Vec3 lean = out.scale(edge ? (outer ? -0.35 : -0.45) : -0.25).add(0, 1, 0).normalize();
+            blades.add(new Blade(new Vec3(foot.x, groundBelow(level, foot.add(0, 2, 0)), foot.z), lean.scale(tall), (edge ? 0.3 : 0.26) * power, arrive() + (edge ? 0.025F * i + (outer ? 0.08F : 0) : 0.03F * i)));
         }
     }
 
@@ -127,7 +135,7 @@ final class GroundAttack extends Attack {
             stomped = true;
             Shake.at(feet, 1.2);
             dust(feet, girth(attacker), 14);
-            add(new Mark(level, Ink.CRACK, style == Style.FISSURE ? null : Ink.SCORCH_GLOW, feet, girth(attacker) + 0.8 * power, 5, 90));
+            add(new Mark(level, Ink.CRACK, style == Style.FISSURE || style == Style.STONE_EDGE ? null : Ink.SCORCH_GLOW, feet, girth(attacker) + 0.8 * power, 5, 90));
         }
         if (lead && time > charge && time < arrive()) {
             Vec3 front = path(length * (time - charge) / travel);
@@ -143,6 +151,11 @@ final class GroundAttack extends Attack {
         if (!reached && time >= arrive()) {
             reached = true;
             land();
+            if (style == Style.PRECIPICE_BLADES) {
+                lava = cracks(to, 10, 2.6 * power);
+                Shake.at(to, 1.6);
+                debris(to, 16, 0.35 * power);
+            }
         }
         double since = time - arrive();
         if (since <= 0 || time >= end()) {
@@ -197,7 +210,10 @@ final class GroundAttack extends Attack {
             }
             return;
         }
-        add(new Mark(level, Ink.CRACK, Ink.SCORCH_GLOW, to, (hit ? target.getBbWidth() * 0.6 : 0.3) + 1.1 * power, 4, 90));
+        add(new Mark(level, Ink.CRACK, style == Style.STONE_EDGE ? null : Ink.SCORCH_GLOW, to, (hit ? target.getBbWidth() * 0.6 : 0.3) + 1.1 * power, 4, 90));
+        if (style == Style.STONE_EDGE && lead) {
+            debris(to, 14, 0.3 * power);
+        }
         if (hit) {
             impact(style == Style.EARTH_POWER ? Look.FIRE : Look.ROCK, body(target, 0.35), 1.9);
         }
@@ -214,9 +230,19 @@ final class GroundAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (style == Style.PRECIPICE_BLADES) {
+            // Grand spectacle : le monde rougeoie, et la lave fend le sol autour de la cible
+            float since = time - arrive();
+            double boom = pulse(since, -0.02, 0.03, 0.3, 0.2);
+            dim(brush, 0x200800, 0.45 * pulse(time, 0.1, 0.5, end(), 0.5) * (1 - 0.4 * boom));
+            flash(brush, 0xFFE0B0, 0.25 * boom);
+            shockwave(brush, to, since / 0.5, 4.4 * power, 0xFFE0B0);
+            shockwave(brush, to, (since - 0.12) / 0.6, 5.2 * power, 0xFF6A20);
+            glowCracks(brush, lava, since / 0.25, pulse(since, 0, 0.05, SHOW - 0.1F, 0.4), 0xFF6A20, 0.22 * power);
+        }
         switch (style) {
             case EARTH_POWER -> geyser(brush, time);
-            case PRECIPICE_BLADES -> blades.forEach(blade -> blade(brush, blade, time));
+            case PRECIPICE_BLADES, STONE_EDGE -> blades.forEach(blade -> blade(brush, blade, time));
             case FISSURE -> rift(brush, time);
         }
     }
@@ -255,7 +281,16 @@ final class GroundAttack extends Attack {
         Vec3 low = blade.foot.subtract(blade.way.scale(0.1));
         Vec3 bend = blade.foot.lerp(tip, 0.55);
         double wide = blade.wide * (0.6 + 0.4 * up);
-        brush.litAt(blade.foot.add(0, 0.8, 0)).color(0xB88458, 1).tube(Ink.KNUCKLE, new Vec3[]{low, bend, tip}, new double[]{wide, wide * 0.7, 0}, 5, 0.5, 0);
+        boolean edge = style == Style.STONE_EDGE;
+        brush.litAt(blade.foot.add(0, 0.8, 0)).color(edge ? 0xB4AEA4 : 0xB88458, 1).tube(Ink.KNUCKLE, new Vec3[]{low, bend, tip}, new double[]{wide, wide * 0.7, 0}, edge ? 4 : 5, 0.5, 0);
+        if (edge) {
+            // Une arête pâle brille sur la pointe quand elle sort
+            double shine = pulse(time, blade.when, 0.05, blade.when + 0.12, 0.2);
+            if (shine > 0) {
+                brush.bright().color(0xFFF4DC, 0.7 * shine).sprite(Ink.FLASH, 0, tip, wide * 3, time * 4);
+            }
+            return;
+        }
         // Une veine rouge brille au pied
         brush.bright().color(0xFF5A28, 0.55 * up).sprite(Ink.GLOW, 0, blade.foot.add(0, 0.15, 0), wide * 5, 0);
     }

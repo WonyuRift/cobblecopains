@@ -11,6 +11,8 @@ final class BoltAttack extends Attack {
     enum Style {
         /** Éclair : un petit éclair part de ses joues. */
         THUNDER_SHOCK(1, 0.35F, 0.12, 1.1),
+        /** Onde de Choc : deux éclairs qui ne ratent jamais. */
+        SHOCK_WAVE(2, 0.4F, 0.14, 1.2),
         /** Tonnerre : trois éclairs à la fois, plus gros et plus longs. */
         THUNDERBOLT(3, 0.5F, 0.2, 1.6),
         /** Coup d'Jus : des éclairs partent dans tous les sens autour de lui. */

@@ -1,0 +1,11 @@
+{
+  "timeline": [
+    { "type": "add_holds", "holds": ["effects"] },
+    { "type": "cobblecopains:attack", "attack": "bulk_up", "charge": 1.1, "travel": 0 },
+    { "type": "animation", "animation": ["victorydance", "status", "cry"], "delay": 1.1 },
+    { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.swordsdance.actor');"] },
+    { "type": "pause", "pause": 1.1 },
+    { "type": "remove_holds", "holds": ["effects"] },
+    { "type": "pause", "pause": 1.6 }
+  ]
+}

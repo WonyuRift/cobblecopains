@@ -32,7 +32,15 @@ final class CareAttack extends Attack {
         /** Aurore : le soleil du matin se lève au-dessus de lui, ses rayons le soignent. */
         MORNING_SUN(1.2F),
         /** Rayon Lune : un croissant de lune brille au-dessus de lui, sa lumière le soigne. */
-        MOONLIGHT(1.2F);
+        MOONLIGHT(1.2F),
+        /** Aromathérapie : un parfum de fleurs, rose et vert, monte autour de lui et le soigne. */
+        AROMATHERAPY(1.2F),
+        /** Racines : des racines sortent de ses pieds et s'enfoncent dans le sol, il y puise des forces. */
+        INGRAIN(1.3F),
+        /** Vœu : une étoile monte de ses mains jusqu'au ciel et y brille, elle reviendra le soigner. */
+        WISH(1.1F),
+        /** Vœu Soin : il brille en rose, s'élève un peu et se dissout en étincelles pour soigner celui qui le remplacera. */
+        HEALING_WISH(1.2F);
 
         /** Combien de temps l'effet reste après son arrivée. */
         private final float hold;
@@ -124,6 +132,39 @@ final class CareAttack extends Attack {
                     add(smoke(Look.DARK, body(attacker, 0.5).add(way.scale(far * 0.8)), 12).speed(way.scale(0.08)).size(0.3 * breath, 0.1));
                 }
             }
+            case AROMATHERAPY -> {
+                // Des pétales tournent autour de lui en montant
+                if (time > 0.25F && time < end() - 0.3F) {
+                    double angle = between(0, Math.PI * 2);
+                    Vec3 spot = feet.add(Math.cos(angle) * far * 1.3, between(0.05, 0.9) * attacker.getBbHeight(), Math.sin(angle) * far * 1.3);
+                    add(Bit.flat(Ink.PETAL, spot, 22, random).speed(new Vec3(0, 0.035, 0)).whirl(feet, 0.25).lit().size(0.2 * breath, 0.15 * breath));
+                }
+            }
+            case INGRAIN -> {
+                // La terre se soulève là où sortent les racines, des feuilles montent
+                if (time > 0.3F && time < arrive() && random.nextInt(2) == 0) {
+                    dust(feet.add(anywhere(-1).multiply(1, 0, 1).normalize().scale(far * between(0.5, 1.6))), 0.25 * breath, 2);
+                }
+                if (time > arrive() && time < end() - 0.3F && random.nextInt(3) == 0) {
+                    add(shard(Look.GRASS, feet.add(anywhere(-1).multiply(1, 0, 1).scale(far * 1.2)).add(0, 0.1, 0), 22).speed(new Vec3(0, 0.04, 0)).size(0.2 * breath, 0.14 * breath));
+                }
+            }
+            case WISH -> {
+                // L'étoile laisse des étincelles derrière elle
+                if (time > charge * 0.5F && time < end() - 0.3F) {
+                    add(Bit.sprite(Ink.SPARK, wishStar(time).add(anywhere(-1).scale(0.15 * breath)), 16, random).speed(new Vec3(0, -0.03, 0)).color(random.nextBoolean() ? 0xFFFFFF : 0xFFE890, 1).size(0.25 * breath, 0.06));
+                }
+            }
+            case HEALING_WISH -> {
+                double fade = pulse(time, 0.3, charge, end(), 0.3);
+                Nudge.move(attacker, new Vec3(0, 0.35 * breath * fade, 0));
+                if (time > 0.3F && time < end() - 0.3F) {
+                    for (int i = 0; i < 2; i++) {
+                        Vec3 spot = body(attacker, between(0, 1)).add(anywhere(-1).scale(far * 0.8));
+                        add(Bit.sprite(Ink.SPARK, spot, 20, random).speed(new Vec3(0, 0.05, 0)).color(i == 0 ? 0xFFFFFF : 0xFFA8D8, 1).size(0.3 * breath, 0.06));
+                    }
+                }
+            }
             case AQUA_RING -> {
                 if (time > 0.25F && time < end() - 0.3F && random.nextInt(2) == 0) {
                     double angle = between(0, Math.PI * 2);
@@ -181,8 +222,8 @@ final class CareAttack extends Attack {
     private Entity healed() {
         return switch (style) {
             case HEAL_PULSE -> hit ? target : null;
-            case LIFE_DEW, ROOST, RECOVER, REFRESH, AQUA_RING, MORNING_SUN, MOONLIGHT -> attacker;
-            case HELPING_HAND, BATON_PASS, RECYCLE -> null;
+            case LIFE_DEW, ROOST, RECOVER, REFRESH, AQUA_RING, MORNING_SUN, MOONLIGHT, AROMATHERAPY, INGRAIN -> attacker;
+            case HELPING_HAND, BATON_PASS, RECYCLE, WISH, HEALING_WISH -> null;
         };
     }
 
@@ -192,6 +233,8 @@ final class CareAttack extends Attack {
             case LIFE_DEW, REFRESH, AQUA_RING -> 0x9CE0FF;
             case MORNING_SUN -> 0xFFE070;
             case MOONLIGHT -> 0xE4DCFF;
+            case AROMATHERAPY, HEALING_WISH -> 0xFFA8D8;
+            case WISH -> 0xFFE890;
             default -> GREEN;
         };
     }
@@ -214,6 +257,81 @@ final class CareAttack extends Attack {
                 brush.color(0x80D0FF, 0.5 * shown).band(Ink.HALO, at, far * 1.03, far * 1.1, 0.5 * breath, 5, time * 2);
             }
         }
+    }
+
+    /** Vœu : l'étoile part de ses mains et monte haut au-dessus de lui. */
+    private Vec3 wishStar(float time) {
+        double rise = ease((time - charge * 0.5) / (charge * 0.5 + travel + 0.3));
+        return hands().add(0, (0.2 + 3.2 * rise) * breath, 0);
+    }
+
+    private void wish(Brush brush, float time) {
+        double shown = pulse(time, charge * 0.5, 0.2, end(), 0.3);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 at = brush.closer(wishStar(time), 0.3);
+        double twinkle = 1 + 0.15 * Math.sin(time * 18);
+        brush.bright().color(0xFFE890, 0.6 * shown).sprite(Ink.GLOW, 0, at, 1.6 * breath * twinkle, 0);
+        brush.color(0xFFFFFF, shown).sprite(Ink.STAR, 0, at, 0.55 * breath * twinkle, time * 2);
+        brush.color(0xFFFFFF, 0.7 * shown).sprite(Ink.FLASH, 0, at, 0.9 * breath * twinkle, -time * 3);
+    }
+
+    /** Vœu Soin : une lueur rose qui l'enveloppe, et des anneaux qui montent. */
+    private void farewell(Brush brush, float time) {
+        double shown = pulse(time, 0.3, charge, end(), 0.3);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 middle = shown(attacker, 0.5, brush);
+        double far = girth(attacker);
+        brush.bright().color(0xFFA8D8, 0.55 * shown).sprite(Ink.GLOW, 0, brush.closer(middle, far * 0.6), far * 3.4, 0);
+        Vec3 feet = shown(attacker, 0, brush);
+        for (int i = 0; i < 3; i++) {
+            double rise = (time * 1.2 + i / 3.0) % 1;
+            brush.color(i == 1 ? 0xFFFFFF : 0xFFA8D8, 0.8 * shown * (1 - rise)).band(Ink.BEAM, feet.add(0, rise * attacker.getBbHeight() * 1.6, 0), far * (1 - 0.4 * rise), far * (1 - 0.4 * rise), 0.12 * breath, 5, time);
+        }
+    }
+
+    /** Aromathérapie : un parfum rose et vert monte en spirale autour de lui. */
+    private void scent(Brush brush, float time) {
+        double shown = pulse(time, 0.25, 0.4, end(), 0.4);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 feet = shown(attacker, 0, brush);
+        double far = girth(attacker) * 1.2;
+        for (int k = 0; k < 3; k++) {
+            double rise = (time * 0.9 + k / 3.0) % 1;
+            double radius = far * (1.1 - 0.4 * rise);
+            brush.bright().color(k == 1 ? 0xC8F0A0 : 0xFFB8E0, 0.7 * shown * Math.sin(Math.PI * rise)).band(Ink.WIND, feet.add(0, rise * attacker.getBbHeight() * 1.3, 0), radius, radius * 0.9, 0.45 * breath, 4, time * 2 + k);
+        }
+    }
+
+    /** Racines : elles sortent du bas de son corps et s'étalent sur le sol tout autour. */
+    private void roots(Brush brush, float time) {
+        double grown = ease((time - 0.25) / (arrive() - 0.25)) * ease((end() - time) / 0.35);
+        if (grown <= 0) {
+            return;
+        }
+        Vec3 feet = shown(attacker, 0, brush);
+        double floor = groundBelow(level, feet.add(0, 1, 0)) + 0.04;
+        double far = girth(attacker);
+        int steps = 10;
+        for (int root = 0; root < 6; root++) {
+            double angle = Math.PI * 2 * root / 6 + 0.3;
+            Vec3[] path = new Vec3[steps + 1];
+            double[] radius = new double[steps + 1];
+            for (int i = 0; i <= steps; i++) {
+                double part = (double) i / steps * grown;
+                double bend = angle + 0.5 * Math.sin(part * 4 + root);
+                double out = far * (0.3 + 1.5 * part);
+                path[i] = new Vec3(feet.x + Math.cos(bend) * out, floor + 0.25 * breath * (1 - part) * (1 - part) - 0.08 * part, feet.z + Math.sin(bend) * out);
+                radius[i] = 0.08 * breath * (1 - 0.8 * i / steps);
+            }
+            brush.litAt(path[steps / 2]).color(0xFFFFFF, 1).tube(Ink.VINE, path, radius, 5, 0.7, 0);
+        }
+        brush.bright();
     }
 
     /** Anneau Hydro : un anneau d'eau qui penche en tournant. */
@@ -363,6 +481,10 @@ final class CareAttack extends Attack {
             case AQUA_RING -> ring(brush, time);
             case MORNING_SUN -> sun(brush, time);
             case MOONLIGHT -> moon(brush, time);
+            case AROMATHERAPY -> scent(brush, time);
+            case INGRAIN -> roots(brush, time);
+            case WISH -> wish(brush, time);
+            case HEALING_WISH -> farewell(brush, time);
         }
         Entity healed = healed();
         if (healed != null) {
