@@ -430,6 +430,25 @@ public final class ClientAttacks {
         KINDS.put("precipice_blades", setup -> new GroundAttack(setup, GroundAttack.Style.PRECIPICE_BLADES));
         KINDS.put("earth_power", setup -> new GroundAttack(setup, GroundAttack.Style.EARTH_POWER));
         KINDS.put("fissure", setup -> new GroundAttack(setup, GroundAttack.Style.FISSURE));
+        // Mackogneur, Métalosse, Tyranocif et Alakazam
+        KINDS.put("low_kick", setup -> new PunchAttack(setup, PunchAttack.Style.LOW_KICK));
+        KINDS.put("karate_chop", setup -> new PunchAttack(setup, PunchAttack.Style.KARATE_CHOP));
+        KINDS.put("revenge", setup -> new PunchAttack(setup, PunchAttack.Style.REVENGE));
+        KINDS.put("dynamic_punch", setup -> new PunchAttack(setup, PunchAttack.Style.DYNAMIC_PUNCH));
+        KINDS.put("bullet_punch", setup -> new PunchAttack(setup, PunchAttack.Style.BULLET_PUNCH));
+        KINDS.put("seismic_toss", setup -> new ThrowAttack(setup, ThrowAttack.Style.SEISMIC_TOSS));
+        KINDS.put("vital_throw", setup -> new ThrowAttack(setup, ThrowAttack.Style.VITAL_THROW));
+        KINDS.put("submission", setup -> new ThrowAttack(setup, ThrowAttack.Style.SUBMISSION));
+        KINDS.put("strength", setup -> new ThrowAttack(setup, ThrowAttack.Style.STRENGTH));
+        KINDS.put("wide_guard", setup -> new ScreenAttack(setup, ScreenAttack.Style.WIDE_GUARD));
+        KINDS.put("zen_headbutt", setup -> new TackleAttack(setup, TackleAttack.Style.ZEN_HEADBUTT));
+        KINDS.put("magnet_rise", setup -> new BoostAttack(setup, BoostAttack.Style.MAGNET_RISE));
+        KINDS.put("explosion", ExplosionAttack::new);
+        KINDS.put("stomping_tantrum", TantrumAttack::new);
+        KINDS.put("stone_edge", setup -> new GroundAttack(setup, GroundAttack.Style.STONE_EDGE));
+        KINDS.put("teleport", setup -> new TeleportAttack(setup, false));
+        KINDS.put("ally_switch", setup -> new TeleportAttack(setup, true));
+        KINDS.put("kinesis", KinesisAttack::new);
         // Le premier tour des attaques qui en prennent deux
         KINDS.put("solar_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SOLAR_CHARGE));
         KINDS.put("skull_charge", setup -> new BoostAttack(setup, BoostAttack.Style.SKULL_CHARGE));

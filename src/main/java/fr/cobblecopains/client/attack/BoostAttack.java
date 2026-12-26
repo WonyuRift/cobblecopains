@@ -34,7 +34,9 @@ final class BoostAttack extends Attack {
         /** Chargeur : l'électricité s'accumule sur lui. */
         CHARGE(0xFFE040),
         /** Magné-Contrôle : des lignes d'aimant, rouges et bleues, l'entourent. */
-        MAGNETIC_FLUX(0xA0C8FF);
+        MAGNETIC_FLUX(0xA0C8FF),
+        /** Vol Magnétik : des anneaux d'aimant, rouges et bleus, le soulèvent du sol. */
+        MAGNET_RISE(0xB0D0FF);
 
         private final int tint;
 
@@ -57,6 +59,11 @@ final class BoostAttack extends Attack {
     @Override
     protected float end() {
         return charge + (style == Style.BOUNCE_CHARGE || style == Style.FLY_CHARGE ? JUMP + 0.4F : SHOW);
+    }
+
+    /** Vol Magnétik : il monte, flotte, puis se repose avant la fin. */
+    private double lift(float time) {
+        return pulse(time, 0.3, charge, end() - 0.2, 0.4);
     }
 
     private double shown(float time) {
@@ -139,8 +146,12 @@ final class BoostAttack extends Attack {
                     add(Bit.flat(Ink.FEATHER, shownUp().add(anywhere(-1).scale(far * 0.6)), 30, random).speed(anywhere(0).scale(0.03)).fall(0.004, 0.94).lit().size(0.28 * breath, 0.24 * breath));
                 }
             }
-            case CHARGE, MAGNETIC_FLUX -> {
-                boolean magnet = style == Style.MAGNETIC_FLUX;
+            case CHARGE, MAGNETIC_FLUX, MAGNET_RISE -> {
+                boolean magnet = style != Style.CHARGE;
+                if (style == Style.MAGNET_RISE) {
+                    // Il flotte au-dessus du sol, en tanguant un peu
+                    Nudge.move(attacker, new Vec3(0, (0.45 + 0.06 * Math.sin(time * 5)) * breath * lift(time), 0));
+                }
                 if (random.nextInt(2) == 0) {
                     Vec3 away = anywhere(-0.3).scale(between(1, 1.8) * breath);
                     add(Bit.sprite(Ink.SPARK, body(attacker, 0.5).add(away), 9, random).speed(away.scale(-1 / 9.5)).color(magnet ? (random.nextBoolean() ? 0xFF7068 : 0x68A8FF) : Zap.YELLOW, 1).size(0.32 * breath, 0.1));
@@ -328,6 +339,19 @@ final class BoostAttack extends Attack {
                     brush.bright().color(k % 2 == 0 ? 0xFF6058 : 0x58A0FF, 1).tube(Ink.BEAM_CORE, path, wide, 5, 1, -time * 5);
                 }
                 brush.color(style.tint, 0.4 * shown).sprite(Ink.GLOW, 0, middle, far * 3, 0);
+                Zap.crackle(brush, middle, far, 2, 0.04 * breath, shown, 0xB0D0FF, Zap.flicker(time, 6));
+            }
+            case MAGNET_RISE -> {
+                // Des anneaux d'aimant sous lui, qui montent et le portent
+                Vec3 under = shown(attacker, 0, brush);
+                double floor = feet.y + 0.05;
+                for (int i = 0; i < 4; i++) {
+                    double rise = (time * 1.6 + i / 4.0) % 1;
+                    Vec3 at = new Vec3(under.x, floor + (under.y - floor) * rise, under.z);
+                    double radius = far * (1.2 - 0.4 * rise);
+                    brush.bright().color(i % 2 == 0 ? 0xFF6058 : 0x58A0FF, 0.9 * shown * Math.sin(Math.PI * rise)).band(Ink.BEAM, at, radius, radius, 0.1 * breath, 6, time * (i % 2 == 0 ? 2 : -2));
+                }
+                brush.color(style.tint, 0.35 * shown).sprite(Ink.GLOW, 0, under.add(0, 0.1, 0), far * 2.6, 0);
                 Zap.crackle(brush, middle, far, 2, 0.04 * breath, shown, 0xB0D0FF, Zap.flicker(time, 6));
             }
             case SKULL_CHARGE -> {

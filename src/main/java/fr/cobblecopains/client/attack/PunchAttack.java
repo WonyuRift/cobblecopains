@@ -82,7 +82,17 @@ final class PunchAttack extends RushAttack {
         /** Casse-Brique : le tranchant de la main s'abat et brise tout, même un mur de lumière. */
         BRICK_BREAK(Look.FIGHT, 0xFFB878, Limb.HAND, Move.DROP, 1, 0, 1.4, 1.6),
         /** Coup Fulgurant : un coup de pied de foudre, la garde de la cible tombe. */
-        THUNDEROUS_KICK(Look.ELECTRIC, 0xFFD850, Limb.FOOT, Move.SWING, 1, 0, 1.45, 1.7);
+        THUNDEROUS_KICK(Look.ELECTRIC, 0xFFD850, Limb.FOOT, Move.SWING, 1, 0, 1.45, 1.7),
+        /** Balayage : un coup de pied bas qui fauche la cible, plus fort contre les gros. */
+        LOW_KICK(Look.FIGHT, 0xFFA058, Limb.FOOT, Move.SWING, 1, 0, 1.15, 1.3),
+        /** Poing Karaté : le tranchant de la main, de haut en bas. */
+        KARATE_CHOP(Look.FIGHT, 0xFFD098, Limb.HAND, Move.DROP, 1, 0, 1.1, 1.2),
+        /** Vendetta : il encaisse, puis rend le coup, rouge de colère. */
+        REVENGE(Look.FIGHT, 0xFF4030, Limb.FIST, Move.STRAIGHT, 1, 0, 1.35, 1.6),
+        /** Dynamo-Poing : un poing énorme qui explose sur la cible, qui en reste tout étourdie. */
+        DYNAMIC_PUNCH(Look.FIGHT, 0xFF7028, Limb.FIST, Move.STRAIGHT, 1, 0, 1.8, 2.1),
+        /** Pisto-Poing : un poing d'acier, si vite qu'on ne voit que des traits. */
+        BULLET_PUNCH(Look.STEEL, 0xD8E8FF, Limb.FIST, Move.STRAIGHT, 1, 0, 1, 1.2);
 
         private final Look look;
         private final int tint;
@@ -134,7 +144,7 @@ final class PunchAttack extends RushAttack {
 
     @Override
     protected float end() {
-        return Math.max(super.end(), last() + HOLD + FADE + (crash > 0 ? 0.7F : style == Style.CLOSE_COMBAT ? 1.0F : style == Style.POWER_UP_PUNCH ? 0.8F : style == Style.SKY_UPPERCUT || style == Style.REVERSAL || style == Style.WOOD_HAMMER || style == Style.LOW_SWEEP || style == Style.MEGA_KICK ? 0.45F : 0.15F));
+        return Math.max(super.end(), last() + HOLD + FADE + (crash > 0 ? 0.7F : grand() ? 1.0F : style == Style.POWER_UP_PUNCH ? 0.8F : style == Style.SKY_UPPERCUT || style == Style.REVERSAL || style == Style.WOOD_HAMMER || style == Style.LOW_SWEEP || style == Style.LOW_KICK || style == Style.REVENGE || style == Style.MEGA_KICK ? 0.45F : 0.15F));
     }
 
     @Override
@@ -206,6 +216,12 @@ final class PunchAttack extends RushAttack {
             case CLOSE_COMBAT -> {
                 if (time > strike() && time < last()) {
                     Nudge.move(attacker, forward.scale(0.15 * breath * Math.sin((time - strike()) * 40)));
+                }
+            }
+            case LOW_KICK -> {
+                if (hit) {
+                    // Fauchée aux jambes, elle bascule
+                    Nudge.tilt(target, forward, 24 * pulse(time, strike(), 0.08, strike() + 0.45, 0.25));
                 }
             }
             case LOW_SWEEP -> {
@@ -319,6 +335,14 @@ final class PunchAttack extends RushAttack {
                     add(Bit.sprite(Ink.SPARK, spot, random.nextInt(12, 20), random).speed(new Vec3(0, -0.06, 0)).color(0x80B0FF, 1).size(0.32 * power, 0.1));
                 }
             }
+            case DYNAMIC_PUNCH -> {
+                // Des étoiles tournent autour de sa tête : elle est confuse
+                for (int k = 0; k < 10; k++) {
+                    double angle = Math.PI * 2 * k / 10;
+                    Vec3 spot = body(target, 1.05).add(Math.cos(angle) * girth(target) * 0.7, 0, Math.sin(angle) * girth(target) * 0.7);
+                    add(Bit.sprite(Ink.STAR, spot, random.nextInt(20, 30), random).speed(new Vec3(-Math.sin(angle), 0.01, Math.cos(angle)).scale(0.05 * power)).color(k % 2 == 0 ? 0xFFFFFF : 0xFFE070, 1).size(0.3 * power, 0.08));
+                }
+            }
             case FORCE_PALM -> {
                 Shake.at(at, 1.1);
                 burst(at, 0x80C0FF, 1.3 * power);
@@ -334,7 +358,7 @@ final class PunchAttack extends RushAttack {
             case BONE_RUSH -> add(Bit.sprite(Ink.RING, at, 7, random).color(0xB8DCFF, 1).size(0.3 * power, 1.6 * power));
             default -> { }
         }
-        if (style == Style.CLOSE_COMBAT) {
+        if (grand()) {
             // Chaque coup éclate, et le dernier fend le sol
             add(Bit.sprite(Ink.FLASH, at, 5, random).color(end ? 0xFFFFFF : 0xFFD0A0, 1).size((end ? 2.6 : 0.9) * power, 0.3));
             Shake.at(at, end ? 2.4 : 0.5);
@@ -446,10 +470,10 @@ final class PunchAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
-        if (style == Style.CLOSE_COMBAT) {
+        if (grand()) {
             spectacle(brush, time);
         }
-        if (style == Style.REVERSAL || style == Style.CLOSE_COMBAT) {
+        if (style == Style.REVERSAL || style == Style.REVENGE || grand()) {
             aura(brush, style.tint, pulse(time, 0.2, 0.3, last() + 0.25, 0.25), time);
         }
         for (int i = 0; i < style.hits; i++) {
@@ -462,7 +486,7 @@ final class PunchAttack extends RushAttack {
         if (style.move == Move.SWING) {
             ribbon(brush, time);
         }
-        if (style == Style.MACH_PUNCH && time > charge && time < strike() + 0.08F) {
+        if ((style == Style.MACH_PUNCH || style == Style.BULLET_PUNCH) && time > charge && time < strike() + 0.08F) {
             // Des traits de vitesse derrière lui
             Vec3 center = shown(attacker, 0.5, brush);
             for (int i = 0; i < 6; i++) {
@@ -480,6 +504,11 @@ final class PunchAttack extends RushAttack {
                 Zap.crackle(brush, shown(target, 0.5, brush), girth(target) * 0.6, 3, 0.06 * power, zap, Zap.YELLOW, Zap.flicker(time, 40));
             }
         }
+    }
+
+    /** Close Combat et Dynamo-Poing ont droit au grand spectacle. */
+    private boolean grand() {
+        return style == Style.CLOSE_COMBAT || style == Style.DYNAMIC_PUNCH;
     }
 
     /** Close Combat : le monde s'assombrit pendant la rafale, puis le dernier coup fait trembler tout le terrain. */

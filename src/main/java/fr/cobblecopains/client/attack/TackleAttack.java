@@ -76,6 +76,8 @@ final class TackleAttack extends RushAttack {
         COVET(Look.NORMAL, Ink.WIND, 0xFFD8EC, 1.1),
         /** Tête de Fer : la tête en avant, durcie comme du métal. */
         IRON_HEAD(Look.STEEL, Ink.WIND, 0xD8E4F4, 1.8),
+        /** Psykoud'Boul : la tête en avant, entourée d'anneaux de pensée roses. */
+        ZEN_HEADBUTT(Look.MAGIC, Ink.WIND, 0xF4C0FF, 1.7),
         /** Piqué : enveloppé de lumière, il monte puis fond sur la cible, les ailes ouvertes. */
         SKY_ATTACK(Look.WIND, Ink.BEAM, 0xFFD070, 2.4);
 
@@ -173,7 +175,7 @@ final class TackleAttack extends RushAttack {
                     Nudge.tilt(attacker, side, 360 * flip);
                 }
             }
-            case HEAD_SMASH, IRON_HEAD -> {
+            case HEAD_SMASH, IRON_HEAD, ZEN_HEADBUTT -> {
                 // La tête en avant
                 double down = pulse(time, charge - 0.15, 0.15, strike() + 0.1, 0.15);
                 Nudge.tilt(attacker, side, (style == Style.HEAD_SMASH ? -20 : -12) * down);
@@ -433,6 +435,13 @@ final class TackleAttack extends RushAttack {
             Shake.at(at, 1);
             scatter(Look.WATER, at, 14, 0.2 * power, 0.3 * power);
         }
+        if (style == Style.ZEN_HEADBUTT) {
+            Shake.at(at, 1);
+            burst(at, 0xF0A0FF, 1.3 * power);
+            for (int i = 0; i < 3; i++) {
+                add(Bit.sprite(Ink.RING, at, 8 + 2 * i, random).color(i == 1 ? 0xFFFFFF : 0xF0A0FF, 1).size(0.3 * power, (1.8 + 0.6 * i) * power));
+            }
+        }
         if (style == Style.IRON_HEAD) {
             Shake.at(at, 1.1);
             burst(at, 0xE0ECFF, 1.4 * power);
@@ -519,7 +528,7 @@ final class TackleAttack extends RushAttack {
         if (style == Style.FINAL_GAMBIT) {
             aura(brush, 0xFF3828, pulse(time, 0.15, 0.35, strike() + 0.15, 0.2), time);
         }
-        if (style == Style.HEAD_SMASH || style == Style.IRON_HEAD) {
+        if (style == Style.HEAD_SMASH || style == Style.IRON_HEAD || style == Style.ZEN_HEADBUTT) {
             helmet(brush, time);
         }
         if (style == Style.FACADE) {
@@ -614,6 +623,16 @@ final class TackleAttack extends RushAttack {
         Vec3 head = shown(attacker, 0.85, brush).add(forward.scale(bulk * 0.35));
         double far = (0.25 + 0.4 * (1 - ease((time - charge + 0.2) / 0.3))) * breath;
         boolean iron = style == Style.IRON_HEAD;
+        if (style == Style.ZEN_HEADBUTT) {
+            // Des anneaux de pensée tournent autour de sa tête
+            brush.bright().color(0xF0A0FF, 0.45 * shown).sprite(Ink.GLOW, 0, head, 1.6 * breath * shown, 0);
+            for (int i = 0; i < 3; i++) {
+                double size = (0.45 + 0.2 * i) * breath * shown * (1 + 0.08 * Math.sin(time * 9 + i * 2));
+                brush.color(i == 1 ? 0xFFFFFF : 0xF0A0FF, 0.8 * shown).band(Ink.BEAM, head.add(0, (i - 1) * 0.14 * breath, 0), size, size * 1.05, 0.07 * breath, 6, time * (3 + i));
+            }
+            brush.bright();
+            return;
+        }
         brush.bright().color(iron ? 0xD0E4FF : 0xFFD9A0, 0.45 * shown).sprite(Ink.GLOW, 0, head, 1.6 * breath * shown, 0);
         for (int i = 0; i < 4; i++) {
             double angle = time * 8 + i * Math.PI / 2;
