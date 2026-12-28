@@ -17,6 +17,8 @@ final class StormAttack extends Attack {
     private final Style style;
     private final Look look;
     private boolean frozen;
+    /** Le sable ou la neige recouvre peu à peu le terrain. */
+    private Spread cover;
 
     StormAttack(Setup setup, Style style) {
         super(setup);
@@ -47,6 +49,11 @@ final class StormAttack extends Attack {
 
     @Override
     protected void tick(float time) {
+        if (lead && cover == null && time >= arrive()) {
+            Vec3 middle = middle();
+            Vec3 floor = new Vec3(middle.x, groundBelow(level, middle.add(0, 1, 0)), middle.z);
+            cover = new Spread(level, random, floor, REACH * 0.8, style == Style.SANDSTORM ? new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SAND.defaultBlockState(), net.minecraft.world.level.block.Blocks.SAND.defaultBlockState(), net.minecraft.world.level.block.Blocks.SANDSTONE.defaultBlockState()} : new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SNOW_BLOCK.defaultBlockState(), net.minecraft.world.level.block.Blocks.SNOW_BLOCK.defaultBlockState(), net.minecraft.world.level.block.Blocks.POWDER_SNOW.defaultBlockState()}, arrive(), end() - 0.45F, BLOW * 0.3 / (REACH * 0.8)).thin(random, 0.7);
+        }
         Vec3 feet = body(attacker, 0);
         double far = girth(attacker);
         if (time > 0.2F && time < arrive()) {
@@ -60,14 +67,18 @@ final class StormAttack extends Attack {
             return;
         }
         if (style == Style.SANDSTORM) {
-            Shake.at(middle(), 0.15);
-            for (int i = 0; i < 10; i++) {
-                // Le sable file en travers du terrain
-                Vec3 at = field(between(0.2, 2.6)).subtract(side.scale(1.5));
-                if (i < 3) {
-                    add(Bit.sprite(Ink.PUFF, at, random.nextInt(14, 22), random).speed(side.scale(0.28).add(0, 0.01, 0)).color(0xE4CC94, 0.55).lit().size(0.7, 1.6));
+            Shake.at(middle(), 0.3);
+            for (int i = 0; i < 24; i++) {
+                // Le sable file à toute vitesse en travers du terrain
+                Vec3 at = field(between(0.2, 3)).subtract(side.scale(2));
+                if (i < 6) {
+                    add(Bit.sprite(Ink.PUFF, at, random.nextInt(14, 22), random).speed(side.scale(0.45).add(0, 0.01, 0)).color(i % 2 == 0 ? 0xE4CC94 : 0xC8A468, 0.6).lit().size(0.8, 2));
+                } else if (i < 8) {
+                    // Des cailloux roulent et rebondissent
+                    Vec3 low = new Vec3(at.x, groundBelow(level, at.add(0, 2, 0)) + 0.3, at.z);
+                    add(Bit.cube(Ink.DUST_CUBE, low, 22, random).speed(side.scale(between(0.35, 0.5)).add(0, between(0.1, 0.2), 0)).fall(0.035, 0.99).floor(low.y - 0.24).color(0xA88458, 1).lit().size(0.13, 0.1));
                 } else {
-                    add(Bit.cube(Ink.DUST_CUBE, at, random.nextInt(10, 18), random).speed(side.scale(between(0.35, 0.55)).add(0, between(-0.03, 0.03), 0)).color(0xE8CC88, 1).lit().size(0.09, 0.05));
+                    add(Bit.cube(Ink.DUST_CUBE, at, random.nextInt(10, 18), random).speed(side.scale(between(0.6, 0.95)).add(0, between(-0.03, 0.03), 0)).color(i % 3 == 0 ? 0xD4B070 : 0xE8CC88, 1).lit().size(0.08, 0.05));
                 }
             }
             return;
@@ -84,15 +95,23 @@ final class StormAttack extends Attack {
                 add(Bit.sprite(Ink.PUFF, field(5.6 + between(0, 0.8)), 50, random).speed(side.scale(between(0, 0.02))).color(i == 0 ? 0xC8D4E0 : 0xE4ECF4, 0.95).lit().size(2.2, 4));
             }
         }
-        for (int i = 0; i < 7; i++) {
-            // De gros flocons qui descendent en se balançant
-            Vec3 at = field(between(3, 5.4));
-            add(Bit.sprite(Ink.SPARK, at, random.nextInt(26, 36), random).speed(new Vec3(between(-0.03, 0.03), -between(0.1, 0.16), between(-0.03, 0.03)).add(side.scale(0.03))).color(0xFFFFFF, 1).size(between(0.16, 0.28), 0.16));
+        Shake.at(middle(), 0.15);
+        for (int i = 0; i < 20; i++) {
+            // Un blizzard : la neige file en biais, poussée par le vent
+            Vec3 at = field(between(2.5, 5.4)).subtract(side.scale(2));
+            add(Bit.cube(Ink.ICE_CUBE, at, random.nextInt(22, 32), random).speed(new Vec3(between(-0.02, 0.02), -between(0.12, 0.2), between(-0.02, 0.02)).add(side.scale(0.16))).color(0xFFFFFF, 1).lit().size(between(0.06, 0.09), 0.05));
+        }
+        for (int i = 0; i < 3; i++) {
+            // De la poudreuse soulevée au ras du sol
+            add(Bit.sprite(Ink.PUFF, field(between(0.2, 1.2)).subtract(side.scale(2)), random.nextInt(18, 26), random).speed(side.scale(0.3)).color(0xF0F6FF, 0.4).lit().size(0.8, 2.2));
         }
     }
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (cover != null) {
+            cover.draw(brush, time);
+        }
         double shown = pulse(time, 0.2, 0.4, arrive() + 0.4, 0.4);
         Vec3 feet = body(attacker, 0);
         double far = girth(attacker);

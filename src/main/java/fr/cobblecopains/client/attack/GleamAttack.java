@@ -12,6 +12,8 @@ final class GleamAttack extends Attack {
     private final double reach;
     private boolean shone;
     private boolean struck;
+    /** La vague de lumière fait fleurir le sol de pétales roses. */
+    private Spread petals;
 
     GleamAttack(Setup setup) {
         super(setup);
@@ -24,7 +26,7 @@ final class GleamAttack extends Attack {
 
     @Override
     protected float end() {
-        return arrival() + SHOW;
+        return arrival() + SHOW + 0.5F;
     }
 
     @Override
@@ -39,6 +41,8 @@ final class GleamAttack extends Attack {
         }
         if (lead && !shone && time >= charge) {
             shone = true;
+            Vec3 feet = body(attacker, 0);
+            petals = new Spread(level, random, new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), reach + 1, Spread.petals(), charge, arrival() + SHOW, travel / Math.max(1, reach)).above();
             burst(middle, PALE, 1.6 * breath);
             Shake.at(middle, 0.4);
             for (int i = 0; i < 16; i++) {
@@ -53,7 +57,7 @@ final class GleamAttack extends Attack {
                 knock(0.15);
             }
         }
-        if (struck && hit && time < end() - 0.1F) {
+        if (struck && hit && time < arrival() + SHOW - 0.1F) {
             shiver(0.035);
             if (random.nextInt(2) == 0) {
                 add(Bit.sprite(Ink.SPARK, body(target, between(0.2, 1)).add(anywhere(-1).scale(girth(target) * 0.7)), 12, random).speed(new Vec3(0, 0.05, 0)).color(random.nextBoolean() ? 0xFFFFFF : PINK, 1).size(0.28 * power, 0.06));
@@ -63,6 +67,9 @@ final class GleamAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (petals != null) {
+            petals.draw(brush, time);
+        }
         if (!lead) {
             return;
         }

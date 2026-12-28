@@ -46,7 +46,7 @@ final class SeedAttack extends VolleyAttack {
 
     @Override
     protected float end() {
-        return super.end() + (hit && (style == Style.LEECH_SEED || style == Style.WORRY_SEED) ? AFTER : 0);
+        return super.end() + (hit && (style == Style.LEECH_SEED || style == Style.WORRY_SEED) ? AFTER : 0) + (hit && (style == Style.SEED_BOMB || style == Style.BULLET_SEED) ? 0.8F : 0);
     }
 
     @Override
@@ -100,8 +100,17 @@ final class SeedAttack extends VolleyAttack {
         }
     }
 
+    /** Canon Graine, Balle Graine : là où tombent les graines, l'herbe et les fleurs jaillissent. */
+    private final Garden garden = new Garden();
+
     @Override
     protected void land(Shot shot) {
+        if (lead && hit && (style == Style.SEED_BOMB || style == Style.BULLET_SEED)) {
+            float at = charge + shot.index * style.gap + travel;
+            boolean bomb = style == Style.SEED_BOMB;
+            garden.sprout(level, random, ground(shot.to), girth(target) * 0.5, girth(target) * 0.5 + (bomb ? 1.6 : 1.1) * Math.min(1.4, power), bomb ? 5 : 2,
+                    bomb ? Garden.MEADOW : Garden.GRASS, (bomb ? 0.95 : 0.75) * Math.min(1.4, power), at, 0.08F, end() - 0.4F);
+        }
         switch (style) {
             case SEED_BOMB -> impact(Look.GRASS, shot.to, last(shot) ? 1.5 : 0.9);
             case BULLET_SEED -> {
@@ -124,6 +133,10 @@ final class SeedAttack extends VolleyAttack {
             }
             case LEECH_SEED -> {
                 scatter(Look.GRASS, shot.to, 4, 0.12 * power, 0.22 * power);
+                if (lead && hit && last(shot)) {
+                    // Les graines prennent racine : l'herbe pousse autour d'elle
+                    garden.sprout(level, random, ground(shot.to), girth(target) * 0.4, girth(target) * 0.5 + 1.0 * Math.min(1.4, power), 9, Garden.GRASS, 0.85 * Math.min(1.4, power), charge + shot.index * style.gap + travel, 0.4F, end() - 0.4F);
+                }
                 dust(ground(shot.to), 0.4 * power, 5);
             }
             case WORRY_SEED -> {
@@ -135,6 +148,7 @@ final class SeedAttack extends VolleyAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        garden.draw(brush, time);
         double grown = ease((time - 0.25) / (charge - 0.25));
         if (grown > 0 && time < charge) {
             Vec3 top = style == Style.BULLET_SEED ? mouth() : top();

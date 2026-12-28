@@ -9,6 +9,9 @@ final class MementoAttack extends Attack {
     private static final int TINT = 0x8050D0;
 
     private boolean reached;
+    /** Ses forces quittent aussi le sol sous lui : l'herbe noircit, les plantes fanent. */
+    private Spread withered;
+    private final Garden garden = new Garden();
 
     MementoAttack(Setup setup) {
         super(setup);
@@ -18,9 +21,14 @@ final class MementoAttack extends Attack {
         return charge + travel;
     }
 
+    private float close() {
+        return arrive() + SHOW;
+    }
+
     @Override
     protected float end() {
-        return arrive() + SHOW;
+        // Le sol fané sous lui reste un peu après
+        return close() + 0.5F;
     }
 
     private Vec3 spot() {
@@ -29,8 +37,16 @@ final class MementoAttack extends Attack {
 
     @Override
     protected void tick(float time) {
+        if (lead && withered == null && time > charge * 0.6F) {
+            Vec3 feet = body(attacker, 0);
+            Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+            double inner = girth(attacker) * 0.5;
+            double wide = inner + 1.3 * Math.min(1.4, breath);
+            withered = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, time, end() - 0.2F, 0.07).thin(random, 0.6);
+            garden.sprout(level, random, floor, inner, wide, 7, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.DEAD_BUSH.defaultBlockState()}, 0.8 * Math.min(1.4, breath), time + 0.1F, 0.5F, end() - 0.2F);
+        }
         // Il s'affaisse à mesure que ses forces le quittent
-        double weak = pulse(time, 0.3, charge, end() - 0.05, 0.3);
+        double weak = pulse(time, 0.3, charge, close() - 0.05, 0.3);
         Nudge.swell(attacker, 0.08 * weak, -0.3 * weak);
         if (time > 0.2F && time < arrive()) {
             Vec3 at = body(attacker, between(0.1, 1)).add(anywhere(-1).multiply(1, 0, 1).scale(girth(attacker) * 0.7));
@@ -44,7 +60,7 @@ final class MementoAttack extends Attack {
                 Shake.at(spot(), 0.5);
             }
         }
-        if (reached && hit && time < end() - 0.2F) {
+        if (reached && hit && time < close() - 0.2F) {
             // Son attaque tombe, la normale et la spéciale
             shiver(0.025);
             for (int i = 0; i < 2; i++) {
@@ -57,6 +73,10 @@ final class MementoAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        garden.draw(brush, time);
+        if (withered != null) {
+            withered.draw(brush, time);
+        }
         double leaving = pulse(time, 0.2, 0.3, arrive(), 0.3);
         if (leaving > 0) {
             aura(brush, TINT, leaving, time);
@@ -66,7 +86,7 @@ final class MementoAttack extends Attack {
         double far = hit ? girth(target) : 0.6;
         for (int i = 0; i < WISPS && lead; i++) {
             double done = (time - charge + 0.35 - i * 0.05) / (travel + 0.1);
-            double gone = ease((time - end() + 0.4 - i * 0.03) / 0.3);
+            double gone = ease((time - close() + 0.4 - i * 0.03) / 0.3);
             if (done <= 0 || gone >= 1) {
                 continue;
             }
@@ -78,7 +98,7 @@ final class MementoAttack extends Attack {
             brush.bright().color(TINT, 0.5).sprite(Ink.GLOW, 0, at, size * 1.8, 0);
             brush.color(0xD8C8FF, 1).crossed(Ink.GHOST_FLAME, (int) (time * 14) + i, at.subtract(0, size * 0.4, 0), at.add(0, size * 0.8, 0), size, angle);
         }
-        double held = hit ? pulse(time, arrive(), 0.2, end(), 0.3) : 0;
+        double held = hit ? pulse(time, arrive(), 0.2, close(), 0.3) : 0;
         if (held > 0) {
             brush.bright().color(0x5030A0, 0.8 * held).band(Ink.DARK_STREAM, body(target, 0), far * 1.3, far * 0.9, target.getBbHeight() * 0.7, 5, -time * 2);
         }

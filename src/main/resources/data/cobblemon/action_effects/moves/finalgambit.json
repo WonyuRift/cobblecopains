@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "final_gambit", "charge": 1.2, "travel": 0.28 },
+    { "type": "cobblecopains:attack", "attack": "final_gambit", "charge": 1.2, "travel": 0.28, "sounds": "fighting", "loud": 1 },
     { "type": "animation", "animation": ["finalgambit", "charge", "blunt", "physical"], "delay": 1.2 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.quickattack.actor');"] },
     { "type": "pause", "pause": 0.28 },

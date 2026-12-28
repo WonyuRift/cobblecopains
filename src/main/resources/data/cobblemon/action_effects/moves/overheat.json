@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "overheat", "charge": 1.45, "travel": 0.25 },
+    { "type": "cobblecopains:attack", "attack": "overheat", "charge": 1.45, "travel": 0.25, "sounds": "fire", "loud": 1.45 },
     { "type": "animation", "animation": ["overheat", "fire", "spray", "special"], "delay": 1.45 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.flamethrower.actor');"] },
     { "type": "pause", "pause": 0.25 },

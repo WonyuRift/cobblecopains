@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "matcha_gotcha", "charge": 1.25, "travel": 0.22 },
+    { "type": "cobblecopains:attack", "attack": "matcha_gotcha", "charge": 1.25, "travel": 0.22, "sounds": "grass", "loud": 1 },
     { "type": "animation", "animation": ["matchagotcha", "spray", "beam", "special"], "delay": 1.25 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.hydropump.actor');"] },
     { "type": "pause", "pause": 0.22 },

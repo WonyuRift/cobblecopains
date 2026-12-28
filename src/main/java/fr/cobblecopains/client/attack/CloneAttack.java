@@ -18,14 +18,19 @@ final class CloneAttack extends Attack {
         super(setup);
     }
 
+    private float close() {
+        return charge + travel + SHOW;
+    }
+
     @Override
     protected float end() {
-        return charge + travel + SHOW;
+        // Les traces de ses pas restent un peu après
+        return close() + 0.4F;
     }
 
     /** De combien les doubles s'écartent, de 0 à 1. */
     private double spread(float time) {
-        return pulse(time, 0.2, 0.35, end() - 0.05, 0.3);
+        return pulse(time, 0.2, 0.35, close() - 0.05, 0.3);
     }
 
     private Vec3 place(int slot, float time) {
@@ -39,7 +44,7 @@ final class CloneAttack extends Attack {
 
     @Override
     protected void tick(float time) {
-        if (time < 0.2F || time > end()) {
+        if (time < 0.2F || time > close()) {
             return;
         }
         int now = (int) ((time - 0.2F) / SWAP);
@@ -47,6 +52,10 @@ final class CloneAttack extends Attack {
             swaps = now;
             slot = spread(time) < 0.3 ? 0 : Math.floorMod(slot + 1 + random.nextInt(SLOTS - 1), SLOTS);
             Vec3 feet = body(attacker, 0).add(place(slot, time));
+            if (lead && slot != 0) {
+                // Chaque saut d'une place à l'autre racle le sol
+                add(new Mark(level, Ink.CRACK, null, new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), girth(attacker) * 0.35 + 0.25 * breath, 3, (int) (20 * (end() - 0.1F - time))));
+            }
             for (int i = 0; i < 3; i++) {
                 add(smoke(Look.WIND, feet.add(side.scale(between(-0.4, 0.4) * attacker.getBbWidth())).add(0, between(0.1, 0.8) * attacker.getBbHeight(), 0), 10)
                         .speed(anywhere(0).scale(0.03)).size(0.25 * breath, 0.7 * breath));

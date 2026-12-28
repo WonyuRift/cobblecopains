@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "beak_blast", "charge": 1.05, "travel": 0.28 },
+    { "type": "cobblecopains:attack", "attack": "beak_blast", "charge": 1.05, "travel": 0.28, "sounds": "flying", "loud": 1.15 },
     { "type": "animation", "animation": ["beakblast", "charge", "peck", "physical"], "delay": 1.05 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.flamecharge.actor');"] },
     { "type": "pause", "pause": 0.28 },

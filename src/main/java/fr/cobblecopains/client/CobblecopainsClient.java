@@ -5,6 +5,7 @@ import com.cobblemon.mod.common.entity.npc.NPCEntity;
 import com.mojang.blaze3d.platform.InputConstants;
 import fr.cobblecopains.Cobblecopains;
 import fr.cobblecopains.client.attack.ClientAttacks;
+import fr.cobblecopains.client.music.BattleMusic;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -22,6 +23,8 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
@@ -37,7 +40,9 @@ public final class CobblecopainsClient {
     private static NpcBodies bodies;
 
     public CobblecopainsClient(IEventBus modEventBus, ModContainer container) {
-        container.registerConfig(ModConfig.Type.CLIENT, BattleCamera.CONFIG);
+        container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
+        // Le bouton Configurer de la liste des mods
+        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         modEventBus.addListener((RegisterKeyMappingsEvent event) -> event.register(JOURNAL_KEY));
         modEventBus.addListener((RegisterGuiLayersEvent event) ->
                 event.registerAbove(VanillaGuiLayers.SCOREBOARD_SIDEBAR, Cobblecopains.id("tracked_quest"), QuestHud::render));
@@ -54,10 +59,12 @@ public final class CobblecopainsClient {
         NeoForge.EVENT_BUS.addListener(NpcPortrait::render);
         addBattleCamera();
         ClientAttacks.register(NeoForge.EVENT_BUS);
+        BattleMusic.register(NeoForge.EVENT_BUS);
     }
 
     private static void addBattleCamera() {
         NeoForge.EVENT_BUS.addListener(BattleCameraButton::addTo);
+        NeoForge.EVENT_BUS.addListener(BattleMusicButton::addTo);
         NeoForge.EVENT_BUS.addListener(BattleCamera::onDrag);
         NeoForge.EVENT_BUS.addListener(BattleCamera::onScroll);
         // Le viseur et la main n'ont de sens que dans les yeux du joueur

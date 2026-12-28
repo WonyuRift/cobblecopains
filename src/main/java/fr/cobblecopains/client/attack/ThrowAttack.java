@@ -34,6 +34,8 @@ final class ThrowAttack extends RushAttack {
     private final double grip;
     private final double height;
     private boolean slammed;
+    /** Le trou que laisse la cible en s'écrasant. */
+    private Crater crater;
 
     ThrowAttack(Setup setup, Style style) {
         super(setup, setup.hit() ? style.stay : 0.15F);
@@ -44,7 +46,7 @@ final class ThrowAttack extends RushAttack {
 
     @Override
     protected float end() {
-        return super.end() + 0.15F;
+        return super.end() + 0.15F + (hit ? 0.5F : 0);
     }
 
     /** Où elle est jetée. */
@@ -175,6 +177,12 @@ final class ThrowAttack extends RushAttack {
         dust(ground, power, 16);
         dust(ground, 1.8 * power, 12);
         add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + (style == Style.SEISMIC_TOSS ? 1.5 : 0.9) * power, 4, 90));
+        if (lead) {
+            // Le sol se creuse sous le choc
+            double inner = girth(target) * 0.5 + 0.2;
+            boolean big = style == Style.SEISMIC_TOSS || style == Style.STRENGTH;
+            crater = new Crater(level, random, ground, inner, inner + (big ? 1.9 : 1.4) * Math.min(1.4, power), big ? 1.0 : 0.8, now(), 0.45F);
+        }
         if (style == Style.SEISMIC_TOSS) {
             // Des mottes de terre sautent tout autour
             for (int i = 0; i < 16; i++) {
@@ -191,6 +199,9 @@ final class ThrowAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (crater != null) {
+            crater.draw(brush, time);
+        }
         if (!hit) {
             return;
         }

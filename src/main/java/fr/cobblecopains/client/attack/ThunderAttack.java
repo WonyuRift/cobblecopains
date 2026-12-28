@@ -54,8 +54,41 @@ final class ThunderAttack extends Attack {
         }
     }
 
+    /** Le sol qui saute sous la foudre. */
+    private Crater crater;
+    /** Les flammes que la foudre allume autour du point d'impact. */
+    private Spread fires;
+
     private float arrive() {
         return charge + travel;
+    }
+
+    @Override
+    protected void sounds() {
+        chargeSound();
+        if (lead && passed(charge)) {
+            // L'orage se forme au-dessus du terrain
+            Voice.common("thunder.storm", middle, 1, 1);
+        }
+        for (int i = 0; i < warned.length; i++) {
+            if (passed(arrive() - WARNINGS[i])) {
+                voice.play("zap", warned[i], 0.7F);
+            }
+        }
+        if (passed(arrive() - 0.6F)) {
+            // L'air grésille de plus en plus, puis se coupe net quand la foudre tombe
+            Voice.common("thunder.build", point, 1, 1);
+        }
+        if (passed(arrive())) {
+            Voice.close("thunder.strike", point, 1, 1);
+            if (hit) {
+                voice.play("impact", body(target, 0.5), 1);
+                hitSound(body(target, 0.5));
+            }
+        }
+        if (passed(arrive() + 0.5F)) {
+            voice.play("zap", point, 0.9F);
+        }
     }
 
     @Override
@@ -129,6 +162,13 @@ final class ThunderAttack extends Attack {
 
     private void strike() {
         Vec3 ground = ground(point);
+        if (lead) {
+            // La foudre fait sauter le sol et l'enflamme
+            double inner = (hit ? girth(target) * 0.5 : 0) + 0.3;
+            crater = new Crater(level, random, ground, inner, inner + 2.2 * Math.min(1.4, power), 1.2, arrive(), CLEAR - 0.6F);
+            fires = new Spread(level, random, ground, inner + 2.0 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState()},
+                    arrive() + 0.05F, end() - 0.4F, 0.05).thin(random, 0.22).above();
+        }
         Shake.at(point, hit ? 3 : 2);
         knock(0.25);
         add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, ground, 1.7 * power + (hit ? target.getBbWidth() * 0.5 : 0), 3, 110));
@@ -156,6 +196,12 @@ final class ThunderAttack extends Attack {
     @Override
     protected void draw(Brush brush, float time) {
         double bolt = bolt(time);
+        if (crater != null) {
+            crater.draw(brush, time);
+        }
+        if (fires != null) {
+            fires.draw(brush, time);
+        }
         if (lead) {
             // Le jour s'assombrit pour tout le monde, et la foudre l'éclaire un instant
             brush.veil(0x080A1C, 0.52 * pulse(time, 0.25, 0.7, end(), 0.7) * (1 - 0.45 * bolt));

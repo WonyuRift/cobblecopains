@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "dark_pulse", "charge": 1, "travel": 0.25 },
+    { "type": "cobblecopains:attack", "attack": "dark_pulse", "charge": 1, "travel": 0.25, "sounds": "dark", "loud": 1 },
     { "type": "animation", "animation": ["ruination", "special"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.shadowball.actor');"] },
     { "type": "pause", "pause": 0.25 },

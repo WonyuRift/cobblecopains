@@ -23,6 +23,9 @@ final class BraveBirdAttack extends RushAttack {
         this.high = 1.6 + 1.4 * breath;
     }
 
+    /** Le piqué creuse le sol sous la cible. */
+    private Crater crater;
+
     @Override
     protected float end() {
         return super.end() + AFTER;
@@ -111,10 +114,17 @@ final class BraveBirdAttack extends RushAttack {
             add(Bit.fire(Ink.FLAME, at.add(anywhere(-0.5).scale(0.5 * power)), random.nextInt(10, 18), random).speed(anywhere(0).scale(0.08 * power)).color(i % 2 == 0 ? BLUE : PALE, 1).size(0.8 * power, 0.2 * power));
         }
         cracks = cracks(ground, 9, 2.8 * power);
+        if (lead && hit) {
+            double inner = girth(target) * 0.5 + 0.2;
+            crater = new Crater(level, random, ground, inner, inner + 2.0 * Math.min(1.4, power), 1.1, strike(), 0.45F);
+        }
     }
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (crater != null) {
+            crater.draw(brush, time);
+        }
         float since = landed < 0 ? -1 : time - landed;
         double boom = since < 0 ? 0 : pulse(since, -0.02, 0.03, 0.3, 0.2);
         dim(brush, 0x04101C, 0.42 * pulse(time, 0.1, 0.5, end(), 0.6) * (1 - 0.4 * boom));

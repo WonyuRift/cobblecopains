@@ -11,7 +11,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import java.util.List;
 
 /** Le serveur demande aux joueurs proches de dessiner une attaque. */
-public record AttackPayload(String attack, int attacker, List<Target> targets, float charge, float travel) implements CustomPacketPayload {
+public record AttackPayload(String attack, int attacker, List<Target> targets, float charge, float travel, Sound sound) implements CustomPacketPayload {
     private static final Type<AttackPayload> TYPE = new Type<>(Cobblecopains.id("attack"));
     private static final StreamCodec<ByteBuf, AttackPayload> CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, AttackPayload::attack,
@@ -19,6 +19,7 @@ public record AttackPayload(String attack, int attacker, List<Target> targets, f
             Target.CODEC.apply(ByteBufCodecs.list()), AttackPayload::targets,
             ByteBufCodecs.FLOAT, AttackPayload::charge,
             ByteBufCodecs.FLOAT, AttackPayload::travel,
+            Sound.CODEC, AttackPayload::sound,
             AttackPayload::new);
 
     public record Target(int entity, boolean hit) {
@@ -28,8 +29,17 @@ public record AttackPayload(String attack, int attacker, List<Target> targets, f
                 Target::new);
     }
 
+    /** Les sons à ajouter : ceux de ce type (feu, eau…), plus forts si {@code loud} est grand. Un type vide n'ajoute rien. {@code status} : une attaque de statut, qui ne frappe pas. */
+    public record Sound(String type, float loud, boolean status) {
+        private static final StreamCodec<ByteBuf, Sound> CODEC = StreamCodec.composite(
+                ByteBufCodecs.STRING_UTF8, Sound::type,
+                ByteBufCodecs.FLOAT, Sound::loud,
+                ByteBufCodecs.BOOL, Sound::status,
+                Sound::new);
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("1").playToClient(TYPE, CODEC, (payload, context) -> ClientAttacks.start(payload));
+        event.registrar("2").playToClient(TYPE, CODEC, (payload, context) -> ClientAttacks.start(payload));
     }
 
     @Override

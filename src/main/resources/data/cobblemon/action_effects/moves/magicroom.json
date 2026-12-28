@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "magic_room", "charge": 1, "travel": 0.3 },
+    { "type": "cobblecopains:attack", "attack": "magic_room", "charge": 1, "travel": 0.3, "sounds": "psychic", "loud": 0.6, "status": true },
     { "type": "animation", "animation": ["magicroom", "status"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.psychic.actor');"] },
     { "type": "pause", "pause": 0.3 },

@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "infernal_parade", "charge": 1.15, "travel": 0.55 },
+    { "type": "cobblecopains:attack", "attack": "infernal_parade", "charge": 1.15, "travel": 0.55, "sounds": "ghost", "loud": 0.9 },
     { "type": "animation", "animation": ["infernalparade", "fire", "special", "cry"], "delay": 1.15 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.willowisp.actor_1');"] },
     { "type": "pause", "pause": 0.55 },

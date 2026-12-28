@@ -42,6 +42,8 @@ final class FuryAttack extends RushAttack {
     /** Le final du grand spectacle, ou null. */
     private final Finale finale;
     private float now;
+    /** Le sol creusé par le dernier coup, sans grand spectacle. */
+    private Crater crater;
 
     FuryAttack(Setup setup, Style style) {
         super(setup, (style.hits - 1) * style.gap + 0.12F);
@@ -57,7 +59,7 @@ final class FuryAttack extends RushAttack {
 
     @Override
     protected float end() {
-        return super.end() + (finale != null ? AFTER : 0);
+        return super.end() + (finale != null ? AFTER : hit ? 0.5F : 0);
     }
 
     /** L'instant du dernier coup. */
@@ -129,6 +131,20 @@ final class FuryAttack extends RushAttack {
             finale.strike(at, now, 14);
         }
         impact(style.look, at, style.force * (end ? 1.2 : 0.75));
+        if (finale == null && lead) {
+            Vec3 floor = ground(at);
+            double inner = girth(target) * 0.5 + 0.2;
+            if (end && crater == null && style != Style.CHIP_AWAY) {
+                // Le dernier coup creuse le sol
+                crater = new Crater(level, random, floor, inner, inner + (style == Style.RAGE ? 1.6 : 1.2) * Math.min(1.4, power), style == Style.RAGE ? 0.9 : 0.7, now, 0.4F);
+                dust(floor, 0.9 * power, 10);
+            }
+            add(new Mark(level, Ink.CRACK, null, floor, inner + (end ? 0.7 : 0.35) * power, 4, 70));
+            if (end && style == Style.ENDEAVOR) {
+                // Il a tant sué qu'une flaque reste au sol
+                add(new Mark(level, Ink.PUDDLE, null, body(attacker, 0), girth(attacker) * 0.6 + 0.4, 4, 60));
+            }
+        }
         if (style == Style.CHIP_AWAY) {
             // La défense de la cible part en morceaux
             for (int i = 0; i < (end ? 14 : 5); i++) {
@@ -157,6 +173,9 @@ final class FuryAttack extends RushAttack {
     protected void draw(Brush brush, float time) {
         if (finale != null) {
             finale.draw(brush, time);
+        }
+        if (crater != null) {
+            crater.draw(brush, time);
         }
         if (style.aura != 0) {
             aura(brush, style.aura, pulse(time, 0.15, 0.25, last() + 0.35, 0.25), time);

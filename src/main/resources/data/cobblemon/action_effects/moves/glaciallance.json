@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "icicle_crash", "charge": 1.1, "travel": 0.45 },
+    { "type": "cobblecopains:attack", "attack": "icicle_crash", "charge": 1.1, "travel": 0.45, "sounds": "ice", "loud": 1.3 },
     { "type": "animation", "animation": ["glaciallance", "physical"], "delay": 1.1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.iceshard.actor');"] },
     { "type": "pause", "pause": 0.45 },

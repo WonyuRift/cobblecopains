@@ -71,6 +71,10 @@ final class GigaImpactAttack extends RushAttack {
     private List<Vec3[]> cracks = List.of();
     private Vec3 impact;
     private float landed = -1;
+    /** Le cratère de vrais blocs autour du choc. */
+    private Crater crater;
+    /** Le sol autour du cratère prend la marque du type. */
+    private Spread spread;
 
     GigaImpactAttack(Setup setup) {
         this(setup, Comet.GIGA_IMPACT);
@@ -126,7 +130,12 @@ final class GigaImpactAttack extends RushAttack {
     protected void rush(Vec3 center) {
         super.rush(center);
         Vec3 feet = new Vec3(center.x, groundBelow(level, center), center.z);
-        add(new Mark(level, Ink.SCORCH, null, feet, 0.4 * bulk, 2, 70));
+        // La traînée brille pour le feu et l'électricité, gèle pour la glace
+        switch (comet.look) {
+            case FIRE, ELECTRIC -> add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, feet, 0.45 * bulk, 2, 80));
+            case ICE -> add(new Mark(level, Ink.FROST, null, feet, 0.5 * bulk, 2, 90));
+            default -> add(new Mark(level, Ink.SCORCH, null, feet, 0.4 * bulk, 2, 70));
+        }
         for (int i = 0; i < 3; i++) {
             add(smoke(comet.look, center.add(anywhere(-1).scale(0.5 * bulk)), random.nextInt(10, 18)).speed(forward.scale(-0.08).add(0, 0.02, 0)).size(0.5 * bulk, 1.1 * bulk));
         }
@@ -148,12 +157,46 @@ final class GigaImpactAttack extends RushAttack {
             add(smoke(comet.look, at.add(anywhere(-0.3).scale(0.5 * power)), random.nextInt(22, 36)).speed(anywhere(0.1).scale(between(0.05, 0.14) * power).add(0, 0.03, 0)).fall(-0.001, 0.94).size(0.6 * power, 1.8 * power));
         }
         cracks = cracks(ground, 10, 3.2 * power);
+        if (lead) {
+            double inner = (hit ? girth(target) * 0.5 : girth(attacker) * 0.4) + 0.3;
+            crater = new Crater(level, random, ground, inner, inner + 2.6 * Math.min(1.5, power), 1.3, strike(), 0.8F);
+            scar(ground, inner + 2.6 * Math.min(1.5, power));
+        }
+    }
+
+    /** Autour du cratère, la marque du type. */
+    private void scar(Vec3 ground, double outer) {
+        float at = strike();
+        float gone = end() - 0.25F;
+        double wide = outer + 0.9;
+        switch (comet.look) {
+            case FIRE -> fires(Ink.FLAME, ground, wide, 14);
+            case ELECTRIC -> {
+                for (int i = 0; i < 6; i++) {
+                    double angle = Math.PI * 2 * i / 6 + between(-0.3, 0.3);
+                    double far = between(outer * 0.7, wide);
+                    Vec3 spot = ground.add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
+                    spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)), spot.z);
+                    add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, spot, between(0.6, 1.0) * Math.min(1.4, power), 3, (int) (20 * (gone - at))));
+                }
+            }
+            case ICE -> spread = new Spread(level, random, ground, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.ICE.defaultBlockState(), net.minecraft.world.level.block.Blocks.PACKED_ICE.defaultBlockState()}, at, gone, 0.08);
+            case MUD -> spread = new Spread(level, random, ground, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MUD.defaultBlockState()}, at, gone, 0.08);
+            case ROCK -> spread = new Spread(level, random, ground, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.GRAVEL.defaultBlockState(), net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState()}, at, gone, 0.08).thin(random, 0.45);
+            default -> { }
+        }
     }
 
     @Override
     protected void draw(Brush brush, float time) {
         if (comet.name().startsWith("Z_")) {
             zPower(brush, time);
+        }
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
+        if (crater != null) {
+            crater.draw(brush, time);
         }
         double rushing = pulse(time, charge, 0.03, strike() + 0.05, 0.05);
         float since = landed < 0 ? -1 : time - landed;

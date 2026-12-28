@@ -1,7 +1,12 @@
 package fr.cobblecopains.client.attack;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Les coups de poing, de pied, de main et de bec : un grand membre fait de pavés jaillit et frappe la cible. */
@@ -208,7 +213,7 @@ final class PunchAttack extends RushAttack {
 
     @Override
     protected float end() {
-        return Math.max(super.end(), last() + HOLD + FADE + (crash > 0 ? 0.7F : grand() ? 1.0F : style == Style.POWER_UP_PUNCH ? 0.8F : style == Style.SKY_UPPERCUT || style == Style.REVERSAL || style == Style.WOOD_HAMMER || style == Style.LOW_SWEEP || style == Style.LOW_KICK || style == Style.REVENGE || style == Style.MEGA_KICK ? 0.45F : 0.15F));
+        return Math.max(super.end(), last() + HOLD + FADE + (crash > 0 ? 0.7F : grand() ? 1.0F : style == Style.POWER_UP_PUNCH ? 0.8F : style == Style.SKY_UPPERCUT || style == Style.REVERSAL || style == Style.WOOD_HAMMER || style == Style.LOW_SWEEP || style == Style.LOW_KICK || style == Style.REVENGE || style == Style.MEGA_KICK ? 0.45F : style == Style.BRICK_BREAK ? 0.9F : style == Style.ICE_PUNCH ? 1.7F : style == Style.ICE_HAMMER || style == Style.TRIPLE_AXEL ? 1.5F : style == Style.FIRE_PUNCH ? 1.4F : style == Style.THUNDER_PUNCH ? 0.7F : style == Style.POISON_JAB ? 1.5F : style == Style.HAMMER_ARM || style == Style.WOOD_HAMMER || style == Style.METEOR_MASH || style == Style.HIGH_JUMP_KICK || style == Style.HORN_LEECH || style == Style.SUCKER_PUNCH || style == Style.KNOCK_OFF || style == Style.BONE_CLUB || style == Style.ROCK_SMASH || style == Style.BULLET_PUNCH || style == Style.MACH_PUNCH || style == Style.BONE_RUSH || style == Style.BONEMERANG || dents() ? 0.7F : 0.15F));
     }
 
     @Override
@@ -237,10 +242,156 @@ final class PunchAttack extends RushAttack {
         }
     }
 
+    /** Poing Glace et Poing de Feu : ce que le coup laisse sur le vrai sol, glace ou feu. */
+    private record Cover(BlockPos pos, BlockState state, float born, float gone) { }
+
+    private final List<Cover> covers = new ArrayList<>();
+    /** Poing Éclair : quand la foudre tombe sur la cible. */
+    private float bolt = -1;
+    private Crater crater;
+    /** Direct Toxik : le poison gagne le sol autour de la cible. */
+    private Spread spread;
+    /** Encornebois : l'herbe pousse autour de la cible. */
+    private final Garden garden = new Garden();
+
+    /** Les blocs du sol autour de la cible, du plus près au plus loin, avec leur distance. */
+    private void around(Vec3 ground, double radius, java.util.function.BiConsumer<BlockPos, Double> each) {
+        int range = (int) Math.ceil(radius);
+        for (int x = -range; x <= range; x++) {
+            for (int z = -range; z <= range; z++) {
+                double cx = Math.floor(ground.x) + x + 0.5;
+                double cz = Math.floor(ground.z) + z + 0.5;
+                double far = Math.hypot(cx - ground.x, cz - ground.z);
+                double top = groundBelow(level, new Vec3(cx, ground.y + 2, cz));
+                if (far <= radius && Math.abs(top - ground.y) < 2) {
+                    each.accept(BlockPos.containing(cx, top - 0.01, cz), far);
+                }
+            }
+        }
+    }
+
+    /** Poing Glace : le sol gèle en partant de la cible, puis fond. */
+    private void freeze(Vec3 ground, float at) {
+        double radius = girth(target) * 0.6 + 1.3 * Math.min(1.4, power);
+        around(ground, radius, (pos, far) -> {
+            // Un bord déchiqueté
+            if (random.nextFloat() > far / radius * 0.6) {
+                covers.add(new Cover(pos, random.nextInt(3) == 0 ? Blocks.ICE.defaultBlockState() : Blocks.PACKED_ICE.defaultBlockState(), at + (float) (far * 0.07), at + 1.2F + random.nextFloat() * 0.2F));
+            }
+        });
+        spikes(ground, girth(target) * 0.6 + 0.3, 8, 0.9 * power);
+    }
+
+    /** Poing de Feu : de vrais feux prennent autour de la cible. */
+    private void ignite(Vec3 ground, float at) {
+        double radius = girth(target) * 0.6 + 1.1 * Math.min(1.4, power);
+        around(ground, radius, (pos, far) -> {
+            if (far > girth(target) * 0.4 && random.nextFloat() < 0.55) {
+                covers.add(new Cover(pos, Blocks.FIRE.defaultBlockState(), at + (float) (far * 0.06) + random.nextFloat() * 0.1F, at + 0.9F + random.nextFloat() * 0.35F));
+            }
+        });
+    }
+
+    /** La glace ou le feu sur le sol. */
+    private void drawCovers(Brush brush, float time) {
+        for (Cover cover : covers) {
+            double grow = ease((time - cover.born) / (cover.state.is(Blocks.FIRE) ? 0.12 : 0.08)) * (1 - ease((time - cover.gone) / 0.35));
+            if (grow <= 0.01) {
+                continue;
+            }
+            double top = cover.pos.getY() + 1;
+            Vec3 middle = Vec3.atCenterOf(cover.pos);
+            if (cover.state.is(Blocks.FIRE)) {
+                double h = 0.5 * grow;
+                brush.state(cover.state, new Vec3(middle.x, top + h, middle.z), new Vec3(0.5 * grow, 0, 0), new Vec3(0, h, 0), new Vec3(0, 0, 0.5 * grow));
+            } else {
+                // Une couche de glace qui s'épaissit vers le bas, puis s'amincit en fondant
+                double h = 0.505 * grow;
+                brush.state(cover.state, new Vec3(middle.x, top + 0.01 - h, middle.z), new Vec3(0.505, 0, 0), new Vec3(0, h, 0), new Vec3(0, 0, 0.505));
+            }
+        }
+    }
+
+    /** Poing Éclair : la foudre tombe du ciel sur la cible au moment du coup. */
+    private void drawBolt(Brush brush, float time) {
+        double shown = pulse(time, bolt - 0.05, 0.03, bolt + 0.25, 0.12);
+        if (shown <= 0) {
+            return;
+        }
+        Vec3 to = aim();
+        Vec3 from = to.add(side.scale(0.6)).add(0, 7 + target.getBbHeight(), 0);
+        RandomSource shape = RandomSource.create(Zap.flicker(time, 60));
+        Zap.draw(brush, Zap.path(from, to, 18, 0.6, shape.nextLong()), 0.32 * power, shown, Zap.YELLOW);
+        for (int k = 0; k < 2; k++) {
+            Zap.bolt(brush, from, to, 0.12 * power, shown, Zap.PALE, Zap.flicker(time, 61 + k));
+        }
+        brush.bright().color(Zap.YELLOW, 0.45 * shown).sprite(Ink.GLOW, 0, brush.closer(to, girth(target)), (0.8 + girth(target) * 0.6) * power, 0);
+    }
+
+    /** Casse-Brique : une brique du muret, d'abord à sa place, puis projetée par le coup. */
+    private record Brick(Vec3 home, Vec3 speed, Vec3 axis, double spin) { }
+
+    private static final net.minecraft.world.level.block.state.BlockState BRICKS = net.minecraft.world.level.block.Blocks.BRICKS.defaultBlockState();
+    private final java.util.List<Brick> bricks = new java.util.ArrayList<>();
+    private Vec3 wallAcross = Vec3.ZERO;
+    private double brickWide;
+    private double brickTall;
+
+    /** Casse-Brique : le muret de vraies briques devant la cible, brique par brique. */
+    private void buildWall() {
+        Vec3 base = ground(aim()).subtract(forward.scale(girth(target) * 0.5 + 0.4));
+        double wide = girth(target) * 1.2 + 0.6;
+        double tall = Math.min(1.3, target.getBbHeight() * 0.55 + 0.3);
+        int cols = Math.max(2, (int) Math.round(wide / 0.45));
+        int rows = Math.max(2, (int) Math.round(tall / 0.4));
+        brickWide = wide / cols;
+        brickTall = tall / rows;
+        wallAcross = side;
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                Vec3 home = base.add(side.scale((c + 0.5) * brickWide - wide / 2)).add(0, (r + 0.5) * brickTall, 0);
+                Vec3 speed = forward.scale(between(2.5, 4.5)).add(0, between(1.5, 3.5) + r * 0.4, 0).add(side.scale(between(-1.5, 1.5)));
+                bricks.add(new Brick(home, speed, anywhere(-1).normalize(), between(6, 12)));
+            }
+        }
+    }
+
+    /** Le muret sort du sol, puis vole en éclats au coup. */
+    private void drawWall(Brush brush, float time) {
+        float broken = hitAt(0);
+        double rise = ease((time - (charge - 0.45F)) / 0.15);
+        for (Brick brick : bricks) {
+            double since = time - broken;
+            Vec3 x = wallAcross.scale(brickWide * 0.48);
+            Vec3 z = forward.scale(0.14);
+            if (since < 0) {
+                if (rise > 0.01) {
+                    // Il sort du sol en montant
+                    double h = brickTall * 0.48 * rise;
+                    brush.state(BRICKS, brick.home.subtract(0, (1 - rise) * (brick.home.y - ground(aim()).y), 0), x, new Vec3(0, h, 0), z);
+                }
+                continue;
+            }
+            if (since > 0.9) {
+                continue;
+            }
+            Vec3 at = brick.home.add(brick.speed.scale(since)).add(0, -6 * since * since, 0);
+            if (at.y < ground(aim()).y - 0.2) {
+                continue;
+            }
+            org.joml.Quaternionf q = new org.joml.Quaternionf().rotationAxis((float) (since * brick.spin), (float) brick.axis.x, (float) brick.axis.y, (float) brick.axis.z);
+            double shrink = 1 - ease((since - 0.6) / 0.3);
+            brush.state(BRICKS, at, Rocks.turned(q, brickWide * 0.45 * shrink, 0, 0), Rocks.turned(q, 0, brickTall * 0.45 * shrink, 0), Rocks.turned(q, 0, 0, 0.13 * shrink));
+        }
+    }
+
     @Override
     protected void tick(float time) {
         super.tick(time);
         move(time);
+        if (lead && style == Style.BRICK_BREAK && bricks.isEmpty() && time > charge - 0.5F) {
+            buildWall();
+        }
         while (struck < style.hits && time >= hitAt(struck)) {
             struck++;
             if (hit) {
@@ -309,13 +460,108 @@ final class PunchAttack extends RushAttack {
         }
     }
 
+    /** Les coups qui marquent le sol à la fin : un cratère, de l'ombre, des pétales ou des fleurs. */
+    private boolean dents() {
+        return switch (style) {
+            case CROSS_CHOP, MEGA_PUNCH, CRABHAMMER, DRAGON_HAMMER, STOMP, HARD_PRESS, RAGE_FIST, DRAIN_PUNCH, JUMP_KICK, KARATE_CHOP, JET_PUNCH,
+                 SHADOW_PUNCH, PAYBACK, FOUL_PLAY, SPIRIT_BREAK, TROP_KICK -> true;
+            default -> false;
+        };
+    }
+
+    /** Le sol se fend et se soulève sous la cible. */
+    private void dent(Vec3 ground, float at, boolean heavy) {
+        if (crater != null) {
+            return;
+        }
+        double inner = girth(target) * 0.5 + 0.2;
+        crater = new Crater(level, random, ground, inner, inner + (heavy ? 1.5 : 1.1) * Math.min(1.4, power), heavy ? 0.85 : 0.6, at, 0.4F);
+        add(new Mark(level, Ink.CRACK, null, ground, inner + (heavy ? 0.7 : 0.5) * power, 4, 80));
+        dust(ground, (heavy ? 1.0 : 0.7) * power, 10);
+    }
+
     private void strike(int i) {
         Vec3 at = contact(i);
         boolean end = i == style.hits - 1;
         impact(style.look, at, style.force * (style.hits > 2 && !end ? 0.55 : end && style.hits > 2 ? 1.3 : 1));
         Vec3 ground = ground(at);
+        if ((style == Style.METEOR_MASH || style == Style.HIGH_JUMP_KICK) && end && lead && hit && crater == null) {
+            // Le coup s'abat : le sol se creuse sous la cible
+            double inner = girth(target) * 0.5 + 0.2;
+            crater = new Crater(level, random, ground, inner, inner + (style == Style.METEOR_MASH ? 1.9 : 1.6) * Math.min(1.4, power), 1.0, hitAt(i), 0.45F);
+            add(new Mark(level, Ink.CRACK, null, ground, inner + 0.8 * power, 4, 80));
+        }
+        if (end && lead && hit) {
+            switch (style) {
+                case HORN_LEECH -> garden.sprout(level, random, ground, girth(target) * 0.4, girth(target) * 0.5 + 1.8 * Math.min(1.4, power), 15, Garden.MEADOW, 1.05 * Math.min(1.4, power), hitAt(i), 0.3F, end() - 0.3F);
+                case SUCKER_PUNCH -> spread = new Spread(level, random, ground, girth(target) * 0.6 + 1.4 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, hitAt(i), hitAt(i) + 0.9F, 0.07);
+                case BONE_CLUB, ROCK_SMASH, BULLET_PUNCH, MACH_PUNCH, BONE_RUSH, BONEMERANG -> {
+                    if (crater == null) {
+                        // Le dernier coup marque le sol : il se fend et se soulève
+                        double inner = girth(target) * 0.5 + 0.2;
+                        boolean heavy = style == Style.BONE_CLUB || style == Style.ROCK_SMASH;
+                        crater = new Crater(level, random, ground, inner, inner + (heavy ? 1.5 : 1.1) * Math.min(1.4, power), heavy ? 0.85 : 0.6, hitAt(i), 0.4F);
+                        add(new Mark(level, Ink.CRACK, null, ground, inner + (heavy ? 0.7 : 0.5) * power, 4, 80));
+                        dust(ground, 0.8 * power, 10);
+                    }
+                }
+                case CROSS_CHOP, MEGA_PUNCH, STOMP, HARD_PRESS, RAGE_FIST -> dent(ground, hitAt(i), true);
+                case DRAIN_PUNCH, JUMP_KICK, KARATE_CHOP -> dent(ground, hitAt(i), false);
+                case CRABHAMMER, JET_PUNCH -> {
+                    // L'eau gicle et reste en flaque
+                    dent(ground, hitAt(i), style == Style.CRABHAMMER);
+                    add(new Mark(level, Ink.PUDDLE, null, ground, girth(target) * 0.6 + 0.9 * power, 4, 70));
+                    scatter(Look.WATER, at, 10, 0.2 * power, 0.25 * power);
+                }
+                case DRAGON_HAMMER -> {
+                    dent(ground, hitAt(i), true);
+                    fires(Ink.DRAGON_FLAME, ground, target.getBbWidth() * 0.6 + 0.5 * power, 7);
+                }
+                case ICE_HAMMER, TRIPLE_AXEL -> {
+                    if (style == Style.ICE_HAMMER) {
+                        dent(ground, hitAt(i), true);
+                    }
+                    freeze(ground, hitAt(i));
+                }
+                case SHADOW_PUNCH, PAYBACK, FOUL_PLAY -> spread = new Spread(level, random, ground, girth(target) * 0.6 + 1.4 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, hitAt(i), hitAt(i) + 0.9F, 0.07);
+                case SPIRIT_BREAK -> spread = new Spread(level, random, ground, girth(target) * 0.6 + 1.5 * Math.min(1.4, power), Spread.petals(), hitAt(i), hitAt(i) + 0.9F, 0.07).thin(random, 0.6).above();
+                case TROP_KICK -> garden.sprout(level, random, ground, girth(target) * 0.4, girth(target) * 0.5 + 1.6 * Math.min(1.4, power), 12, Garden.MEADOW, Math.min(1.4, power), hitAt(i), 0.3F, end() - 0.3F);
+                case KNOCK_OFF -> {
+                    if (crater == null) {
+                        double inner = girth(target) * 0.5 + 0.2;
+                        crater = new Crater(level, random, ground, inner, inner + 1.4 * Math.min(1.4, power), 0.8, hitAt(i), 0.4F);
+                        add(new Mark(level, Ink.CRACK, null, ground, inner + 0.6 * power, 4, 80));
+                    }
+                }
+                default -> { }
+            }
+        }
         switch (style) {
-            case FIRE_PUNCH, BLAZE_KICK -> fires(Ink.FLAME, ground, target.getBbWidth() * 0.6 + 0.4 * power, 8);
+            case FIRE_PUNCH, BLAZE_KICK -> {
+                fires(Ink.FLAME, ground, target.getBbWidth() * 0.6 + 0.4 * power, 8);
+                if (style == Style.FIRE_PUNCH && lead) {
+                    ignite(ground, hitAt(i));
+                }
+            }
+            case ICE_PUNCH -> {
+                if (lead) {
+                    freeze(ground, hitAt(i));
+                }
+            }
+            case POISON_JAB -> {
+                if (lead) {
+                    // Le poison gagne le sol : il devient du mycélium violet
+                    spread = new Spread(level, random, ground, girth(target) * 0.6 + 1.4 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MYCELIUM.defaultBlockState()}, hitAt(i), hitAt(i) + 1.0F, 0.08);
+                }
+            }
+            case THUNDER_PUNCH -> {
+                if (lead) {
+                    bolt = hitAt(i);
+                    Shake.at(at, 1);
+                    add(new Mark(level, Ink.SCORCH, null, ground, girth(target) * 0.7 + 0.6 * power, 4, 90));
+                    crater = new Crater(level, random, ground, girth(target) * 0.5 + 0.2, girth(target) * 0.5 + 1.4 * Math.min(1.3, power), 0.7, hitAt(i), 0.35F);
+                }
+            }
             case DUAL_CHOP -> fires(Ink.DRAGON_FLAME, ground, target.getBbWidth() * 0.6 + 0.3 * power, 5);
             case ROCK_SMASH -> {
                 for (int k = 0; k < 12; k++) {
@@ -325,11 +571,18 @@ final class PunchAttack extends RushAttack {
             }
             case HAMMER_ARM -> {
                 Shake.at(at, 1.4);
+                if (lead && hit && crater == null) {
+                    // Le poing s'abat : le sol se creuse autour de la cible
+                    crater = new Crater(level, random, ground, girth(target) * 0.5 + 0.2, girth(target) * 0.5 + 1.8 * Math.min(1.4, power), 1.0, hitAt(i), 0.45F);
+                }
                 dust(ground, 1.2 * power, 16);
                 add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + 0.9 * power, 4, 90));
             }
             case WOOD_HAMMER -> {
                 Shake.at(at, 1.6);
+                if (lead && hit && crater == null) {
+                    crater = new Crater(level, random, ground, girth(target) * 0.5 + 0.2, girth(target) * 0.5 + 2.0 * Math.min(1.4, power), 1.1, hitAt(i), 0.45F);
+                }
                 dust(ground, 1.3 * power, 16);
                 add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + 0.9 * power, 4, 90));
                 // Des copeaux et des feuilles volent
@@ -537,8 +790,24 @@ final class PunchAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        garden.draw(brush, time);
         if (grand()) {
             spectacle(brush, time);
+        }
+        if (!bricks.isEmpty()) {
+            drawWall(brush, time);
+        }
+        if (!covers.isEmpty()) {
+            drawCovers(brush, time);
+        }
+        if (crater != null) {
+            crater.draw(brush, time);
+        }
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
+        if (bolt >= 0) {
+            drawBolt(brush, time);
         }
         if (style == Style.REVERSAL || style == Style.REVENGE || grand()) {
             aura(brush, style == Style.WOOD_HAMMER ? 0x9CFF50 : style.tint, pulse(time, 0.2, 0.3, last() + 0.25, 0.25), time);

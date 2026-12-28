@@ -96,6 +96,74 @@ final class SlashAttack extends RushAttack {
     private boolean burst;
     /** Lame Solaire, grand spectacle : le monde verdit, et la lame fend le sol. Null pour les autres. */
     private final Finale finale;
+    /** Queue de Fer : les derniers points de sa queue pendant le salto, pour la traînée d'acier, et le cratère. */
+    private final java.util.LinkedList<Vec3> trail = new java.util.LinkedList<>();
+    private Crater crater;
+    /** Aéropique : le sillage d'air qui soulève le sol de chaque côté de sa course. */
+    private Crater wake;
+    /** Ombre Griffe : l'ombre gagne le sol sous la cible. */
+    private Spread spread;
+    /** Lame Feuille : l'herbe pousse le long de l'entaille. */
+    private final Garden garden = new Garden();
+    /** Tranche-Nuit, Plaie-Croix : l'entaille que la lame ouvre dans le sol. */
+    private Crater gash;
+    /** Hydro-Queue : la vague qui court dans le sol autour du coup. */
+    private Crater wave;
+
+    /** Les coups qui fendent aussi le sol sous la cible. */
+    private boolean gashed() {
+        return switch (style) {
+            case SLASH, SACRED_SWORD, STONE_AXE, BITTER_BLADE, PSYBLADE, KOWTOW_CLEAVE, CRUSH_CLAW, RAZOR_SHELL, DRAGON_TAIL, BREAKING_SWIPE,
+                 FIRE_LASH, POISON_TAIL, DIRE_CLAW, SLAM -> true;
+            default -> false;
+        };
+    }
+
+    /** La lame fend le sol sous la cible, selon {@code along} : les blocs s'écartent de part et d'autre. */
+    private void gash(Vec3 along, float at) {
+        if (gash == null) {
+            gash = new Crater();
+        }
+        Vec3 feet = body(target, 0);
+        Vec3 middle = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+        Vec3 across = new Vec3(-along.z, 0, along.x);
+        double half = girth(target) * 0.5 + 1.2 * Math.min(1.3, power);
+        int count = Math.max(3, (int) (2 * half / 0.55));
+        for (int i = 0; i < count; i++) {
+            double part = (i + 0.5) / count;
+            Vec3 spot = middle.add(along.scale(-half + 2 * half * part));
+            spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)), spot.z);
+            float born = at + 0.12F * (float) part;
+            for (int s = -1; s <= 1; s += 2) {
+                Vec3 out = across.scale(s);
+                gash.heave(level, random, spot.add(out.scale(between(0.35, 0.6))), out, between(0.3, 0.5) * Math.min(1.3, power), between(25, 40), born, born + 0.7F);
+            }
+        }
+        add(new Mark(level, Ink.CRACK, null, middle, half, 4, 70));
+    }
+
+    /** Aéropique : les blocs se soulèvent un à un derrière lui, au rythme de sa course. */
+    private void wake() {
+        wake = new Crater();
+        // Pas ground() : il ramène tout aux pieds de la cible quand le coup touche
+        Vec3 home = Nudge.home(attacker, 1);
+        Vec3 end = placed(strike(), 0);
+        Vec3 start = new Vec3(home.x, groundBelow(level, home.add(0, 0.5, 0)), home.z);
+        Vec3 stop = new Vec3(end.x, groundBelow(level, end.add(0, 0.5, 0)), end.z);
+        int count = Math.max(2, (int) (start.distanceTo(stop) / 0.6));
+        for (int i = 0; i < count; i++) {
+            double part = (i + 0.5) / count;
+            Vec3 spot = start.lerp(stop, part);
+            if (Math.abs(spot.y - start.y) > 2) {
+                continue;
+            }
+            float born = charge + (strike() - charge) * (float) Math.pow(part, 1 / 1.7);
+            for (int s = -1; s <= 1; s += 2) {
+                Vec3 out = side.scale(s);
+                wake.heave(level, random, spot.add(out.scale(girth(attacker) * 0.5 + between(0.3, 0.7))), out, between(0.2, 0.4) * Math.min(1.3, power), between(14, 28), born, born + 0.4F);
+            }
+        }
+    }
 
     SlashAttack(Setup setup, Style style) {
         super(setup, 0.1F + (style.strokes - 1) * style.gap + (style == Style.X_SCISSOR || style == Style.CROSS_POISON ? 0.2F : 0));
@@ -128,7 +196,17 @@ final class SlashAttack extends RushAttack {
 
     @Override
     protected float end() {
-        return Math.max(super.end(), strike() + style.strokes * style.gap + (float) hold() + 0.3F);
+        return Math.max(super.end(), strike() + style.strokes * style.gap + (float) hold() + (style == Style.IRON_TAIL || style == Style.SHADOW_CLAW || style == Style.NIGHT_SLASH || style == Style.X_SCISSOR || style == Style.CROSS_POISON || style == Style.LEAF_BLADE || style == Style.DRAGON_CLAW ? 0.9F : style == Style.AQUA_TAIL ? 0.7F : gashed() ? 0.9F : 0.3F));
+    }
+
+    @Override
+    protected Vec3 path(Vec3 from, Vec3 to, double done) {
+        if (style != Style.IRON_TAIL || !flips()) {
+            return super.path(from, to, done);
+        }
+        // Queue de Fer : il bondit en l'air pour faire un salto
+        double up = breath * 0.9 + target.getBbHeight() * 0.3;
+        return from.lerp(to, done).add(0, 4 * up * done * (1 - done), 0);
     }
 
     private Vec3 hand() {
@@ -150,6 +228,73 @@ final class SlashAttack extends RushAttack {
     @Override
     protected void tick(float time) {
         super.tick(time);
+        if (style == Style.IRON_TAIL) {
+            ironTail(time);
+        }
+        if (style == Style.AERIAL_ACE && lead && wake == null && time > charge - 0.05F) {
+            wake();
+        }
+        if (style == Style.AQUA_TAIL && hit && lead && struck == 0 && time >= strike()) {
+            // L'eau frappe : une flaque, et une vague dans le sol qui part de la cible
+            Vec3 floor = ground(aim());
+            wave = Crater.wave(level, random, floor, forward, girth(target) * 0.4, girth(target) * 0.6 + 2.4 * Math.min(1.4, power), 0.42 * Math.min(1.3, power), strike(), 0.08);
+            add(new Mark(level, Ink.PUDDLE, null, floor, girth(target) * 0.6 + 1.0 * power, 4, 90));
+        }
+        if (style == Style.LEAF_BLADE && hit && lead && struck == 0 && time >= strike()) {
+            // La lame fend le sol, l'herbe jaillit de chaque côté
+            gash(side, strike());
+            garden.sprout(level, random, ground(aim()), girth(target) * 0.4, girth(target) * 0.5 + 1.6 * Math.min(1.4, power), 10, Garden.GRASS, 0.9 * Math.min(1.4, power), strike() + 0.1F, 0.25F, end() - 0.4F);
+        }
+        if (gashed() && hit && lead && struck == 0 && time >= strike()) {
+            Vec3 floor = ground(aim());
+            double wide = girth(target) * 0.6 + 1.4 * Math.min(1.4, power);
+            if (style == Style.SLAM) {
+                // Souplesse : le corps s'abat, le sol se creuse
+                double inner = girth(target) * 0.5 + 0.2;
+                crater = new Crater(level, random, floor, inner, inner + 1.5 * Math.min(1.4, power), 0.85, strike(), 0.4F);
+                add(new Mark(level, Ink.CRACK, null, floor, inner + 0.7 * power, 4, 80));
+            } else {
+                gash(style == Style.CRUSH_CLAW || style == Style.DIRE_CLAW ? side.add(forward).normalize() : side, strike());
+            }
+            switch (style) {
+                case BITTER_BLADE, FIRE_LASH -> fires(Ink.FLAME, floor, girth(target) * 0.6 + 0.8 * power, 8);
+                case DRAGON_TAIL, BREAKING_SWIPE -> fires(Ink.DRAGON_FLAME, floor, girth(target) * 0.6 + 0.8 * power, 7);
+                case RAZOR_SHELL -> add(new Mark(level, Ink.PUDDLE, null, floor, girth(target) * 0.6 + 0.9 * power, 4, 80));
+                case POISON_TAIL, DIRE_CLAW -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MYCELIUM.defaultBlockState()}, strike(), strike() + 0.8F, 0.07);
+                case PSYBLADE -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.AMETHYST_BLOCK.defaultBlockState()}, strike(), strike() + 0.8F, 0.07).thin(random, 0.7);
+                // Hache de Pierre : les éclats de pierre restent au sol
+                case STONE_AXE -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.GRAVEL.defaultBlockState(), net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState()}, strike(), strike() + 0.8F, 0.07).thin(random, 0.4);
+                default -> { }
+            }
+            Shake.at(aim(), 0.6);
+        }
+        if (style == Style.NIGHT_SLASH && hit && lead && struck == 0 && time >= strike()) {
+            // La lame d'ombre fend le sol en travers
+            gash(side, strike());
+            Shake.at(aim(), 0.7);
+        }
+        if ((style == Style.X_SCISSOR || style == Style.CROSS_POISON || style == Style.DRAGON_CLAW) && hit && lead && struck < 2 && time >= strike() + struck * style.gap) {
+            if (style == Style.DRAGON_CLAW && struck == 0) {
+                // Les griffes du dragon laissent des flammes violettes
+                fires(Ink.DRAGON_FLAME, ground(aim()), girth(target) * 0.6 + 1.0 * power, 7);
+            }
+            // Les deux lames fendent le sol en X
+            Vec3 cut = side.scale(struck == 0 ? 1 : -1).add(forward).normalize();
+            gash(cut, strike() + struck * style.gap);
+        }
+        if (style == Style.SHADOW_CLAW && hit && lead && struck == 0 && time >= strike()) {
+            // Le sol se couvre de sculk, l'ombre qui luit
+            spread = new Spread(level, random, ground(aim()), girth(target) * 0.6 + 1.5 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, strike(), strike() + 0.8F, 0.07);
+        }
+        if (style == Style.AERIAL_ACE && hit && struck == 0 && time >= strike()) {
+            // Le vent éclate autour de la cible : un anneau, puis des lames qui s'envolent
+            Vec3 at = aim();
+            Shake.at(at, 0.8);
+            add(Bit.sprite(Ink.RING, at, 9, random).color(0xFFFFFF, 1).size(0.4 * power, 3.2 * power));
+            for (int k = 0; k < 10; k++) {
+                add(smoke(Look.WIND, at.add(anywhere(-0.5).scale(0.5 * power)), 16).speed(anywhere(-0.3).scale(0.25 * power)).size(0.3 * power, 0.8 * power));
+            }
+        }
         if (struck < style.strokes && time >= strike() + struck * style.gap) {
             struck++;
             double force = style.force * (style.strokes > 1 ? 0.8 : 1) * (style == Style.FURY_CUTTER ? 0.8 + 0.25 * struck : 1);
@@ -202,8 +347,24 @@ final class SlashAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        garden.draw(brush, time);
         if (finale != null) {
             finale.draw(brush, time);
+        }
+        if (wake != null) {
+            wake.draw(brush, time);
+        }
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
+        if (gash != null) {
+            gash.draw(brush, time);
+        }
+        if (wave != null) {
+            wave.draw(brush, time);
+        }
+        if (crater != null && style != Style.IRON_TAIL) {
+            crater.draw(brush, time);
         }
         Vec3 middle = hit ? body(target, 0.55) : body(target, 0.5).add(side.scale(target.getBbWidth() * 0.5 + 0.8));
         double size = style.size * power * 0.75 + target.getBbWidth() * 0.5;
@@ -259,6 +420,9 @@ final class SlashAttack extends RushAttack {
                 brush.bright().color(0xE8F8FF, 0.85).streak(Ink.BEAM, start, start.subtract(forward.scale((1.6 + 0.3 * (i % 2)) * breath)), 0.09 * breath);
             }
         }
+        if (style == Style.IRON_TAIL) {
+            ironTrail(brush, time);
+        }
         if (style == Style.IRON_TAIL && time > 0.3F && time < strike()) {
             // Sa queue brille comme du métal
             Vec3 tail = locator("tail_tip", "tail");
@@ -284,6 +448,58 @@ final class SlashAttack extends RushAttack {
                 brush.bright().color(style.look.glow, 0.5 * grown).sprite(Ink.GLOW, 0, tail, 1.5 * grown * breath, 0);
                 brush.color(0xFFFFFF, 0.9).bubble(Ink.STREAM, tail, 0.35 * grown * breath, 0.35 * grown * breath, 1, 2, time * 2);
             }
+        }
+    }
+
+    /** Queue de Fer : les petits et moyens font un salto ; les géants s'abattent d'un grand coup penché. */
+    private boolean flips() {
+        return bulk < 1.8;
+    }
+
+    /** Queue de Fer : un salto en l'air, puis la queue s'abat sur la cible et le sol se soulève. */
+    private void ironTail(float time) {
+        if (time > charge && time < strike() + 0.1F) {
+            // Il tourne sur lui-même, la tête en avant
+            double done = Math.min(1, (time - charge) / (travel + 0.1));
+            Nudge.tilt(attacker, side.reverse(), flips() ? 360 * ease(done) : 35 * Math.sin(Math.PI * done));
+            Vec3 tail = locator("tail_tip", "tail");
+            trail.addLast(tail != null ? tail : body(attacker, 0.5).subtract(forward.scale(bulk * 0.5)));
+            if (trail.size() > 7) {
+                trail.removeFirst();
+            }
+        } else if (!trail.isEmpty() && time > strike() + 0.25F) {
+            trail.clear();
+        }
+        if (lead && time > charge && time < end()) {
+            fr.cobblecopains.client.BattleCamera.showSky(breath * 0.9 + target.getBbHeight() + 1);
+        }
+        if (passed(strike())) {
+            Vec3 ground = ground(hit ? aim() : placed(time, 0));
+            double inner = (hit ? girth(target) * 0.5 : 0.3) + 0.15;
+            crater = new Crater(level, random, ground, inner, inner + 1.5 * Math.min(1.4, power), 0.8, time, 0.45F);
+            debris(ground, 8, 0.24 * power);
+            Shake.at(ground, 1);
+            add(new Mark(level, Ink.CRACK, null, ground, inner + 0.7 * power, 4, 80));
+        }
+    }
+
+    /** Queue de Fer : la traînée d'acier derrière sa queue, et le cratère. */
+    private void ironTrail(Brush brush, float time) {
+        if (trail.size() >= 3) {
+            Vec3[] path = trail.toArray(new Vec3[0]);
+            double[] outer = new double[path.length];
+            double[] inner = new double[path.length];
+            double fade = 1 - ease((time - strike()) / 0.25);
+            for (int i = 0; i < path.length; i++) {
+                double part = (double) i / (path.length - 1);
+                outer[i] = 0.22 * breath * part * fade + 0.005;
+                inner[i] = outer[i] * 0.4;
+            }
+            brush.bright().color(0xB0C8E8, 0.7 * fade).tube(Ink.HALO, path, outer, 6, 1, 0);
+            brush.color(0xFFFFFF, fade).tube(Ink.BEAM_CORE, path, inner, 5, 1, 0);
+        }
+        if (crater != null) {
+            crater.draw(brush, time);
         }
     }
 

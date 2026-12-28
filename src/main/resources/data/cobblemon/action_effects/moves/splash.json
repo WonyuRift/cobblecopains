@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "splash", "charge": 0.3, "travel": 0 },
+    { "type": "cobblecopains:attack", "attack": "splash", "charge": 0.3, "travel": 0, "sounds": "normal", "loud": 0.6, "status": true },
     { "type": "animation", "animation": ["splash", "status"], "delay": 0.3 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.watersport.actor');"] },
     { "type": "pause", "pause": 1.3 },

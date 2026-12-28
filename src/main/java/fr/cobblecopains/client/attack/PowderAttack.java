@@ -38,6 +38,10 @@ final class PowderAttack extends Attack {
 
     private final Style style;
     private final Vec3 feet;
+    /** La poudre retombe sur le sol : champignons, fleurs, une fine couche colorée. */
+    private final Garden garden = new Garden();
+    private Spread spread;
+    private boolean settled;
 
     PowderAttack(Setup setup, Style style) {
         super(setup);
@@ -47,7 +51,7 @@ final class PowderAttack extends Attack {
 
     @Override
     protected float end() {
-        return charge + travel + RAIN;
+        return charge + travel + RAIN + (hit ? 0.6F : 0);
     }
 
     /** D'où part la poudre : la fleur, ou les ailes pour les plumes. */
@@ -96,7 +100,11 @@ final class PowderAttack extends Attack {
                 add(grain(from, life).speed(speed).fall(2 * lift / life, 1));
             }
         }
-        if (time >= charge + travel * 0.8F && time < end() - 0.2F) {
+        if (hit && lead && !settled && time > charge + travel) {
+            settled = true;
+            settle();
+        }
+        if (time >= charge + travel * 0.8F && time < charge + travel + RAIN - 0.2F) {
             // La poudre tombe sur la cible, jusqu'au sol
             double far = girth(target);
             double drop = (hit ? tall : 0) + 0.8 * power;
@@ -109,17 +117,44 @@ final class PowderAttack extends Attack {
                     add(smoke(Look.NORMAL, spot, 22).speed(new Vec3(0, -drop / 26, 0)).whirl(feet, 0.05).color(style.cloud, 0.8).size(0.7 * power, 1.1 * power));
                 }
             }
-            if (time > charge + travel && time < end() - 0.5F) {
+            if (time > charge + travel && time < charge + travel + RAIN - 0.5F) {
                 shiver(0.015);
             }
         }
     }
 
+    /** Ce que la poudre fait au sol en retombant. */
+    private void settle() {
+        float at = charge + travel + 0.15F;
+        float gone = end() - 0.3F;
+        double inner = girth(target) * 0.4;
+        double wide = girth(target) * 0.6 + 1.3 * Math.min(1.4, power);
+        double size = 0.8 * Math.min(1.4, power);
+        switch (style) {
+            // Spore : des champignons sortent du sol ; Poudre Dodo : des fleurs pâles
+            case SPORE -> garden.sprout(level, random, feet, inner, wide, 11, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.BROWN_MUSHROOM.defaultBlockState(), net.minecraft.world.level.block.Blocks.RED_MUSHROOM.defaultBlockState(), net.minecraft.world.level.block.Blocks.BROWN_MUSHROOM.defaultBlockState()}, size, at, 0.45F, gone);
+            case SLEEP -> garden.sprout(level, random, feet, inner, wide, 9, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.LILY_OF_THE_VALLEY.defaultBlockState(), net.minecraft.world.level.block.Blocks.AZURE_BLUET.defaultBlockState(), net.minecraft.world.level.block.Blocks.SHORT_GRASS.defaultBlockState()}, size, at, 0.45F, gone);
+            case DECORATE -> garden.sprout(level, random, feet, inner, wide, 11, Garden.MEADOW, size, at, 0.4F, gone);
+            case SCENT -> spread = new Spread(level, random, feet, wide, Spread.petals(), at, gone, 0.06).thin(random, 0.6).above();
+            // Les autres poudres laissent une fine couche de leur couleur
+            case STUN -> spread = new Spread(level, random, feet, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.YELLOW_CARPET.defaultBlockState()}, at, gone, 0.06).thin(random, 0.45).above();
+            case RAGE -> spread = new Spread(level, random, feet, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.RED_CARPET.defaultBlockState()}, at, gone, 0.06).thin(random, 0.45).above();
+            case COTTON, FEATHER -> spread = new Spread(level, random, feet, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.WHITE_CARPET.defaultBlockState()}, at, gone, 0.06).thin(random, 0.45).above();
+            case MAGIC_POWDER -> spread = new Spread(level, random, feet, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.PURPLE_CARPET.defaultBlockState()}, at, gone, 0.06).thin(random, 0.45).above();
+            case POWDER -> spread = new Spread(level, random, feet, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SAND.defaultBlockState()}, at, gone, 0.06).thin(random, 0.5);
+            case POISON -> spread = new Spread(level, random, feet, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MYCELIUM.defaultBlockState()}, at, gone, 0.07).thin(random, 0.7);
+        }
+    }
+
     @Override
     protected void draw(Brush brush, float time) {
+        garden.draw(brush, time);
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
         double grown = pulse(time, 0.3, charge - 0.3, charge + 0.5, 0.3);
         brush.bright().color(style.cloud, 0.55 * grown).sprite(Ink.GLOW, 0, source(), 1.7 * grown * breath, 0);
-        double shown = pulse(time, charge + travel * 0.7, 0.3, end(), 0.4);
+        double shown = pulse(time, charge + travel * 0.7, 0.3, charge + travel + RAIN, 0.4);
         if (hit && shown > 0) {
             Vec3 middle = feet.add(0, target.getBbHeight() * 0.6, 0);
             brush.color(style.cloud, 0.4 * shown).sprite(Ink.GLOW, 0, middle, girth(target) * 2.8, 0);

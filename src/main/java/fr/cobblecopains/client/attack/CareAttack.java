@@ -53,6 +53,10 @@ final class CareAttack extends Attack {
     private final Style style;
     private boolean reached;
     private boolean popped;
+    /** Le sol réagit au soin : fleurs, racines, eau, plumes. */
+    private final Garden garden = new Garden();
+    private Spread spread;
+    private boolean bloomed;
 
     CareAttack(Setup setup, Style style) {
         super(setup);
@@ -86,6 +90,10 @@ final class CareAttack extends Attack {
     protected void tick(float time) {
         Vec3 feet = body(attacker, 0);
         double far = girth(attacker);
+        if (lead && !bloomed && time > arrive() - 0.1F) {
+            bloomed = true;
+            bloom(time);
+        }
         switch (style) {
             case HEAL_PULSE -> {
                 if (lead && time > 0.25F && time < charge) {
@@ -466,8 +474,38 @@ final class CareAttack extends Attack {
         return top().add(forward.scale(0.15 * breath)).add(side.scale(0.25 * breath * Math.sin(time * 9))).add(0, 0.45 * breath, 0);
     }
 
+    /** Le soin fait réagir le sol autour de celui qui se soigne. */
+    private void bloom(float time) {
+        boolean other = other() && hit;
+        Vec3 under = body(other ? target : attacker, 0);
+        Vec3 floor = new Vec3(under.x, groundBelow(level, under.add(0, 1, 0)), under.z);
+        double girth = girth(other ? target : attacker);
+        double inner = girth * 0.5 + 0.1;
+        double wide = girth * 0.6 + 1.3 * Math.min(1.4, breath);
+        double size = 0.85 * Math.min(1.4, breath);
+        float gone = end() - 0.15F;
+        int life = (int) (20 * (gone - time));
+        switch (style) {
+            // Aurore, Aromathérapie, Vibra Soin : les fleurs s'ouvrent autour de lui
+            case MORNING_SUN, AROMATHERAPY, HEAL_PULSE -> garden.sprout(level, random, floor, inner, wide, 10, Garden.MEADOW, size, time, 0.45F, gone);
+            case MOONLIGHT -> garden.sprout(level, random, floor, inner, wide, 9, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.LILY_OF_THE_VALLEY.defaultBlockState(), net.minecraft.world.level.block.Blocks.AZURE_BLUET.defaultBlockState(), net.minecraft.world.level.block.Blocks.OXEYE_DAISY.defaultBlockState()}, size, time, 0.45F, gone);
+            case INGRAIN -> {
+                // Les racines retournent la terre, l'herbe repousse
+                spread = new Spread(level, random, floor, wide * 0.8, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.ROOTED_DIRT.defaultBlockState()}, time, gone, 0.07).thin(random, 0.7);
+                garden.sprout(level, random, floor, inner, wide, 7, Garden.GRASS, size, time + 0.2F, 0.4F, gone);
+            }
+            case LIFE_DEW, AQUA_RING, REFRESH -> add(new Mark(level, Ink.PUDDLE, null, floor, inner + 0.9 * breath, 4, life));
+            case ROOST -> spread = new Spread(level, random, floor, wide * 0.8, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.WHITE_CARPET.defaultBlockState()}, time, gone, 0.06).thin(random, 0.3).above();
+            default -> { }
+        }
+    }
+
     @Override
     protected void draw(Brush brush, float time) {
+        garden.draw(brush, time);
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
         switch (style) {
             case HEAL_PULSE -> waves(brush, time);
             case LIFE_DEW -> dew(brush, time);

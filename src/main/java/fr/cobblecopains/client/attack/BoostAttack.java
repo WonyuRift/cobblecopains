@@ -58,6 +58,11 @@ final class BoostAttack extends Attack {
     private final Style style;
     private boolean started;
     private boolean landed;
+    /** Le sol autour de lui réagit à son énergie : plantes, fissures, brûlures, gravier. */
+    private final Garden garden = new Garden();
+    private Spread spread;
+    private Crater crater;
+    private boolean rooted;
     /** Combien de temps dure le saut de Rebond. */
     private static final float JUMP = 1.1F;
 
@@ -84,6 +89,10 @@ final class BoostAttack extends Attack {
     protected void tick(float time) {
         if (time < 0.3F || time > end() - 0.2F) {
             return;
+        }
+        if (lead && !rooted && time > 0.45F) {
+            rooted = true;
+            root(time);
         }
         Vec3 feet = body(attacker, 0);
         double far = girth(attacker);
@@ -233,8 +242,47 @@ final class BoostAttack extends Attack {
         }
     }
 
+    /** Le sol réagit autour de lui, selon le boost. */
+    private void root(float time) {
+        Vec3 under = body(attacker, 0);
+        Vec3 floor = new Vec3(under.x, groundBelow(level, under.add(0, 1, 0)), under.z);
+        double inner = girth(attacker) * 0.5 + 0.2;
+        double wide = girth(attacker) * 0.6 + 1.4 * Math.min(1.4, breath);
+        float gone = end() - 0.25F;
+        int life = (int) (20 * (gone - time));
+        switch (style) {
+            // Synthèse, Croissance, Force Nature, Lance-Soleil : les plantes poussent autour de lui
+            case SYNTHESIS, SOLAR_CHARGE -> garden.sprout(level, random, floor, inner, wide, 9, Garden.MEADOW, 0.9 * Math.min(1.4, breath), time, 0.5F, gone);
+            case GROWTH -> garden.sprout(level, random, floor, inner, wide, 12, Garden.GRASS, 1.0 * Math.min(1.4, breath), time, 0.5F, gone);
+            case BULK_UP, BIDE -> {
+                // Ses muscles se tendent : le sol cède sous lui
+                crater = new Crater(level, random, floor, inner, inner + 1.1 * Math.min(1.4, breath), 0.6, charge, 0.4F);
+                add(new Mark(level, Ink.CRACK, null, floor, inner + 0.6 * breath, 4, life));
+            }
+            case FOCUS_ENERGY -> add(new Mark(level, Ink.CRACK, null, floor, inner + 0.5 * breath, 4, life));
+            case CHARGE -> {
+                for (int k = 0; k < 5; k++) {
+                    double angle = k * Math.PI * 2 / 5 + between(-0.3, 0.3);
+                    double out = inner + between(0.2, 1.0);
+                    Vec3 spot = floor.add(Math.cos(angle) * out, 0, Math.sin(angle) * out);
+                    add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)), spot.z), between(0.4, 0.7) * Math.min(1.2, breath), 4, life));
+                }
+            }
+            // Poliroche : la poussière de pierre retombe en gravier
+            case ROCK_POLISH -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.GRAVEL.defaultBlockState()}, time, gone, 0.07).thin(random, 0.4);
+            default -> { }
+        }
+    }
+
     @Override
     protected void draw(Brush brush, float time) {
+        garden.draw(brush, time);
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
+        if (crater != null) {
+            crater.draw(brush, time);
+        }
         double shown = shown(time);
         if (shown <= 0) {
             return;

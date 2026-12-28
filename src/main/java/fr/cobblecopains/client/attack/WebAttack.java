@@ -26,6 +26,9 @@ final class WebAttack extends Attack {
         this.style = style;
     }
 
+    /** Toile Gluante : des toiles d'araignée restent collées au sol. */
+    private Spread webs;
+
     private float arrive() {
         return charge + travel;
     }
@@ -92,6 +95,10 @@ final class WebAttack extends Attack {
             Vec3 away = anywhere(-1).scale(between(0.5, 0.9) * breath);
             add(Bit.sprite(Ink.SPARK, mouth.add(away), 8, random).speed(away.scale(-1 / 8.5)).color(silk(), 1).size(0.2 * breath, 0.06));
         }
+        if (flat() && webs == null && time >= arrive()) {
+            Vec3 floor = center().subtract(0, 0.04, 0);
+            webs = new Spread(level, random, floor, radius() + 0.6, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.COBWEB.defaultBlockState()}, arrive(), end() - 0.4F, 0.06).thin(random, 0.3).above();
+        }
         if (!opened && time >= arrive()) {
             opened = true;
             Vec3 center = center();
@@ -119,6 +126,9 @@ final class WebAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (webs != null) {
+            webs.draw(brush, time);
+        }
         if (!lead) {
             return;
         }

@@ -1,9 +1,14 @@
 package fr.cobblecopains.client.attack;
 
+import fr.cobblecopains.client.BattleCamera;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-/** Surf et Ocroupi : une grande vague se lève sous l'attaquant, qui la chevauche, puis elle roule jusqu'à la cible et s'écrase sur elle. */
+/**
+ * Surf et Ocroupi : une grande vague se lève sous l'attaquant, qui la chevauche, puis elle roule jusqu'à la cible et s'écrase sur elle.
+ * Surf a droit au grand spectacle : une vague géante, le monde bleuit et l'eau jaillit au choc.
+ * Son dos est raccourci, pour ne pas cacher la caméra qui est derrière l'attaquant.
+ */
 final class SurfAttack extends Attack {
     private static final int COLUMNS = 16;
     /** Le profil d'une vague qui déferle, de l'arrière vers l'avant : en avant et en haut, en part de sa taille. */
@@ -36,6 +41,9 @@ final class SurfAttack extends Attack {
     }
 
     private final Style style;
+    /** Ocroupi : la boue que la vague laisse sur le sol, à mi-chemin puis autour de la cible. */
+    private Spread mudway;
+    private Spread mudpool;
     /** La hauteur de la vague et sa longueur. */
     private final double tall;
     private final double length;
@@ -44,19 +52,26 @@ final class SurfAttack extends Attack {
     private final Vec3 from;
     private final Vec3 to;
     private boolean crashed;
+    private final boolean grand;
+    /** Le dos de la vague, raccourci pour la grande vague. */
+    private final double back;
+    private final Finale finale = new Finale(0x0E3060, 0x58B8FF, 0xE8F8FF);
 
     SurfAttack(Setup setup, Style style) {
         super(setup);
         this.style = style;
-        this.tall = Math.min(4, Math.max(1.3 + 0.5 * power, target.getBbHeight() * 1.1)) * (style == Style.MUDDY_WATER ? 0.85 : 1);
+        this.grand = style == Style.SURF;
+        this.back = grand ? 0.55 : 1;
+        this.tall = grand ? Math.min(5.5, Math.max(2.2 + 0.7 * power, target.getBbHeight() * 1.5))
+                : Math.min(4, Math.max(1.3 + 0.5 * power, target.getBbHeight() * 1.1)) * 0.85;
         this.length = Math.max(tall, 1);
-        this.wide = 1.3 + 0.5 * power + target.getBbWidth() * 0.4;
+        this.wide = (grand ? 2 + 0.7 * power + target.getBbWidth() * 0.5 : 1.3 + 0.5 * power + target.getBbWidth() * 0.4);
         Vec3 feet = body(attacker, 0);
         Vec3 there = body(target, 0);
         double distance = Math.hypot(there.x - feet.x, there.z - feet.z);
         // La vague se lève sous lui : il est sur son dos
-        this.from = feet.subtract(forward.scale(RIDE * length));
-        this.to = feet.add(forward.scale(Math.max(-RIDE * length + 0.3, distance - 0.62 * length - target.getBbWidth() * 0.3)));
+        this.from = feet.subtract(forward.scale(RIDE * back * length));
+        this.to = feet.add(forward.scale(Math.max(-RIDE * back * length + 0.3, distance - 0.62 * length - target.getBbWidth() * 0.3)));
     }
 
     private float arrival() {
@@ -65,7 +80,7 @@ final class SurfAttack extends Attack {
 
     @Override
     protected float end() {
-        return arrival() + CRASH + 0.35F;
+        return arrival() + CRASH + 0.35F + (style == Style.MUDDY_WATER ? 0.6F : 0);
     }
 
     /** La crête, au ras du sol. */
@@ -114,6 +129,27 @@ final class SurfAttack extends Attack {
 
     @Override
     protected void tick(float time) {
+        if (style == Style.MUDDY_WATER && lead && mudway == null && time > charge + travel * 0.5F) {
+            // La vague de boue détrempe le sol sur son passage
+            Vec3 mid = from.lerp(to, 0.55);
+            mudway = new Spread(level, random, new Vec3(mid.x, groundBelow(level, mid.add(0, 1, 0)), mid.z), 1.2 + 0.6 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MUD.defaultBlockState()}, time, end() - 0.45F, 0.05);
+        }
+        if (style == Style.MUDDY_WATER && lead && mudpool == null && time >= arrival()) {
+            Vec3 feet = body(target, 0);
+            mudpool = new Spread(level, random, new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), girth(target) * 0.6 + 2.0 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MUD.defaultBlockState()}, time, end() - 0.4F, 0.06);
+        }
+        if (grand && lead && time < end()) {
+            BattleCamera.showSky(tall + 1);
+        }
+        if (grand && lead && time > charge - RISE && time < arrival()) {
+            // Une pluie d'embruns tombe de la crête
+            Vec3 lip = point(crest(time), between(-1, 1), CREST, time);
+            add(Bit.cube(Ink.WATER_CUBE, lip, random.nextInt(14, 22), random).speed(forward.scale(0.12).add(anywhere(0).scale(0.08))).fall(0.03, 0.97).floor(groundBelow(level, lip) + 0.05).lit().size(between(0.08, 0.15) * power, 0.04));
+            if (random.nextInt(3) == 0) {
+                Vec3 foot = point(crest(time), between(-1, 1), PROFILE.length - 1, time);
+                add(new Mark(level, Ink.PUDDLE, null, foot, 0.8 + 0.3 * power, 6, (int) (20 * (end() - time)) + 40));
+            }
+        }
         Vec3 ride = lead ? ride(time) : null;
         if (ride != null) {
             Nudge.move(attacker, ride);
@@ -131,6 +167,14 @@ final class SurfAttack extends Attack {
             if (hit) {
                 impact(style.look, aim(), 1.8);
                 knock(0.35);
+            }
+            if (grand) {
+                finale.strike(to, time, 0);
+                Vec3 spot = hit ? aim() : to;
+                for (int i = 0; i < 30; i++) {
+                    add(Bit.cube(Ink.WATER_CUBE, spot.add(anywhere(-0.5).scale(0.5)), random.nextInt(20, 34), random).speed(anywhere(0.3).scale(between(0.25, 0.5) * power)).fall(0.035, 0.97).floor(groundBelow(level, spot.add(0, 1, 0)) + 0.05).lit().size(between(0.1, 0.2) * power, 0.05));
+                }
+                add(new Mark(level, Ink.PUDDLE, null, ground(aim()), girth(target) + 1.8, 8, 90));
             }
             if (lead) {
                 Shake.at(to, 0.9);
@@ -153,30 +197,47 @@ final class SurfAttack extends Attack {
 
     /** Un point de la vague : {@code across} de -1 à 1 sur sa largeur, {@code row} sur son profil. */
     private Vec3 point(Vec3 crest, double across, int row, float time) {
-        Vec3 base = crest.add(side.scale(across * wide));
+        return point(crest, across, row, time, 1);
+    }
+
+    /** Pareil, pour une vague {@code scale} fois plus petite. */
+    private Vec3 point(Vec3 crest, double across, int row, float time, double scale) {
+        Vec3 base = crest.add(side.scale(across * wide * (0.6 + 0.4 * scale)));
         double ground = groundBelow(level, base.add(0, 2, 0));
         double shape = Math.sqrt(Math.max(0, 1 - across * across)) * (0.85 + 0.15 * Math.sin(across * 5 + time * 3));
-        double height = height(time) * shape;
+        double height = height(time) * shape * scale;
         double crash = crash(time);
         // En s'écrasant, elle bascule vers l'avant
-        double x = PROFILE[row][0] * length + crash * 0.9 * PROFILE[row][1] * length;
+        double x = (PROFILE[row][0] * (PROFILE[row][0] < 0 ? back : 1) * length + crash * 0.9 * PROFILE[row][1] * length) * scale;
         // L'eau ne peut pas s'estomper : la vague sort du sol, et y retourne après s'être écrasée
-        double sink = Math.max(1 - ease((time - charge + RISE) / RISE * 1.5), crash) * 0.55 * tall;
+        double sink = Math.max(1 - ease((time - charge + RISE) / RISE * 1.5), crash) * 0.55 * tall * scale;
         double y = PROFILE[row][1] * height * (1 - 0.6 * crash) - sink;
         return new Vec3(base.x, ground, base.z).add(forward.scale(x)).add(0, y, 0);
     }
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (mudway != null) {
+            mudway.draw(brush, time);
+        }
+        if (mudpool != null) {
+            mudpool.draw(brush, time);
+        }
         if (!lead || time < charge - RISE || time > end()) {
             return;
         }
-        Vec3 crest = crest(time);
+        if (grand) {
+            finale.draw(brush, time);
+        }
+        wave(brush, crest(time), time, 1);
+    }
+
+    private void wave(Brush brush, Vec3 crest, float time, double scale) {
         Vec3[][] rows = new Vec3[PROFILE.length][COLUMNS + 1];
         for (int c = 0; c <= COLUMNS; c++) {
             double across = 2.0 * c / COLUMNS - 1;
             for (int r = 0; r < PROFILE.length; r++) {
-                rows[r][c] = point(crest, across, r, time);
+                rows[r][c] = point(crest, across, r, time, scale);
             }
         }
         double fade = ease((end() - time) / 0.3);
@@ -187,8 +248,8 @@ final class SurfAttack extends Attack {
         for (int c = 0; c <= COLUMNS; c++) {
             double across = 2.0 * c / COLUMNS - 1;
             double shape = Math.sqrt(Math.max(0, 1 - across * across));
-            lip[c] = 0.2 * height(time) * shape + 0.02;
-            foot[c] = 0.16 * height(time) * shape + 0.02;
+            lip[c] = 0.2 * height(time) * scale * shape + 0.02;
+            foot[c] = 0.16 * height(time) * scale * shape + 0.02;
         }
         brush.color(style.foam, fade).tube(Ink.SPRAY, rows[LIP], lip, 6, 1.2, -time * 2);
         brush.tube(Ink.SPRAY, rows[PROFILE.length - 1], foot, 6, 1.2, time * 2);

@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "powder_snow", "charge": 0.8, "travel": 0.4 },
+    { "type": "cobblecopains:attack", "attack": "powder_snow", "charge": 0.8, "travel": 0.4, "sounds": "ice", "loud": 0.8 },
     { "type": "animation", "animation": ["powdersnow", "wing", "special"], "delay": 0.8 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.powdersnow.actor');"] },
     { "type": "pause", "pause": 0.4 },

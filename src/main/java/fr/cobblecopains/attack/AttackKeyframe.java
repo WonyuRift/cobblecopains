@@ -31,6 +31,12 @@ public final class AttackKeyframe extends ConditionalActionEffectKeyframe implem
     private float charge = 1;
     /** Secondes entre le départ et le choc. */
     private float travel = 0.4F;
+    /** Le type dont on ajoute les sons, comme {@code fire}. Vide : seulement les sons du fichier. */
+    private String sounds = "";
+    /** 1 pour une attaque ordinaire, plus pour une attaque puissante. */
+    private float loud = 1;
+    /** Vrai pour une attaque de statut : elle a ses propres sons, plus doux. */
+    private boolean status;
 
     public static void register() {
         ActionEffectKeyframe.Companion.getTypes().put("cobblecopains:attack", AttackKeyframe.class);
@@ -54,7 +60,7 @@ public final class AttackKeyframe extends ConditionalActionEffectKeyframe implem
             if (provider instanceof UsersProvider found && !shown.isEmpty()) {
                 for (Entity user : found.getEntities()) {
                     List<AttackPayload.Target> seen = targets.isEmpty() ? List.of(new AttackPayload.Target(user.getId(), true)) : targets;
-                    PacketDistributor.sendToPlayersTrackingEntity(user, new AttackPayload(shown, user.getId(), seen, charge, travel));
+                    PacketDistributor.sendToPlayersTrackingEntity(user, new AttackPayload(shown, user.getId(), seen, charge, travel, new AttackPayload.Sound(sounds, loud, status)));
                 }
             }
         }

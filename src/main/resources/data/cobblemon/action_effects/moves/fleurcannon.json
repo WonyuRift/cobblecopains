@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "fleur_cannon", "charge": 1.5, "travel": 0.2 },
+    { "type": "cobblecopains:attack", "attack": "fleur_cannon", "charge": 1.5, "travel": 0.2, "sounds": "fairy", "loud": 1.45 },
     { "type": "animation", "animation": ["fleurcannon", "beam", "special"], "delay": 1.5 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.aurorabeam.actor_1');"] },
     { "type": "pause", "pause": 0.2 },

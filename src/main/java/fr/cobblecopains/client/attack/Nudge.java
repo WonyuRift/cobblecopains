@@ -35,8 +35,10 @@ public final class Nudge {
     private double tallBefore;
     private double tall;
     private double tallNext;
+    /** Sa direction au moment où on a commencé à le bouger : il la garde jusqu'au bout. */
     private float body;
     private float head;
+    private boolean held;
     private boolean asked;
 
     private Nudge() { }
@@ -134,19 +136,21 @@ public final class Nudge {
         now = next;
         next = Vec3.ZERO;
         entity.setPos(entity.getPositionCodec().getBase().add(now));
-        if (entity instanceof LivingEntity living && (turning || turn != 0)) {
-            if (!turning) {
+        if (entity instanceof LivingEntity living) {
+            if (!held) {
                 body = living.yBodyRot;
                 head = living.yHeadRot;
+                held = true;
             }
-            turning = turn != 0;
+            // Minecraft croit qu'un Pokémon qu'on bouge marche, et le tourne vers là où il marchait : on lui rend sa direction
             living.yBodyRot = body + turn;
             living.yHeadRot = head + turn;
-            if (!turning) {
+            if (turning && turn == 0) {
                 // Plusieurs tours d'un coup : sans cela, il les referait à l'envers
                 living.yBodyRotO = body;
                 living.yHeadRotO = head;
             }
+            turning = turn != 0;
         }
         turn = 0;
         // Un tour complet ramène au départ : il ne doit pas se refaire à l'envers

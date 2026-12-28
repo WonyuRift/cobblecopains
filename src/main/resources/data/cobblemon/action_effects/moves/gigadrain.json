@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "giga_drain", "charge": 1, "travel": 0.3 },
+    { "type": "cobblecopains:attack", "attack": "giga_drain", "charge": 1, "travel": 0.3, "sounds": "grass", "loud": 1 },
     { "type": "animation", "animation": ["gigadrain", "grass", "special", "cry"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.gigadrain.actor');"] },
     { "type": "pause", "pause": 0.3 },

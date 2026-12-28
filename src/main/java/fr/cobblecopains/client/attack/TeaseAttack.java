@@ -51,6 +51,9 @@ final class TeaseAttack extends Attack {
 
     private final Style style;
     private boolean reached;
+    /** Ce qui reste au sol : pétales sous la cible charmée, flaque de larmes, sol fendu par la colère. */
+    private Spread spread;
+    private boolean marked;
 
     TeaseAttack(Setup setup, Style style) {
         super(setup);
@@ -67,6 +70,38 @@ final class TeaseAttack extends Attack {
         return reach() + SHOW;
     }
 
+    /** La cible réagit : le sol en garde une petite trace. */
+    private void mark(float time) {
+        float gone = end() - 0.2F;
+        int life = (int) (20 * (gone - time));
+        Vec3 feet = body(hit ? target : attacker, 0);
+        Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+        double inner = girth(hit ? target : attacker) * 0.5;
+        switch (style) {
+            case CHARM, BABY_DOLL_EYES, CAPTIVATE, SWEET_KISS, FLATTER -> {
+                if (hit) {
+                    spread = new Spread(level, random, floor, inner + 1.1 * Math.min(1.4, power), Spread.petals(), time, gone, 0.06).thin(random, 0.5).above();
+                }
+            }
+            // Les larmes tombent à ses pieds
+            case TEARFUL_LOOK, FAKE_TEARS -> {
+                Vec3 own = body(attacker, 0);
+                add(new Mark(level, Ink.PUDDLE, null, new Vec3(own.x, groundBelow(level, own.add(0, 1, 0)), own.z), girth(attacker) * 0.4 + (style == Style.FAKE_TEARS ? 0.9 : 0.6) * breath, 4, life));
+            }
+            // Il tape du pied de colère
+            case TAUNT, SWAGGER -> {
+                Vec3 own = body(attacker, 0);
+                add(new Mark(level, Ink.CRACK, null, new Vec3(own.x, groundBelow(level, own.add(0, 1, 0)), own.z), girth(attacker) * 0.4 + 0.7 * breath, 4, life));
+            }
+            case TORMENT, SPITE -> {
+                if (hit) {
+                    spread = new Spread(level, random, floor, inner + 1.0 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, time, gone, 0.07).thin(random, 0.7);
+                }
+            }
+            default -> { }
+        }
+    }
+
     /** Ce qu'il fait avant, pendant l'élan. */
     private double acting(float time) {
         return pulse(time, 0.2, 0.15, reach() + 0.1, 0.15);
@@ -75,6 +110,10 @@ final class TeaseAttack extends Attack {
     @Override
     protected void tick(float time) {
         double acting = acting(time);
+        if (lead && !marked && time >= reach()) {
+            marked = true;
+            mark(time);
+        }
         if (lead && acting > 0) {
             switch (style) {
                 case TAUNT -> {
@@ -240,6 +279,9 @@ final class TeaseAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
         switch (style) {
             case TAUNT -> anger(brush, time, 0xFFFFFF);
             case TORMENT -> torment(brush, time);

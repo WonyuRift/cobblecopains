@@ -20,9 +20,14 @@ final class BlockAttack extends Attack {
         return charge + travel;
     }
 
+    private float close() {
+        return arrive() + SHOW;
+    }
+
     @Override
     protected float end() {
-        return arrive() + SHOW;
+        // Le sol fendu au pied du mur reste un peu après lui
+        return close() + 0.5F;
     }
 
     /** Le pied du mur, derrière la cible. */
@@ -46,6 +51,14 @@ final class BlockAttack extends Attack {
             raised = true;
             Shake.at(wall(), 0.6);
             dust(wall(), 0.9 * power, 10);
+            if (lead) {
+                // Le mur sort du sol : il le fend tout le long de son pied
+                int life = (int) (20 * (end() - 0.1F - time));
+                for (int column = 0; column < COLUMNS; column += 2) {
+                    Vec3 foot = wall().add(side.scale((column - (COLUMNS - 1) / 2.0) * tile()));
+                    add(new Mark(level, Ink.CRACK, null, new Vec3(foot.x, groundBelow(level, foot.add(0, 1, 0)), foot.z), tile() * 1.2 + 0.1 * random.nextDouble(), 4, life));
+                }
+            }
             if (hit) {
                 burst(body(target, 0.5), RED, 0.9 * power);
             }
@@ -54,7 +67,7 @@ final class BlockAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
-        double shown = pulse(time, arrive() - 0.05, 0.25, end(), 0.25);
+        double shown = pulse(time, arrive() - 0.05, 0.25, close(), 0.25);
         if (shown <= 0) {
             return;
         }

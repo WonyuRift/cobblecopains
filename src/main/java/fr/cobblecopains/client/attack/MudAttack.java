@@ -41,6 +41,14 @@ final class MudAttack extends VolleyAttack {
     private final boolean sand;
     private final List<Splat> splats = new ArrayList<>();
     private float blinded = -1;
+    /** Le sol qu'il gratte : il devient de la boue, ou du sable. */
+    private Spread dug;
+    /** Le sol détrempé de boue sous la cible. */
+    private Spread soaked;
+
+    private static net.minecraft.world.level.block.state.BlockState[] of(net.minecraft.world.level.block.Block block) {
+        return new net.minecraft.world.level.block.state.BlockState[]{block.defaultBlockState()};
+    }
 
     MudAttack(Setup setup, Style style) {
         super(setup, style.shots, style.gap);
@@ -60,6 +68,12 @@ final class MudAttack extends VolleyAttack {
     @Override
     protected void tick(float time) {
         Vec3 feet = body(attacker, 0);
+        if (kicked() && lead && dug == null && time > 0.2F) {
+            // Le sol qu'il gratte se change en boue (ou en sable)
+            Vec3 front = feet.add(forward.scale(girth(attacker) * 0.7));
+            dug = new Spread(level, random, new Vec3(front.x, groundBelow(level, front.add(0, 0.5, 0)), front.z), 0.9 + 0.5 * Math.min(1.4, breath),
+                    of(sand ? net.minecraft.world.level.block.Blocks.SAND : net.minecraft.world.level.block.Blocks.MUD), 0.2F, charge + style.shots * style.gap + 0.4F, 0.06);
+        }
         if (kicked() && lead && time > 0.2F && time < charge + style.shots * style.gap) {
             // Il gratte le sol avant de tout envoyer
             Nudge.tilt(attacker, side.reverse(), 14 * pulse(time, 0.2, 0.2, charge + style.shots * style.gap, 0.15));
@@ -126,6 +140,11 @@ final class MudAttack extends VolleyAttack {
             Shake.at(shot.to, 0.3);
         }
         scatter(Look.MUD, shot.to, 3, 0.12 * power, 0.12 * power);
+        if (hit && lead && soaked == null) {
+            // La boue éclabousse le sol autour de la cible
+            float at = charge + shot.index * gap + travel;
+            soaked = new Spread(level, random, ground(shot.to), girth(target) * 0.6 + 1.1 * Math.min(1.4, power), of(net.minecraft.world.level.block.Blocks.MUD), at, end() - 0.4F, 0.06);
+        }
         if (hit && splats.size() < 6) {
             float when = charge + shot.index * gap + travel;
             splats.add(new Splat(between(-0.35, 0.35), between(0.3, 0.8), when, between(0.45, 0.7) * power));
@@ -134,6 +153,12 @@ final class MudAttack extends VolleyAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (dug != null) {
+            dug.draw(brush, time);
+        }
+        if (soaked != null) {
+            soaked.draw(brush, time);
+        }
         super.draw(brush, time);
         for (Splat splat : splats) {
             double since = time - splat.time;

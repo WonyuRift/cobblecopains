@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "poison_sting", "charge": 0.85, "travel": 0.3 },
+    { "type": "cobblecopains:attack", "attack": "poison_sting", "charge": 0.85, "travel": 0.3, "sounds": "poison", "loud": 0.8 },
     { "type": "animation", "animation": ["poisonsting", "special", "physical"], "delay": 0.85 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.razorleaf.actor_2');"] },
     { "type": "pause", "pause": 0.3 },

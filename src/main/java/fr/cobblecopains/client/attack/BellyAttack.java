@@ -22,6 +22,9 @@ final class BellyAttack extends Attack {
     private final Style style;
     private boolean done;
     private boolean reached;
+    /** Le sol qui cède sous le poids ou sous le crachat, l'herbe empoisonnée par le rot. */
+    private Crater crater;
+    private Spread spread;
 
     BellyAttack(Setup setup, Style style) {
         super(setup);
@@ -34,6 +37,12 @@ final class BellyAttack extends Attack {
 
     @Override
     protected float end() {
+        // Le sol garde un moment la trace de ce qui est arrivé
+        return close() + (style == Style.SWALLOW ? 0 : 0.6F);
+    }
+
+    /** La fin de ce qui se passe autour de lui. */
+    private float close() {
         return arrive() + switch (style) {
             case STOCKPILE -> 0.6F;
             case SWALLOW -> 1F;
@@ -77,6 +86,15 @@ final class BellyAttack extends Attack {
         };
     }
 
+    /** Le sol cède sous lui : un creux et des fissures. */
+    private void sink(net.minecraft.world.entity.Entity who, double strength, float time) {
+        Vec3 feet = body(who, 0);
+        Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+        double inner = girth(who) * 0.5;
+        crater = new Crater(level, random, floor, inner, inner + (0.7 + strength) * Math.min(1.3, power), strength, time, 0.5F);
+        add(new Mark(level, Ink.CRACK, null, floor, inner + 0.8 * power * strength + 0.3, 4, (int) (20 * (end() - 0.1F - time))));
+    }
+
     /** Là où va la boule crachée. */
     private Vec3 spot() {
         return hit ? body(target, 0.5) : aim().add(0, 0.4, 0);
@@ -92,13 +110,17 @@ final class BellyAttack extends Attack {
                     Vec3 away = anywhere(-1).scale(between(0.5, 0.9) * breath);
                     add(Bit.sprite(Ink.SPARK, at.add(away), 8, random).speed(away.scale(-1 / 8.5)).color(random.nextBoolean() ? GOLD : 0xFFFFFF, 1).size(0.24 * breath, 0.06));
                 }
-                double full = pulse(time, charge + 0.15, 0.15, end(), 0.3);
+                double full = pulse(time, charge + 0.15, 0.15, close(), 0.3);
                 if (lead && full > 0) {
                     Nudge.swell(attacker, 0.14 * full, 0.05 * full);
                 }
                 if (!done && time >= charge + 0.2F) {
                     done = true;
                     burst(belly(), GOLD, 1.1 * breath);
+                    if (lead) {
+                        // Il s'alourdit : le sol cède sous lui
+                        sink(attacker, 0.45, time);
+                    }
                 }
             }
             case SWALLOW -> {
@@ -112,7 +134,7 @@ final class BellyAttack extends Attack {
                     done = true;
                     burst(body(attacker, 0.5), GREEN, 1.3 * breath);
                 }
-                if (time > charge + 0.2F && time < end() - 0.2F && random.nextInt(2) == 0) {
+                if (time > charge + 0.2F && time < close() - 0.2F && random.nextInt(2) == 0) {
                     double angle = between(0, Math.PI * 2);
                     Vec3 at = body(attacker, 0).add(Math.cos(angle) * girth(attacker) * 0.9, between(0, 0.5) * attacker.getBbHeight(), Math.sin(angle) * girth(attacker) * 0.9);
                     add(Bit.sprite(Ink.SPARK, at, 16, random).speed(new Vec3(0, 0.06, 0)).color(GREEN, 1).size(0.3 * breath, 0.08));
@@ -132,6 +154,9 @@ final class BellyAttack extends Attack {
                     if (hit) {
                         impact(Look.FIGHT, body(target, 0.5), 1.5);
                         burst(body(target, 0.5), GOLD, 1.5 * power);
+                        if (lead) {
+                            sink(target, 0.75, time);
+                        }
                     } else {
                         burst(spot(), GOLD, 1 * power);
                     }
@@ -156,6 +181,12 @@ final class BellyAttack extends Attack {
                 if (!reached && time >= arrive()) {
                     reached = true;
                     knock(0.35);
+                    if (hit && lead) {
+                        // Le rot empoisonne l'herbe sous la cible
+                        Vec3 feet = body(target, 0);
+                        Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+                        spread = new Spread(level, random, floor, girth(target) * 0.5 + 1.2 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MYCELIUM.defaultBlockState()}, time, end() - 0.2F, 0.06).thin(random, 0.65);
+                    }
                     if (hit) {
                         burst(body(target, 0.5), GAS, 1.4 * power);
                         for (int i = 0; i < 6; i++) {
@@ -163,7 +194,7 @@ final class BellyAttack extends Attack {
                         }
                     }
                 }
-                if (time >= arrive() && time < end() - 0.2F) {
+                if (time >= arrive() && time < close() - 0.2F) {
                     shiver(0.05);
                 }
             }
@@ -172,6 +203,12 @@ final class BellyAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (crater != null) {
+            crater.draw(brush, time);
+        }
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
         switch (style) {
             case STOCKPILE -> {
                 if (time > 0.2F && time < charge + 0.25F) {
@@ -185,7 +222,7 @@ final class BellyAttack extends Attack {
                         brush.bright().color(GOLD, 0.85 * Math.sin(Math.PI * ring)).band(Ink.BEAM, body(attacker, 0.3 + 0.15 * k), radius, radius, 0.12 * breath, 6, time);
                     }
                 }
-                aura(brush, GOLD, 0.6 * pulse(time, charge + 0.1, 0.2, end(), 0.25), time);
+                aura(brush, GOLD, 0.6 * pulse(time, charge + 0.1, 0.2, close(), 0.25), time);
             }
             case SWALLOW -> {
                 double glow = pulse(time, 0.1, 0.2, charge, 0.1);
@@ -195,7 +232,7 @@ final class BellyAttack extends Attack {
                 if (time > 0.25F && time < charge + 0.25F) {
                     ball(brush, orb(time), orbSize(time), GOLD, time);
                 }
-                aura(brush, GREEN, 0.8 * pulse(time, charge + 0.15, 0.2, end(), 0.3), time);
+                aura(brush, GREEN, 0.8 * pulse(time, charge + 0.15, 0.2, close(), 0.3), time);
             }
             case SPIT_UP -> {
                 double glow = pulse(time, 0.1, 0.2, 0.4, 0.15);

@@ -138,6 +138,21 @@ final class TackleAttack extends RushAttack {
     private static final float AFTER = 0.8F;
     /** Le final du grand spectacle, ou null. */
     private final Finale finale;
+    /** Tranche-Herbe, Glissade Herbe : l'herbe pousse sur son chemin. */
+    private final Garden garden = new Garden();
+
+    /** Les charges qui marquent le sol à l'impact. */
+    private boolean dents() {
+        return switch (style) {
+            case TAKE_DOWN, SKULL_BASH, HEADBUTT, STEAMROLLER, DRAGON_RUSH, SUPERCELL_SLAM, PSYSHIELD_BASH, ACCELEROCK, DARKEST_LARIAT, SPARK -> true;
+            default -> false;
+        };
+    }
+
+    /** Les charges qui laissent une trace sur leur chemin : feu, herbe ou eau. */
+    private boolean trail() {
+        return style == Style.FLAME_CHARGE || style == Style.TEMPER_FLARE || style == Style.TRAILBLAZE || style == Style.GRASSY_GLIDE || style == Style.AQUA_STEP;
+    }
 
     TackleAttack(Setup setup, Style style) {
         super(setup, style == Style.PLAY_ROUGH ? 0.6F : style == Style.NUZZLE ? 0.45F : 0.12F);
@@ -156,7 +171,71 @@ final class TackleAttack extends RushAttack {
 
     @Override
     protected float end() {
-        return super.end() + (finale != null ? AFTER : 0);
+        return super.end() + (finale != null ? AFTER : 0) + (style == Style.ZEN_HEADBUTT || style == Style.PLAY_ROUGH || style == Style.IRON_HEAD || style == Style.DRILL_RUN ? 0.9F : style == Style.WILD_CHARGE || style == Style.LIQUIDATION || style == Style.WATERFALL || style == Style.HIGH_HORSEPOWER || style == Style.AQUA_JET ? 0.6F : style == Style.SHADOW_SNEAK || style == Style.FEINT_ATTACK ? 0.9F : 0) + (dents() || trail() ? 0.6F : 0);
+    }
+
+    /** Psykoud'Boul : un bloc du sol qui lévite après le choc. */
+    private record Lifted(net.minecraft.core.BlockPos pos, Vec3 center, double up, Vec3 axis, double spin, double delay) { }
+
+    private final java.util.List<Lifted> lifted = new java.util.ArrayList<>();
+    private float thought = -1;
+    /** Tête de Fer : le sillon que creuse la cible en reculant. */
+    private Crater furrow;
+    /** Câlinerie : des pétales roses couvrent le sol autour de la bagarre. */
+    private Spread petals;
+    /** Éclair Fou : le sol qui se soulève sous le choc électrique. */
+    private Crater blast;
+    /** Aqua-Brèche, Cascade : la vague qui court dans le sol autour du choc. */
+    private Crater wave;
+    /** Ombre Portée, Feinte : l'ombre gagne le sol sous la cible. */
+    private Spread shade;
+
+    /** L'eau frappe : une flaque, et une vague dans le sol qui part de la cible. */
+    private void splash(Vec3 ground) {
+        wave = Crater.wave(level, random, ground, forward, girth(target) * 0.4, girth(target) * 0.6 + 2.4 * Math.min(1.4, power), 0.42 * Math.min(1.3, power), strike(), 0.08);
+        add(new Mark(level, Ink.PUDDLE, null, ground, girth(target) * 0.6 + 1.0 * power, 4, 90));
+    }
+
+    /** Tête de Fer : repoussée, la cible laboure le sol derrière elle. */
+    private void furrow(float at) {
+        furrow = new Crater();
+        Vec3 feet = body(target, 0);
+        double length = 0.8 + 1.2 * Math.min(1.4, power);
+        int count = Math.max(2, (int) (length / 0.5));
+        for (int i = 0; i < count; i++) {
+            double part = (i + 0.5) / count;
+            Vec3 spot = feet.add(forward.scale(girth(target) * 0.3 + length * part));
+            spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)), spot.z);
+            float born = at + 0.25F * (float) part;
+            for (int s = -1; s <= 1; s += 2) {
+                Vec3 out = side.scale(s);
+                furrow.heave(level, random, spot.add(out.scale(girth(target) * 0.5 + between(0.1, 0.4))), out, between(0.4, 0.65) * Math.min(1.3, power), between(25, 40), born, born + 0.6F);
+            }
+        }
+    }
+
+    /** Psykoud'Boul : l'onde psychique soulève les blocs autour de la cible. */
+    private void levitate(Vec3 at, float time) {
+        thought = time;
+        Vec3 ground = ground(at);
+        double inner = girth(target) * 0.6 + 0.3;
+        double outer = inner + 1.4 * Math.min(1.4, power);
+        int range = (int) Math.ceil(outer + 1);
+        for (int x = -range; x <= range; x++) {
+            for (int z = -range; z <= range; z++) {
+                double cx = Math.floor(ground.x) + x + 0.5;
+                double cz = Math.floor(ground.z) + z + 0.5;
+                double far = Math.hypot(cx - ground.x, cz - ground.z);
+                double top = groundBelow(level, new Vec3(cx, ground.y + 2, cz));
+                // Jamais entre la cible et l'attaquant, et pas tous : un sur deux environ
+                Vec3 out = new Vec3(cx - ground.x, 0, cz - ground.z);
+                if (far < inner || far > outer || Math.abs(top - ground.y) >= 2 || out.normalize().dot(forward) < -0.5 || random.nextInt(5) < 2) {
+                    continue;
+                }
+                net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(cx, top - 0.01, cz);
+                lifted.add(new Lifted(pos, Vec3.atCenterOf(pos), between(0.9, 1.8) * (1 - 0.3 * (far - inner) / (outer - inner)), anywhere(-1).normalize(), between(1.5, 3.5), (far - inner) / (outer - inner) * 0.12));
+            }
+        }
     }
 
     private boolean element() {
@@ -171,6 +250,20 @@ final class TackleAttack extends RushAttack {
     @Override
     protected void tick(float time) {
         super.tick(time);
+        if (lead && trail() && time >= charge && time <= strike() && random.nextFloat() < 0.55F) {
+            // Sa trace reste au sol
+            Vec3 feet = placed(time, 0);
+            Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 0.6, 0)), feet.z);
+            switch (style) {
+                case FLAME_CHARGE, TEMPER_FLARE -> {
+                    add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, floor, girth(attacker) * 0.5 + 0.3, 4, 50));
+                    fires(Ink.FLAME, floor, girth(attacker) * 0.3, 1);
+                }
+                case TRAILBLAZE, GRASSY_GLIDE -> garden.sprout(level, random, floor, 0, girth(attacker) * 0.5 + 0.5, 3, Garden.GRASS, 1.0, time, 0.2F, end() - 0.3F);
+                case AQUA_STEP -> add(new Mark(level, Ink.PUDDLE, null, floor, girth(attacker) * 0.5 + 0.3, 4, 50));
+                default -> { }
+            }
+        }
         double done = done(time);
         boolean running = time > charge && time < strike();
         switch (style) {
@@ -236,6 +329,10 @@ final class TackleAttack extends RushAttack {
                 // La tête en avant
                 double down = pulse(time, charge - 0.15, 0.15, strike() + 0.1, 0.15);
                 Nudge.tilt(attacker, side, (style == Style.HEAD_SMASH ? -20 : -12) * down);
+                if (style == Style.IRON_HEAD && hit) {
+                    // Repoussée, elle glisse en arrière en labourant le sol
+                    Nudge.move(target, forward.scale((0.4 + 0.4 * Math.min(1.3, power)) * pulse(time, strike(), 0.25, strike() + 0.55, 0.35)));
+                }
                 if (style == Style.HEAD_SMASH && hit && time > strike() + 0.1F && time < strike() + 0.4F) {
                     // Le contrecoup le secoue
                     Nudge.move(attacker, side.scale(0.03 * breath * Math.sin(time * 70)));
@@ -433,14 +530,24 @@ final class TackleAttack extends RushAttack {
                 add(Bit.sprite(Ink.STAR, at.add(0, 0.3 * power, 0), 18, random).speed(anywhere(0.3).scale(0.08 * power)).fall(0.004, 0.9).color(0xFFE070, 1).size(0.3 * power, 0.1));
             }
         }
+        if (style == Style.AQUA_JET && lead && hit) {
+            // Le jet d'eau éclabousse le sol
+            splash(ground);
+        }
         if (style == Style.LIQUIDATION) {
             // L'eau éclate tout autour
             Shake.at(at, 0.9);
+            if (lead && hit) {
+                splash(ground);
+            }
             scatter(Look.WATER, at, 14, 0.2 * power, 0.3 * power);
             add(Bit.sprite(Ink.RING, at, 8, random).color(0xD8F4FF, 1).size(0.5 * power, 2.4 * power));
         }
         if (style == Style.PLAY_ROUGH) {
             burst(at, 0xFF90D0, 1.4 * power);
+            if (lead && hit) {
+                petals = new Spread(level, random, ground(at), girth(target) * 0.6 + 1.6 * Math.min(1.4, power), Spread.petals(), strike(), strike() + 1.0F, 0.06).above();
+            }
             for (int k = 0; k < 6; k++) {
                 add(Bit.sprite(Ink.HEART, at, 18, random).speed(anywhere(0.3).scale(0.1 * power)).fall(0.004, 0.9).color(0xFFFFFF, 1).size(0.35 * power, 0.1));
             }
@@ -449,6 +556,18 @@ final class TackleAttack extends RushAttack {
             burst(at, Zap.YELLOW, (style == Style.WILD_CHARGE ? 1.8 : style == Style.SPARK ? 1.3 : 0.9) * power);
             if (style == Style.WILD_CHARGE) {
                 Shake.at(at, 1.1);
+                if (lead && hit) {
+                    // Le choc électrique brûle et soulève le sol autour de la cible
+                    double inner = girth(target) * 0.5 + 0.2;
+                    blast = new Crater(level, random, ground, inner, inner + 1.6 * Math.min(1.4, power), 0.8, strike(), 0.4F);
+                    add(new Mark(level, Ink.SCORCH, null, ground, inner + 0.9 * power, 4, 90));
+                    for (int k = 0; k < 5; k++) {
+                        // Des éclairs courent sur le sol
+                        double angle = random.nextDouble() * Math.PI * 2;
+                        Vec3 out = ground.add(Math.cos(angle) * (inner + 1.4 * power), 0.1, Math.sin(angle) * (inner + 1.4 * power));
+                        add(Bit.sprite(Ink.SPARK, out, random.nextInt(8, 14), random).color(Zap.YELLOW, 1).size(0.4 * power, 0.1));
+                    }
+                }
                 add(Bit.sprite(Ink.FLASH, at, 6, random).color(0xFFF4A0, 1).size(2.4 * power, 0.2));
             }
             for (int i = 0; i < 10; i++) {
@@ -475,6 +594,9 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.FEINT_ATTACK || style == Style.SHADOW_SNEAK || style == Style.PHANTOM_FORCE) {
             burst(at, style == Style.FEINT_ATTACK ? 0x8A70C0 : 0x6A50B0, 1.4 * power);
+            if (style != Style.PHANTOM_FORCE && lead && hit) {
+                shade = new Spread(level, random, ground, girth(target) * 0.6 + 1.4 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, strike(), strike() + 0.9F, 0.07);
+            }
             add(Bit.sprite(Ink.SLASH, at, 7, random).turn(style == Style.SHADOW_SNEAK ? 1.57 : 0.6).color(0xD8C8FF, 1).size(1.3 * power, 2.2 * power));
             for (int i = 0; i < 6; i++) {
                 add(smoke(Look.DARK, at, random.nextInt(10, 18)).speed(anywhere(0).scale(0.08)).size(0.4 * power, 0.9 * power));
@@ -498,22 +620,59 @@ final class TackleAttack extends RushAttack {
         }
         if (style == Style.WATERFALL) {
             Shake.at(at, 1);
+            if (lead && hit) {
+                splash(ground);
+            }
             scatter(Look.WATER, at, 14, 0.2 * power, 0.3 * power);
         }
         if (style == Style.ZEN_HEADBUTT) {
             Shake.at(at, 1);
             burst(at, 0xF0A0FF, 1.3 * power);
+            if (lead) {
+                levitate(at, strike());
+            }
             for (int i = 0; i < 3; i++) {
                 add(Bit.sprite(Ink.RING, at, 8 + 2 * i, random).color(i == 1 ? 0xFFFFFF : 0xF0A0FF, 1).size(0.3 * power, (1.8 + 0.6 * i) * power));
             }
         }
+        if (style == Style.DRILL_RUN && lead && hit) {
+            // La vrille laboure le sol derrière la cible
+            furrow(strike());
+            dust(ground, 1.1 * power, 12);
+            add(new Mark(level, Ink.CRACK, null, ground.add(forward.scale(0.8)), girth(target) * 0.6 + 0.5 * power, 4, 80));
+        }
         if (style == Style.IRON_HEAD) {
             Shake.at(at, 1.1);
             burst(at, 0xE0ECFF, 1.4 * power);
+            if (lead && hit) {
+                furrow(strike());
+                dust(ground, 1.1 * power, 12);
+                add(new Mark(level, Ink.CRACK, null, ground.add(forward.scale(0.8)), girth(target) * 0.6 + 0.6 * power, 4, 80));
+            }
             add(Bit.sprite(Ink.RING, at, 8, random).color(0xFFFFFF, 1).size(0.4 * power, 2.4 * power));
+        }
+        if (dents() && lead && hit && blast == null) {
+            double inner = girth(target) * 0.5 + 0.2;
+            boolean heavy = style == Style.SKULL_BASH || style == Style.STEAMROLLER || style == Style.DRAGON_RUSH || style == Style.SUPERCELL_SLAM;
+            switch (style) {
+                // Dark Lariat : l'ombre gagne le sol ; Étincelle : le sol est brûlé
+                case DARKEST_LARIAT -> shade = new Spread(level, random, ground, girth(target) * 0.6 + 1.5 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, strike(), strike() + 0.9F, 0.07);
+                case SPARK -> add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, ground, inner + 0.6 * power, 4, 70));
+                default -> {
+                    // Le choc fend et soulève le sol
+                    blast = new Crater(level, random, ground, inner, inner + (heavy ? 1.6 : 1.1) * Math.min(1.4, power), heavy ? 0.9 : 0.6, strike(), 0.4F);
+                    add(new Mark(level, style == Style.SUPERCELL_SLAM ? Ink.SCORCH : Ink.CRACK, style == Style.SUPERCELL_SLAM ? Ink.SCORCH_GLOW : null, ground, inner + (heavy ? 0.8 : 0.5) * power, 4, 80));
+                    dust(ground, (heavy ? 1.0 : 0.7) * power, 10);
+                }
+            }
         }
         if (style == Style.HIGH_HORSEPOWER) {
             Shake.at(at, 1.3);
+            if (lead && hit) {
+                // Le coup de sabot creuse le sol
+                double inner = girth(target) * 0.5 + 0.2;
+                blast = new Crater(level, random, ground, inner, inner + 1.8 * Math.min(1.4, power), 1.0, strike(), 0.4F);
+            }
             dust(ground, 1.2 * power, 14);
             add(new Mark(level, Ink.CRACK, null, ground, target.getBbWidth() * 0.6 + 0.7 * power, 4, 80));
         }
@@ -554,6 +713,40 @@ final class TackleAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (furrow != null) {
+            furrow.draw(brush, time);
+        }
+        if (petals != null) {
+            petals.draw(brush, time);
+        }
+        garden.draw(brush, time);
+        if (shade != null) {
+            shade.draw(brush, time);
+        }
+        if (blast != null) {
+            blast.draw(brush, time);
+        }
+        if (wave != null) {
+            wave.draw(brush, time);
+        }
+        if (thought >= 0) {
+            // Les blocs montent d'un coup, flottent en tournant dans une lueur rose, puis retombent
+            for (Lifted block : lifted) {
+                double since = time - thought - block.delay;
+                if (since <= 0) {
+                    continue;
+                }
+                double fall = Math.max(0, since - 0.75) / 0.22;
+                double up = fall >= 1 ? -1 : block.up * ease(since / 0.25) * (1 - fall * fall) + 0.05 * Math.sin(since * 6 + block.spin);
+                if (up < 0) {
+                    continue;
+                }
+                double turn = Math.min(since, 0.75) * block.spin;
+                Vec3 center = block.center.add(0, up, 0);
+                brush.block(block.pos, center, new org.joml.Quaternionf().rotationAxis((float) turn, (float) block.axis.x, (float) block.axis.y, (float) block.axis.z));
+                brush.bright().color(0xF0A0FF, 0.35 * Math.min(1, since * 5) * (1 - Math.min(1, fall))).sprite(Ink.GLOW, 0, brush.closer(center, 0.6), 1.5, 0);
+            }
+        }
         if (finale != null) {
             finale.draw(brush, time);
         }

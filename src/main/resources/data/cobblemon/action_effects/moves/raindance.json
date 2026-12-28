@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "rain_dance", "charge": 1, "travel": 0.9 },
+    { "type": "cobblecopains:attack", "attack": "rain_dance", "charge": 1, "travel": 0.9, "sounds": "water", "loud": 0.6, "status": true },
     { "type": "animation", "animation": ["raindance", "dance", "status", "cry"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.watersport.actor');"] },
     { "type": "pause", "pause": 0.9 },

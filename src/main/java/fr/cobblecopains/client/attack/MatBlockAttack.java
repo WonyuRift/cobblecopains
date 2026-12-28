@@ -10,6 +10,8 @@ final class MatBlockAttack extends Attack {
 
     private boolean up;
     private boolean down;
+    /** La terre nue là où le tatami était posé. */
+    private Spread bare;
 
     MatBlockAttack(Setup setup) {
         super(setup);
@@ -50,6 +52,12 @@ final class MatBlockAttack extends Attack {
             Shake.at(hinge(), 0.7);
             dust(hinge(), wide() * 0.6, 12);
             burst(hinge().add(0, tall() * 0.5, 0), 0xFFF0C8, 1.1 * breath);
+            if (lead) {
+                // Le sol se fend là où il a frappé, et la terre se voit sous le tatami relevé
+                add(new Mark(level, Ink.CRACK, null, hinge(), wide() * 0.45, 4, (int) (20 * (end() + 0.4F - time))));
+                Vec3 under = hinge().add(forward.scale(tall() * 0.5));
+                bare = new Spread(level, random, new Vec3(under.x, groundBelow(level, under.add(0, 1, 0)), under.z), Math.min(wide(), tall()) * 0.5, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.COARSE_DIRT.defaultBlockState(), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), net.minecraft.world.level.block.Blocks.ROOTED_DIRT.defaultBlockState()}, time, end() - FLIP, 0.04).thin(random, 0.8);
+            }
         }
         if (!down && time >= end() - 0.05F) {
             down = true;
@@ -59,6 +67,9 @@ final class MatBlockAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (bare != null) {
+            bare.draw(brush, time);
+        }
         double raised = raised(time);
         double shown = pulse(time, charge - 0.3, 0.2, end(), 0.15);
         if (shown <= 0) {

@@ -19,9 +19,14 @@ final class LickAttack extends Attack {
         return charge + travel;
     }
 
+    private float close() {
+        return reach() + LICK + BACK;
+    }
+
     @Override
     protected float end() {
-        return reach() + LICK + BACK;
+        // La flaque de bave reste un peu après
+        return close() + (hit ? 0.7F : 0);
     }
 
     /** Le bout de la langue : il monte le long de la cible pendant qu'elle lèche. */
@@ -47,6 +52,11 @@ final class LickAttack extends Attack {
             if (hit) {
                 knock(0.05);
                 burst(body(target, 0.4), 0xFFB0D0, 0.8 * power);
+                if (lead) {
+                    // La bave goutte et fait une flaque à ses pieds
+                    Vec3 feet = body(target, 0);
+                    add(new Mark(level, Ink.PUDDLE, null, new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), girth(target) * 0.4 + 0.45 * Math.min(1.4, power), 8, (int) (20 * (end() - 0.1F - time))));
+                }
             }
         }
         if (hit && time > reach() && time < reach() + LICK) {

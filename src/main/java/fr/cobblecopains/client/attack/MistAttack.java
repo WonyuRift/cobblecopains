@@ -2,15 +2,16 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.world.phys.Vec3;
 
-/** Brume et Tourniquet : il s'entoure d'un brouillard froid, ou tourne sur lui-même en arrosant tout autour. Lance-Boue arrose de boue, Champ Électrifié couvre le terrain d'éclairs. */
+/**
+ * Brume et Tourniquet : il s'entoure d'un brouillard froid, ou tourne sur lui-même en arrosant tout autour. Lance-Boue arrose de boue.
+ * Les champs (Électrifié, Herbu, Brumeux, Psychique) partent de lui en une onde qui couvre tout le terrain ; le champ qui dure prend ensuite le relais ({@link Weather}).
+ */
 final class MistAttack extends Attack {
     private static final float SHOW = 1.4F;
     private static final int SPOUTS = 6;
 
     /** Buée Noire : jusqu'où s'étend la brume noire. */
     private static final double HAZE = 3.5;
-    /** Le rayon d'un champ : il couvre tout le terrain. */
-    private static final double FIELD = 4.2;
 
     enum Style { MIST, WATER_SPORT, HAZE, MISTY_TERRAIN, GRASSY_TERRAIN, MUD_SPORT, ELECTRIC_TERRAIN, PSYCHIC_TERRAIN }
 
@@ -19,18 +20,11 @@ final class MistAttack extends Attack {
         return style == Style.MISTY_TERRAIN || style == Style.GRASSY_TERRAIN || style == Style.ELECTRIC_TERRAIN || style == Style.PSYCHIC_TERRAIN;
     }
 
-    /** La couleur du champ, puis sa couleur pâle. */
-    private int fieldColor(boolean pale) {
-        return switch (style) {
-            case GRASSY_TERRAIN -> pale ? 0xD0F8B0 : 0x90E060;
-            case ELECTRIC_TERRAIN -> pale ? 0xFFF4A8 : 0xE8C830;
-            case PSYCHIC_TERRAIN -> pale ? 0xF0C8FF : 0xC070F0;
-            default -> pale ? 0xFFD0F0 : 0xFFA8E0;
-        };
-    }
-
     private final Style style;
     private boolean splashed;
+    /** Le sol réagit : de la boue. */
+    private Spread cover;
+    private boolean marked;
 
     MistAttack(Setup setup, Style style) {
         super(setup);
@@ -39,7 +33,19 @@ final class MistAttack extends Attack {
 
     @Override
     protected float end() {
-        return charge + SHOW;
+        return charge + (field() ? FieldWave.SPREAD + FieldWave.LINGER : SHOW);
+    }
+
+    /** L'onde du champ, qui part de ses pieds. */
+    private FieldWave wave;
+
+    private FieldWave.Kind kind() {
+        return switch (style) {
+            case ELECTRIC_TERRAIN -> FieldWave.Kind.ELECTRIC;
+            case GRASSY_TERRAIN -> FieldWave.Kind.GRASSY;
+            case PSYCHIC_TERRAIN -> FieldWave.Kind.PSYCHIC;
+            default -> FieldWave.Kind.MISTY;
+        };
     }
 
     private double shown(float time) {
@@ -53,6 +59,31 @@ final class MistAttack extends Attack {
 
     @Override
     protected void tick(float time) {
+        if (lead && !marked && time >= charge) {
+            marked = true;
+            Vec3 feet = body(attacker, 0);
+            Vec3 under = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+            if (field()) {
+                wave = new FieldWave(level, under, charge, kind());
+            }
+            switch (style) {
+                // Lance-Boue : la boue couvre le sol autour de lui
+                case MUD_SPORT -> cover = new Spread(level, random, under, reach() + 0.6, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MUD.defaultBlockState()}, charge, end() - 0.4F, 0.06);
+                // Tourniquet : des flaques
+                case WATER_SPORT -> {
+                    double far = reach() + 0.6;
+                    int life = (int) (20 * (end() - charge)) - 6;
+                    for (int i = 0; i < 6; i++) {
+                        double angle = between(0, Math.PI * 2);
+                        double out = Math.sqrt(between(0.05, 1)) * far;
+                        Vec3 spot = under.add(Math.cos(angle) * out, 0, Math.sin(angle) * out);
+                        spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 1.5, 0)), spot.z);
+                        add(new Mark(level, Ink.PUDDLE, null, spot, between(0.6, 1.2), 4, life));
+                    }
+                }
+                default -> { }
+            }
+        }
         if (time < 0.25F || time > end() - 0.3F) {
             return;
         }
@@ -75,26 +106,10 @@ final class MistAttack extends Attack {
             return;
         }
         if (field()) {
-            boolean grass = style == Style.GRASSY_TERRAIN;
-            boolean electric = style == Style.ELECTRIC_TERRAIN;
             if (time < charge) {
-                gather(grass ? Look.GRASS : electric ? Look.ELECTRIC : Look.MAGIC, body(attacker, 0.6), breath);
-                return;
-            }
-            // Une brume rose, ou verte pour Champ Herbu, se pose sur tout le terrain, et des étincelles y brillent
-            Vec3 middle = feet.add(forward.scale(2.5));
-            for (int i = 0; i < 2; i++) {
-                double angle = between(0, Math.PI * 2);
-                Vec3 out = new Vec3(Math.cos(angle), 0, Math.sin(angle));
-                Vec3 spot = middle.add(out.scale(FIELD * Math.sqrt(between(0, 1))));
-                spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 2, 0)) + between(0.1, 0.5), spot.z);
-                add(Bit.sprite(Ink.PUFF, spot, random.nextInt(30, 46), random).speed(out.scale(0.008)).color(grass ? (i % 2 == 0 ? 0xB8F0A0 : 0xD8F8B8) : electric ? (i % 2 == 0 ? 0xFFF0A0 : 0xFFF8D0) : i % 2 == 0 ? 0xFFC8E8 : 0xF0D8FF, electric ? 0.22 : 0.3).lit().size(0.8, 1.6));
-            }
-            Vec3 spark = middle.add(anywhere(-1).multiply(1, 0, 1).scale(FIELD));
-            add(Bit.sprite(Ink.SPARK, new Vec3(spark.x, groundBelow(level, spark.add(0, 2, 0)) + 0.2, spark.z), 16, random).speed(new Vec3(0, 0.03, 0)).color(random.nextBoolean() ? fieldColor(false) : 0xFFFFFF, 1).size(0.3, 0.05));
-            if (grass && random.nextInt(2) == 0) {
-                // Des brins d'herbe et des feuilles montent du sol
-                add(Bit.sprite(Ink.LEAF, new Vec3(spark.x, groundBelow(level, spark.add(0, 2, 0)) + 0.1, spark.z), 24, random).speed(new Vec3(0, 0.04, 0)).whirl(middle, 0.05).size(0.3, 0.2));
+                gather(style == Style.GRASSY_TERRAIN ? Look.GRASS : style == Style.ELECTRIC_TERRAIN ? Look.ELECTRIC : Look.MAGIC, body(attacker, 0.6), breath);
+            } else if (wave != null) {
+                wave.tick(time, random, this::add);
             }
             return;
         }
@@ -142,6 +157,9 @@ final class MistAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (cover != null) {
+            cover.draw(brush, time);
+        }
         double shown = shown(time);
         if (shown <= 0) {
             return;
@@ -150,7 +168,9 @@ final class MistAttack extends Attack {
             return;
         }
         if (field()) {
-            terrain(brush, time);
+            if (wave != null) {
+                wave.draw(brush, time);
+            }
             return;
         }
         Vec3 feet = shown(attacker, 0, brush);
@@ -196,27 +216,5 @@ final class MistAttack extends Attack {
         }
         brush.bright().color(Look.WATER.glow, 0.35 * shown).sprite(Ink.GLOW, 0, middle, girth(attacker) * 2.6, 0);
         brush.color(0xFFFFFF, 0.7 * shown).band(Ink.SPRAY, feet.add(0, 0.03, 0), reach * 0.85, reach * 1.1, 0.4 * breath, 6, time * 3);
-    }
-
-    /** Champ Brumeux et Champ Herbu : un grand cercle rose ou vert se pose sur le sol. */
-    private void terrain(Brush brush, float time) {
-        double laid = pulse(time, charge, 0.4, end(), 0.4);
-        if (laid <= 0) {
-            return;
-        }
-        Vec3 middle = shown(attacker, 0, brush).add(forward.scale(2.5));
-        Vec3 ground = new Vec3(middle.x, groundBelow(level, middle.add(0, 2, 0)) + 0.05, middle.z);
-        brush.bright().color(fieldColor(false), 0.35 * laid).band(Ink.HALO, ground, FIELD * laid, FIELD * laid * 1.05, 0.3, 24, time);
-        brush.color(fieldColor(true), 0.5 * laid).band(Ink.BEAM, ground, FIELD * 0.98 * laid, FIELD * laid, 0.06, 24, -time);
-        if (style == Style.ELECTRIC_TERRAIN) {
-            // Des éclairs courent au ras du sol, ici et là
-            for (int i = 0; i < 5; i++) {
-                double angle = i * 1.26 + 0.7 * (int) (time * 6);
-                double far = FIELD * (0.25 + 0.15 * ((i * 3 + (int) (time * 6)) % 5));
-                Vec3 spot = middle.add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
-                spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 2, 0)) + 0.15, spot.z);
-                Zap.crackle(brush, spot, 0.7, 2, 0.04, laid, Zap.YELLOW, Zap.flicker(time, 60 + i));
-            }
-        }
     }
 }

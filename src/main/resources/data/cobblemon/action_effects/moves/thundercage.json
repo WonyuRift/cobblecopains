@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "thunder_cage", "charge": 0.9, "travel": 0.4 },
+    { "type": "cobblecopains:attack", "attack": "thunder_cage", "charge": 0.9, "travel": 0.4, "sounds": "electric", "loud": 1 },
     { "type": "animation", "animation": ["thundercage", "bind", "special"], "delay": 0.9 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.thundershock.actor');"] },
     { "type": "pause", "pause": 0.4 },

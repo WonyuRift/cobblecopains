@@ -4,7 +4,8 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Arrays;
 
-/** Ultralaser : toute la lumière autour de lui est aspirée dans sa bouche, puis un rayon énorme part, creuse le sol et explose sur la cible. Il doit ensuite reprendre son souffle. */
+/** Ultralaser : toute la lumière autour de lui est aspirée dans sa bouche, puis un rayon énorme part, creuse le sol et explose sur la cible. Il doit ensuite reprendre son souffle.
+ * Les vrais blocs du sol se soulèvent en tranchée sous le rayon, puis en cratère à l'explosion. */
 final class HyperBeamAttack extends Attack {
     /** Les grands rayons : la forme d'Ultralaser, avec leurs couleurs. */
     enum Beam {
@@ -116,6 +117,12 @@ final class HyperBeamAttack extends Attack {
     /** Les traces de brûlure déjà posées le long du rayon. */
     private int burnt;
     private boolean blown;
+    /** Les blocs soulevés sous le rayon, puis le cratère de l'explosion. */
+    private final Crater trench = new Crater();
+    private Crater crater;
+    /** Autour du cratère, le sol prend la couleur du rayon : fleurs, glace, ombre, gemmes, feu. */
+    private final Garden garden = new Garden();
+    private Spread spread;
 
     HyperBeamAttack(Setup setup) {
         this(setup, Beam.HYPER_BEAM);
@@ -125,6 +132,31 @@ final class HyperBeamAttack extends Attack {
         super(setup);
         this.palette = beam;
         this.end = hit ? body(target, 0.5) : aim();
+        if (lead) {
+            dig();
+        }
+    }
+
+    /** La tranchée : de chaque côté du rayon, les blocs se soulèvent quand il passe au-dessus. */
+    private void dig() {
+        Vec3 mouth = mouth();
+        Vec3 start = body(attacker, 0).add(forward.scale(girth(attacker) * 0.6 + 0.3));
+        Vec3 stop = ground(end);
+        int count = Math.max(2, (int) (start.distanceTo(stop) / 0.7));
+        double strength = Math.min(1.3, power);
+        for (int i = 0; i < count; i++) {
+            double part = (i + 0.5) / count;
+            Vec3 above = mouth.lerp(end, part);
+            Vec3 spot = start.lerp(stop, part);
+            if (above.y - groundBelow(level, above.add(0, 0.5, 0)) > 3) {
+                continue;
+            }
+            for (int s = -1; s <= 1; s += 2) {
+                Vec3 out = side.scale(s);
+                float born = fire() + travel * (float) part;
+                trench.heave(level, random, spot.add(out.scale(between(0.4, 0.9) * strength)), out, between(0.15, 0.35) * strength, between(15, 30), born, stop() + 0.15F);
+            }
+        }
     }
 
     private float fire() {
@@ -133,6 +165,24 @@ final class HyperBeamAttack extends Attack {
 
     private float arrive() {
         return charge + travel;
+    }
+
+    /** Le sol autour du cratère prend la couleur du rayon. */
+    private void scorch(Vec3 ground, double outer, float time) {
+        double wide = outer + 1.0;
+        float gone = end() - 0.3F;
+        switch (palette.look) {
+            case GRASS -> garden.sprout(level, random, ground, outer * 0.8, wide + 0.5, 14, Garden.MEADOW, 1.0 * Math.min(1.4, power), time + 0.1F, 0.5F, gone);
+            case ICE -> spread = new Spread(level, random, ground, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.ICE.defaultBlockState(), net.minecraft.world.level.block.Blocks.PACKED_ICE.defaultBlockState()}, time, gone, 0.08);
+            case POISON -> spread = new Spread(level, random, ground, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MYCELIUM.defaultBlockState()}, time, gone, 0.08);
+            case DARK, GHOST -> spread = new Spread(level, random, ground, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, time, gone, 0.08).thin(random, 0.8);
+            case MAGIC -> spread = new Spread(level, random, ground, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.AMETHYST_BLOCK.defaultBlockState()}, time, gone, 0.08).thin(random, 0.55);
+            case PETAL -> spread = new Spread(level, random, ground, wide, Spread.petals(), time, gone, 0.07).thin(random, 0.7).above();
+            case ROCK -> spread = new Spread(level, random, ground, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.GRAVEL.defaultBlockState(), net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState()}, time, gone, 0.08).thin(random, 0.45);
+            case FIRE -> fires(Ink.FLAME, ground, wide, 14);
+            case DRAGON -> fires(Ink.DRAGON_FLAME, ground, wide, 12);
+            default -> { }
+        }
     }
 
     /** La fin du rayon : la grande explosion. */
@@ -202,6 +252,13 @@ final class HyperBeamAttack extends Attack {
         if (!blown && time >= stop()) {
             blown = true;
             Vec3 ground = ground(end);
+            if (lead) {
+                double inner = (hit ? girth(target) * 0.5 : 0.3) + 0.3;
+                crater = new Crater(level, random, ground, inner, inner + 2.4 * Math.min(1.5, power), 1.2, time, 0.8F);
+                if (palette != Beam.HYPER_BEAM) {
+                    scorch(ground, inner + 2.4 * Math.min(1.5, power), time);
+                }
+            }
             Shake.at(end, hit ? 2.6 : 1.8);
             knock(0.4);
             add(Bit.sprite(Ink.FLASH, end, 7, random).color(0xFFFFFF, 1).size(3 * power, 0.6));
@@ -224,6 +281,14 @@ final class HyperBeamAttack extends Attack {
     protected void draw(Brush brush, float time) {
         if (palette.name().startsWith("Z_")) {
             zPower(brush, time);
+        }
+        trench.draw(brush, time);
+        garden.draw(brush, time);
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
+        if (crater != null) {
+            crater.draw(brush, time);
         }
         double beam = thick(time);
         double blast = pulse(time, stop() - 0.02, 0.03, stop() + 0.35, 0.25);

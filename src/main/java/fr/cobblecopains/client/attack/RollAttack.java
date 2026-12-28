@@ -37,6 +37,8 @@ final class RollAttack extends RushAttack {
 
     /** Rouleau d'Acier, grand spectacle : le monde se teinte d'acier, et le choc fend le sol. Null pour les autres. */
     private final Finale finale;
+    /** Le sol se soulève de part et d'autre, là où il roule. Pas pour Rouleau d'Acier. */
+    private Crater groove;
 
     RollAttack(Setup setup, Style style) {
         super(setup, 0.1F);
@@ -59,9 +61,42 @@ final class RollAttack extends RushAttack {
                 : all - 360 * ease((time - strike()) / (end() - strike() - 0.1));
     }
 
+    /** Il roule : de chaque côté, le sol se soulève à son passage. */
+    private void groove() {
+        groove = new Crater();
+        Vec3 start = placed(charge, 0);
+        Vec3 stop = placed(strike(), 0);
+        int count = Math.max(2, (int) (start.distanceTo(stop) / 0.6));
+        double y = groundBelow(level, start.add(0, 0.5, 0));
+        for (int i = 0; i < count; i++) {
+            float at = charge + travel * (float) Math.pow((i + 0.5) / count, 1 / 1.7);
+            Vec3 spot = placed(at, 0);
+            spot = new Vec3(spot.x, groundBelow(level, new Vec3(spot.x, y + 1, spot.z)), spot.z);
+            if (Math.abs(spot.y - y) > 2) {
+                continue;
+            }
+            for (int s = -1; s <= 1; s += 2) {
+                Vec3 out = side.scale(s);
+                groove.heave(level, random, spot.add(out.scale(radius * 0.7 + between(0.15, 0.35))), out, between(0.18, 0.32) * Math.min(1.3, power), between(18, 30), at, at + 0.55F);
+            }
+        }
+    }
+
     @Override
     protected void tick(float time) {
         super.tick(time);
+        if (lead && finale == null && groove == null && time >= charge) {
+            groove();
+        }
+        if (lead && finale == null && time >= charge && time <= strike() && random.nextFloat() < 0.6F) {
+            // Sa trace reste au sol : brûlée, gelée ou fendue
+            Vec3 feet = placed(time, 0);
+            Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 0.6, 0)), feet.z);
+            add(new Mark(level, style == Style.FLAME_WHEEL ? Ink.SCORCH : style == Style.ICE_BALL ? Ink.FROST : Ink.CRACK, null, floor, radius * 0.9, 4, 50));
+            if (style == Style.FLAME_WHEEL) {
+                fires(Ink.FLAME, floor, radius * 0.5, 1);
+            }
+        }
         if (time < START || time > end() - 0.05F) {
             return;
         }
@@ -116,6 +151,9 @@ final class RollAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (groove != null) {
+            groove.draw(brush, time);
+        }
         if (finale != null) {
             finale.draw(brush, time);
         }

@@ -72,6 +72,11 @@ final class MindAttack extends Attack {
 
     private final Style style;
     private boolean done;
+    /** Le sol réagit à sa force qui monte : fleurs, ombre, flammes, blocs qui flottent, sol qui cède. */
+    private final Garden garden = new Garden();
+    private Spread spread;
+    private Crater crater;
+    private boolean grounded;
     /** Cognobidon : le dernier coup déjà frappé. */
     private int drums = -1;
     /** Trempette : le dernier saut déjà retombé. */
@@ -93,6 +98,42 @@ final class MindAttack extends Attack {
         return pulse(time, 0.3, 0.3, end(), 0.35);
     }
 
+    /** Sa force monte : le sol autour de lui en garde la marque. */
+    private void ground(float time) {
+        Vec3 feet = body(attacker, 0);
+        Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+        double inner = girth(attacker) * 0.5 + 0.1;
+        double wide = girth(attacker) * 0.6 + 1.3 * Math.min(1.4, breath);
+        float gone = end() - 0.25F;
+        int life = (int) (20 * (gone - time));
+        switch (style) {
+            case CURSE, NASTY_PLOT -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, time, gone, 0.07).thin(random, style == Style.CURSE ? 0.75 : 0.6);
+            case DRAGON_DANCE -> fires(Ink.DRAGON_FLAME, floor, wide, 10);
+            case QUIVER_DANCE -> spread = new Spread(level, random, floor, wide, Spread.petals(), time, gone, 0.06).thin(random, 0.6).above();
+            case COSMIC_POWER -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.AMETHYST_BLOCK.defaultBlockState()}, time, gone, 0.07).thin(random, 0.5);
+            case GEOMANCY -> garden.sprout(level, random, floor, inner, wide + 0.6, 14, Garden.MEADOW, 1.0 * Math.min(1.4, breath), time, 0.45F, gone);
+            case SPLASH -> add(new Mark(level, Ink.PUDDLE, null, floor, inner + 0.9 * breath, 4, life));
+            case TAIL_GLOW, SHIFT_GEAR -> add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, floor, inner + 0.6 * breath, 3, life));
+            case CALM_MIND, MEDITATE -> {
+                // L'esprit clair : quelques cailloux flottent autour de lui
+                crater = new Crater();
+                for (int i = 0; i < 6; i++) {
+                    double angle = i * Math.PI * 2 / 6 + between(-0.3, 0.3);
+                    double out = inner + 0.5 + between(0, 0.9) * Math.min(1.3, breath);
+                    Vec3 spot = floor.add(Math.cos(angle) * out, 0, Math.sin(angle) * out);
+                    crater.levitate(level, random, spot, between(0.5, 1.0) * Math.min(1.3, breath), time + (float) between(0.1, 0.3), gone - (float) between(0, 0.1));
+                }
+            }
+            // Sa force pèse sur le sol : il cède et se fend
+            case BELLY_DRUM, ENDURE, SLACK_OFF -> {
+                crater = new Crater(level, random, floor, inner, inner + 1.2 * Math.min(1.3, breath), 0.7, time, 0.6F);
+                add(new Mark(level, Ink.CRACK, null, floor, inner + 0.9 * breath, 4, life));
+            }
+            case SWORDS_DANCE, HONE_CLAWS, WORK_UP, HOWL, COIL -> add(new Mark(level, Ink.CRACK, null, floor, inner + 0.8 * breath, 4, life));
+            default -> { }
+        }
+    }
+
     /** Paresse : combien il est couché, de 0 à 1. */
     private double lying(float time) {
         return pulse(time, 0.3, 0.35, end() - 0.2, 0.3);
@@ -105,6 +146,10 @@ final class MindAttack extends Attack {
 
     @Override
     protected void tick(float time) {
+        if (lead && !grounded && time > charge) {
+            grounded = true;
+            ground(time);
+        }
         double shown = shown(time);
         if (shown <= 0) {
             return;
@@ -316,6 +361,13 @@ final class MindAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        garden.draw(brush, time);
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
+        if (crater != null) {
+            crater.draw(brush, time);
+        }
         double shown = shown(time);
         if (shown <= 0) {
             return;

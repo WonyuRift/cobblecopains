@@ -46,9 +46,17 @@ final class BoltAttack extends Attack {
         return charge + travel;
     }
 
+    /** Coup d'Jus : la décharge brûle et soulève le sol tout autour de lui. */
+    private Crater blast;
+
+    private float close() {
+        return arrive() + style.last + (style == Style.THUNDER_WAVE && hit ? STUCK : 0.15F) + (style == Style.DISCHARGE ? 0.4F : 0);
+    }
+
     @Override
     protected float end() {
-        return arrive() + style.last + (style == Style.THUNDER_WAVE && hit ? STUCK : 0.15F);
+        // La brûlure sous la cible luit encore un peu après
+        return close() + (hit && style != Style.DISCHARGE ? 0.6F : 0);
     }
 
     /** Ses joues, d'où part l'électricité. */
@@ -58,6 +66,15 @@ final class BoltAttack extends Attack {
 
     @Override
     protected void tick(float time) {
+        if (style == Style.DISCHARGE && lead && blast == null && time > arrive()) {
+            // Le sol se soulève et noircit autour de lui
+            Vec3 feet = body(attacker, 0);
+            Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+            double inner = girth(attacker) * 0.6 + 0.2;
+            blast = new Crater(level, random, floor, inner, inner + 2.2 * Math.min(1.4, breath), 0.75, time, style.last + 0.1F);
+            add(new Mark(level, Ink.SCORCH, null, floor, inner + 1.6 * breath, 4, 90));
+            Shake.at(feet, 0.8);
+        }
         if (lead && time > 0.2F && time < charge && random.nextInt(2) == 0) {
             // L'électricité crépite sur ses joues, ou sur tout son corps
             Vec3 at = style == Style.DISCHARGE ? body(attacker, between(0.2, 0.9)).add(anywhere(-1).scale(girth(attacker) * 0.6)) : cheek(random.nextBoolean() ? 1 : -1);
@@ -78,6 +95,12 @@ final class BoltAttack extends Attack {
             } else {
                 burst(at, Zap.YELLOW, 0.8 * power);
             }
+            if (hit && lead && style != Style.DISCHARGE) {
+                // L'éclair brûle le sol sous la cible, la brûlure luit encore un moment
+                Vec3 feet = body(target, 0);
+                double size = girth(target) * 0.4 + (style == Style.THUNDER_WAVE ? 0.25 : 0.2 * style.strands + 0.25) * Math.min(1.4, power);
+                add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), size, 4, (int) (20 * (end() - 0.1F - time))));
+            }
             for (int i = 0; i < (style == Style.THUNDER_WAVE ? 6 : 12); i++) {
                 add(Bit.sprite(Ink.SPARK, at, random.nextInt(8, 16), random).speed(anywhere(-0.3).scale(between(0.1, 0.25) * power)).fall(0.02, 0.9).color(i % 3 == 0 ? 0xFFFFFF : Zap.YELLOW, 1).size(0.3 * power, 0.06));
             }
@@ -88,11 +111,11 @@ final class BoltAttack extends Attack {
         if (time < arrive() + style.last) {
             // Elle est électrocutée
             shiver(0.04);
-        } else if (style == Style.THUNDER_WAVE && time < end() - 0.1F && (int) (time * 20) % 7 < 2) {
+        } else if (style == Style.THUNDER_WAVE && time < close() - 0.1F && (int) (time * 20) % 7 < 2) {
             // Paralysée : elle tressaute par moments
             shiver(0.03);
         }
-        if (time < end() - 0.1F && random.nextInt(2) == 0) {
+        if (time < close() - 0.1F && random.nextInt(2) == 0) {
             Vec3 spot = body(target, between(0.2, 1)).add(anywhere(-1).scale(girth(target) * 0.6));
             add(Bit.sprite(Ink.SPARK, spot, 8, random).speed(anywhere(-1).scale(0.05)).color(Zap.YELLOW, 1).size(0.25 * power, 0.05));
         }
@@ -100,6 +123,9 @@ final class BoltAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (blast != null) {
+            blast.draw(brush, time);
+        }
         double charging = pulse(time, 0.2, 0.2, arrive() + 0.1, 0.15);
         if (lead && charging > 0 && style != Style.DISCHARGE) {
             // Ses joues s'allument
@@ -156,7 +182,7 @@ final class BoltAttack extends Attack {
 
     /** Cage Éclair : des anneaux électriques l'enferment et des éclairs crépitent sur elle. */
     private void cage(Brush brush, float time) {
-        double shown = pulse(time, arrive(), 0.12, end(), 0.25);
+        double shown = pulse(time, arrive(), 0.12, close(), 0.25);
         if (shown <= 0) {
             return;
         }

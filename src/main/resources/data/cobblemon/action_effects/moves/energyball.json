@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "energy_ball", "charge": 1.2, "travel": 0.45 },
+    { "type": "cobblecopains:attack", "attack": "energy_ball", "charge": 1.2, "travel": 0.45, "sounds": "grass", "loud": 1.15 },
     { "type": "animation", "animation": ["energyball", "grass", "special"], "delay": 1.2 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.seedbomb.actor');"] },
     { "type": "pause", "pause": 0.45 },

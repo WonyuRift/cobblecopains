@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "mud_sport", "charge": 0.8, "travel": 0 },
+    { "type": "cobblecopains:attack", "attack": "mud_sport", "charge": 0.8, "travel": 0, "sounds": "ground", "loud": 0.6, "status": true },
     { "type": "animation", "animation": ["mudsport", "status"], "delay": 0.8 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.watersport.actor');"] },
     { "type": "pause", "pause": 1.3 },

@@ -13,6 +13,8 @@ final class HexAttack extends Attack {
 
     private boolean opened;
     private boolean closed;
+    /** Le sol maudit sous la cible. */
+    private Spread cursed;
 
     HexAttack(Setup setup) {
         super(setup);
@@ -28,7 +30,8 @@ final class HexAttack extends Attack {
 
     @Override
     protected float end() {
-        return shut() + HOLD;
+        // L'ombre au sol reste un peu après
+        return shut() + HOLD + (hit ? 0.5F : 0);
     }
 
     /** Sous la cible, ou sur le sol à côté si l'attaque rate. */
@@ -52,6 +55,10 @@ final class HexAttack extends Attack {
         if (!opened && time >= arrive()) {
             opened = true;
             add(Bit.sprite(Ink.RING, floor().add(0, 0.2, 0), 9, random).color(VIOLET, 1).size(0.5 * power, radius() * 2.4));
+            if (hit && lead) {
+                // Le cercle maudit noircit le sol
+                cursed = new Spread(level, random, floor(), radius(), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, time, end() - 0.2F, 0.05).thin(random, 0.75);
+            }
         }
         if (time >= arrive() && time < shut()) {
             // Des étincelles tournent autour d'elle, elle tremble
@@ -74,6 +81,9 @@ final class HexAttack extends Attack {
                 Shake.at(middle, 0.8);
                 knock(0.15);
                 impact(Look.GHOST, middle, 1.2);
+                if (lead) {
+                    fires(Ink.GHOST_FLAME, floor(), radius(), 7);
+                }
             }
             for (int i = 0; i < 10; i++) {
                 add(puff(Look.GHOST, middle, random.nextInt(10, 18)).speed(anywhere(-0.1).scale(between(0.06, 0.14) * power)).fall(-0.004, 0.9).size(0.5 * power, 0.12));
@@ -83,6 +93,9 @@ final class HexAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (cursed != null) {
+            cursed.draw(brush, time);
+        }
         // Ses yeux s'allument de violet
         double charging = pulse(time, 0.2, 0.25, arrive(), 0.2);
         if (charging > 0) {

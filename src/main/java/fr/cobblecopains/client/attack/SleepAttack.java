@@ -20,6 +20,9 @@ final class SleepAttack extends Attack {
 
     private final Style style;
     private boolean reached;
+    /** Repos : le creux où il s'affale. Ronflement : le sol qui ondule jusqu'à la cible. */
+    private Crater crater;
+    private boolean flopped;
 
     SleepAttack(Setup setup, Style style) {
         super(setup);
@@ -95,6 +98,22 @@ final class SleepAttack extends Attack {
         if (style == Style.SNORE && time >= arrive() && time < end() - 0.2F) {
             shiver(0.05);
         }
+        if (lead && !flopped && style == Style.REST && time > 0.5F) {
+            // Il s'affale : le sol se creuse un peu sous lui
+            flopped = true;
+            Vec3 feet = body(attacker, 0);
+            Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+            double inner = girth(attacker) * 0.5;
+            crater = new Crater(level, random, floor, inner, inner + 0.9 * Math.min(1.3, breath), 0.35, time, 0.8F);
+            add(new Mark(level, Ink.CRACK, null, floor, inner + 0.5 * breath, 4, (int) (20 * (end() - 0.1F - time))));
+        }
+        if (lead && !flopped && style == Style.SNORE && time >= charge) {
+            // Le ronflement fait onduler le sol devant lui
+            flopped = true;
+            Vec3 feet = body(attacker, 0).add(forward.scale(girth(attacker) * 0.5));
+            Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+            crater = Crater.wave(level, random, floor, forward, 0.3, Math.max(2, aim().subtract(feet).horizontalDistance() + 0.8), 0.35 * Math.min(1.3, power), time, Math.max(0.03, travel / 6));
+        }
         if (style == Style.REST && time > arrive() && time < end() - 0.2F && random.nextInt(2) == 0) {
             // Ses forces reviennent
             double angle = between(0, Math.PI * 2);
@@ -105,6 +124,9 @@ final class SleepAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (crater != null) {
+            crater.draw(brush, time);
+        }
         // Les Z montent en se balançant, de plus en plus grands
         double gap = style == Style.SLEEP_TALK ? 0.22 : 0.3;
         for (int k = 0; k < 8; k++) {

@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "thunderous_kick", "charge": 1, "travel": 0.24 },
+    { "type": "cobblecopains:attack", "attack": "thunderous_kick", "charge": 1, "travel": 0.24, "sounds": "fighting", "loud": 1.15 },
     { "type": "animation", "animation": ["thunderouskick", "kick", "physical"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.thundershock.actor');"] },
     { "type": "pause", "pause": 0.24 },

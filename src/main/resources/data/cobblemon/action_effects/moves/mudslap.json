@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "mud_slap", "charge": 0.85, "travel": 0.35 },
+    { "type": "cobblecopains:attack", "attack": "mud_slap", "charge": 0.85, "travel": 0.35, "sounds": "ground", "loud": 0.8 },
     { "type": "animation", "animation": ["mudslap", "special"], "delay": 0.85 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.mudbomb.actor');"] },
     { "type": "pause", "pause": 0.35 },

@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "grudge", "charge": 1, "travel": 0 },
+    { "type": "cobblecopains:attack", "attack": "grudge", "charge": 1, "travel": 0, "sounds": "ghost", "loud": 0.6, "status": true },
     { "type": "animation", "animation": ["grudge", "status"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.shadowball.actor');"] },
     { "type": "pause", "pause": 1 },

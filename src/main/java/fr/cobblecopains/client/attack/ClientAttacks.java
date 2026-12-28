@@ -105,13 +105,16 @@ public final class ClientAttacks {
         KINDS.put("rock_slide", setup -> new RockAttack(setup, RockAttack.Style.ROCK_SLIDE));
         // Les jets et les rayons
         KINDS.put("water_gun", setup -> new StreamAttack(setup, StreamAttack.Style.WATER_GUN));
-        KINDS.put("hydro_pump", setup -> new StreamAttack(setup, StreamAttack.Style.HYDRO_PUMP));
-        KINDS.put("flamethrower", setup -> new StreamAttack(setup, StreamAttack.Style.FLAMETHROWER));
+        KINDS.put("hydro_pump", HydroCannonAttack::new);
+        KINDS.put("flamethrower", FlameJetAttack::new);
         KINDS.put("overheat", setup -> new StreamAttack(setup, StreamAttack.Style.OVERHEAT));
         KINDS.put("dragon_breath", setup -> new StreamAttack(setup, StreamAttack.Style.DRAGON_BREATH));
         KINDS.put("flash_cannon", setup -> new StreamAttack(setup, StreamAttack.Style.FLASH_CANNON));
-        KINDS.put("solar_beam", setup -> new StreamAttack(setup, StreamAttack.Style.SOLAR_BEAM));
+        KINDS.put("solar_beam", SunBeamAttack::new);
         KINDS.put("leaf_storm", LeafStormAttack::new);
+        KINDS.put("frenzy_plant", FrenzyPlantAttack::new);
+        KINDS.put("rock_fall", RockFallAttack::new);
+        KINDS.put("psychic_lift", PsychicLiftAttack::new);
         // Les zones
         KINDS.put("fire_spin", setup -> new VortexAttack(setup, VortexAttack.Style.FIRE_SPIN));
         KINDS.put("inferno", setup -> new VortexAttack(setup, VortexAttack.Style.INFERNO));
@@ -125,7 +128,7 @@ public final class ClientAttacks {
         KINDS.put("rain_dance", RainDanceAttack::new);
         KINDS.put("absorb", setup -> new DrainAttack(setup, DrainAttack.Style.ABSORB));
         KINDS.put("mega_drain", setup -> new DrainAttack(setup, DrainAttack.Style.MEGA_DRAIN));
-        KINDS.put("earthquake", setup -> new QuakeAttack(setup, false));
+        KINDS.put("earthquake", QuakeWaveAttack::new);
         KINDS.put("surf", setup -> new SurfAttack(setup, SurfAttack.Style.SURF));
         KINDS.put("muddy_water", setup -> new SurfAttack(setup, SurfAttack.Style.MUDDY_WATER));
         KINDS.put("feather_dance", setup -> new PowderAttack(setup, PowderAttack.Style.FEATHER));
@@ -230,23 +233,23 @@ public final class ClientAttacks {
         KINDS.put("z_ground", setup -> new GigaImpactAttack(setup, GigaImpactAttack.Comet.Z_GROUND));
         KINDS.put("z_rock", setup -> new GigaImpactAttack(setup, GigaImpactAttack.Comet.Z_ROCK));
         KINDS.put("z_steel", setup -> new GigaImpactAttack(setup, GigaImpactAttack.Comet.Z_STEEL));
-        KINDS.put("max_flare", setup -> new MaxAttack(setup, Look.FIRE, 0xFF7A20));
-        KINDS.put("max_geyser", setup -> new MaxAttack(setup, Look.WATER, 0x50B8FF));
-        KINDS.put("max_overgrowth", setup -> new MaxAttack(setup, Look.GRASS, 0x9CFF50));
-        KINDS.put("max_lightning", setup -> new MaxAttack(setup, Look.ELECTRIC, 0xFFE040));
-        KINDS.put("max_hailstorm", setup -> new MaxAttack(setup, Look.ICE, 0x9CE0FF));
+        KINDS.put("max_flare", setup -> new MaxAttack(setup, Look.FIRE, 0xFF7A20, FieldWave.Kind.SUN));
+        KINDS.put("max_geyser", setup -> new MaxAttack(setup, Look.WATER, 0x50B8FF, FieldWave.Kind.RAIN));
+        KINDS.put("max_overgrowth", setup -> new MaxAttack(setup, Look.GRASS, 0x9CFF50, FieldWave.Kind.GRASSY));
+        KINDS.put("max_lightning", setup -> new MaxAttack(setup, Look.ELECTRIC, 0xFFE040, FieldWave.Kind.ELECTRIC));
+        KINDS.put("max_hailstorm", setup -> new MaxAttack(setup, Look.ICE, 0x9CE0FF, FieldWave.Kind.SNOW));
         KINDS.put("max_knuckle", setup -> new MaxAttack(setup, Look.FIGHT, 0xFF9A48));
         KINDS.put("max_ooze", setup -> new MaxAttack(setup, Look.POISON, 0xB060E8));
         KINDS.put("max_quake", setup -> new MaxAttack(setup, Look.MUD, 0xD0A468));
         KINDS.put("max_airstream", setup -> new MaxAttack(setup, Look.WIND, 0xC8ECFF));
-        KINDS.put("max_mindstorm", setup -> new MaxAttack(setup, Look.MAGIC, 0xFF70C8));
+        KINDS.put("max_mindstorm", setup -> new MaxAttack(setup, Look.MAGIC, 0xFF70C8, FieldWave.Kind.PSYCHIC));
         KINDS.put("max_flutterby", setup -> new MaxAttack(setup, Look.BUG, 0xC8F060));
-        KINDS.put("max_rockfall", setup -> new MaxAttack(setup, Look.ROCK, 0xFFD9A0));
+        KINDS.put("max_rockfall", setup -> new MaxAttack(setup, Look.ROCK, 0xFFD9A0, FieldWave.Kind.SAND));
         KINDS.put("max_phantasm", setup -> new MaxAttack(setup, Look.GHOST, 0x7E70F4));
         KINDS.put("max_wyrmwind", setup -> new MaxAttack(setup, Look.DRAGON, 0x9A6CFF));
         KINDS.put("max_darkness", setup -> new MaxAttack(setup, Look.DARK, 0xA060D8));
         KINDS.put("max_steelspike", setup -> new MaxAttack(setup, Look.STEEL, 0xDCEBFF));
-        KINDS.put("max_starfall", setup -> new MaxAttack(setup, Look.PETAL, 0xFFA0D4));
+        KINDS.put("max_starfall", setup -> new MaxAttack(setup, Look.PETAL, 0xFFA0D4, FieldWave.Kind.MISTY));
         KINDS.put("max_strike", setup -> new MaxAttack(setup, Look.NORMAL, 0xFFF0D0));
         KINDS.put("giga_impact", setup -> new GigaImpactAttack(setup));
         KINDS.put("howl", setup -> new MindAttack(setup, MindAttack.Style.HOWL));
@@ -288,7 +291,7 @@ public final class ClientAttacks {
         KINDS.put("cross_chop", setup -> new PunchAttack(setup, PunchAttack.Style.CROSS_CHOP));
         KINDS.put("disarming_voice", setup -> new TauntAttack(setup, TauntAttack.Style.DISARMING_VOICE));
         KINDS.put("baby_doll_eyes", setup -> new TeaseAttack(setup, TeaseAttack.Style.BABY_DOLL_EYES));
-        KINDS.put("icy_wind", setup -> new WaveAttack(setup, WaveAttack.Style.ICY_WIND));
+        KINDS.put("icy_wind", IcyWindAttack::new);
         KINDS.put("sing", setup -> new TauntAttack(setup, TauntAttack.Style.SING));
         KINDS.put("misty_terrain", setup -> new MistAttack(setup, MistAttack.Style.MISTY_TERRAIN));
         KINDS.put("hyper_voice", setup -> new TauntAttack(setup, TauntAttack.Style.HYPER_VOICE));
@@ -328,7 +331,7 @@ public final class ClientAttacks {
         KINDS.put("mega_kick", setup -> new PunchAttack(setup, PunchAttack.Style.MEGA_KICK));
         // Les attaques célèbres : la famille de Pikachu
         KINDS.put("thunder_shock", setup -> new BoltAttack(setup, BoltAttack.Style.THUNDER_SHOCK));
-        KINDS.put("thunderbolt", setup -> new BoltAttack(setup, BoltAttack.Style.THUNDERBOLT));
+        KINDS.put("thunderbolt", ThunderboltAttack::new);
         KINDS.put("thunder", setup -> new ThunderAttack(setup));
         KINDS.put("discharge", setup -> new BoltAttack(setup, BoltAttack.Style.DISCHARGE));
         KINDS.put("thunder_wave", setup -> new BoltAttack(setup, BoltAttack.Style.THUNDER_WAVE));
@@ -418,7 +421,7 @@ public final class ClientAttacks {
         KINDS.put("iron_head", setup -> new TackleAttack(setup, TackleAttack.Style.IRON_HEAD));
         KINDS.put("metal_burst", MetalBurstAttack::new);
         KINDS.put("sand_tomb", setup -> new VortexAttack(setup, VortexAttack.Style.SAND_TOMB));
-        KINDS.put("bulldoze", setup -> new QuakeAttack(setup, true));
+        KINDS.put("bulldoze", setup -> new QuakeWaveAttack(setup, true));
         KINDS.put("dig", DigAttack::new);
         KINDS.put("sandstorm", setup -> new StormAttack(setup, StormAttack.Style.SANDSTORM));
         // Évoli et ses évolutions
@@ -437,14 +440,14 @@ public final class ClientAttacks {
         KINDS.put("snowscape", setup -> new StormAttack(setup, StormAttack.Style.SNOWSCAPE));
         KINDS.put("freeze_dry", setup -> new FreezeAttack(setup, false));
         KINDS.put("mirror_coat", setup -> new MirrorAttack(setup, MirrorAttack.Style.MIRROR_COAT));
-        KINDS.put("blizzard", setup -> new WaveAttack(setup, WaveAttack.Style.BLIZZARD));
+        KINDS.put("blizzard", BlizzardAttack::new);
         KINDS.put("fairy_wind", setup -> new WaveAttack(setup, WaveAttack.Style.FAIRY_WIND));
         KINDS.put("draining_kiss", setup -> new DrainAttack(setup, DrainAttack.Style.DRAINING_KISS));
         // Artikodin, Électhor et Sulfura
         KINDS.put("gust", setup -> new VortexAttack(setup, VortexAttack.Style.GUST));
         KINDS.put("powder_snow", setup -> new WaveAttack(setup, WaveAttack.Style.POWDER_SNOW));
         KINDS.put("tailwind", TailwindAttack::new);
-        KINDS.put("ice_beam", setup -> new StreamAttack(setup, StreamAttack.Style.ICE_BEAM));
+        KINDS.put("ice_beam", IceBeamAttack::new);
         KINDS.put("mind_reader", setup -> new SightAttack(setup, SightAttack.Style.MIND_READER));
         KINDS.put("sheer_cold", setup -> new FreezeAttack(setup, true));
         KINDS.put("psycho_shift", setup -> new PsyAttack(setup, PsyAttack.Style.PSYCHO_SHIFT));
@@ -485,7 +488,7 @@ public final class ClientAttacks {
         KINDS.put("magnet_rise", setup -> new BoostAttack(setup, BoostAttack.Style.MAGNET_RISE));
         KINDS.put("explosion", ExplosionAttack::new);
         KINDS.put("stomping_tantrum", TantrumAttack::new);
-        KINDS.put("stone_edge", setup -> new GroundAttack(setup, GroundAttack.Style.STONE_EDGE));
+        KINDS.put("stone_edge", StoneBladeAttack::new);
         KINDS.put("teleport", setup -> new TeleportAttack(setup, false));
         KINDS.put("ally_switch", setup -> new TeleportAttack(setup, true));
         KINDS.put("kinesis", KinesisAttack::new);
@@ -583,7 +586,7 @@ public final class ClientAttacks {
         KINDS.put("infestation", setup -> new VortexAttack(setup, VortexAttack.Style.INFESTATION));
         KINDS.put("razor_wind", setup -> new BladeAttack(setup, BladeAttack.Style.RAZOR_WIND));
         KINDS.put("beat_up", setup -> new PunchAttack(setup, PunchAttack.Style.BEAT_UP));
-        KINDS.put("rock_tomb", setup -> new RockAttack(setup, RockAttack.Style.ROCK_TOMB));
+        KINDS.put("rock_tomb", setup -> new RockFallAttack(setup, true));
         KINDS.put("bestow", setup -> new PsyAttack(setup, PsyAttack.Style.TRICK));
         KINDS.put("focus_punch", setup -> new PunchAttack(setup, PunchAttack.Style.FOCUS_PUNCH));
         KINDS.put("mirror_shot", setup -> new StreamAttack(setup, StreamAttack.Style.MIRROR_SHOT));
@@ -798,6 +801,8 @@ public final class ClientAttacks {
         bus.addListener((ClientTickEvent.Post event) -> tick());
         bus.addListener(ClientAttacks::draw);
         bus.addListener(Shake::apply);
+        bus.addListener(Weather::fog);
+        bus.addListener(Weather::fogColor);
         // En dernier : si un autre mod annule le dessin, nous n'avons rien à remettre en place
         bus.addListener(EventPriority.LOWEST, Nudge::beforeRender);
         bus.addListener(EventPriority.LOWEST, Nudge::afterRender);
@@ -814,10 +819,11 @@ public final class ClientAttacks {
             return;
         }
         boolean lead = true;
+        Voice voice = new Voice(payload.sound().type(), payload.sound().loud(), payload.sound().status());
         for (AttackPayload.Target target : payload.targets()) {
             Entity entity = world.getEntity(target.entity());
             if (entity != null) {
-                RUNNING.add(kind.apply(new Attack.Setup(world, attacker, entity, target.hit(), lead, payload.charge(), payload.travel())));
+                RUNNING.add(kind.apply(new Attack.Setup(world, attacker, entity, target.hit(), lead, payload.charge(), payload.travel(), voice)));
                 lead = false;
             }
         }
@@ -828,17 +834,19 @@ public final class ClientAttacks {
         if (minecraft.level != level) {
             RUNNING.clear();
             Nudge.clear();
+            Weather.clear();
             level = minecraft.level;
         }
         if (!minecraft.isPaused()) {
             RUNNING.removeIf(attack -> !attack.tickAll());
+            Weather.tick();
             Nudge.apply();
             Shake.tick();
         }
     }
 
     private static void draw(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || RUNNING.isEmpty() || level == null) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || RUNNING.isEmpty() && Weather.empty() || level == null) {
             return;
         }
         if (buffers == null) {
@@ -851,6 +859,8 @@ public final class ClientAttacks {
             minecraft.getMainRenderTarget().bindWrite(false);
         }
         Brush brush = new Brush(buffers, level, event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
+        // La météo d'abord : les attaques passent devant
+        Weather.draw(brush);
         RUNNING.forEach(attack -> attack.drawAll(brush));
         brush.finish();
         if (layer != null) {

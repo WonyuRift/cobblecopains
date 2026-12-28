@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "wild_charge", "charge": 1.1, "travel": 0.3 },
+    { "type": "cobblecopains:attack", "attack": "wild_charge", "charge": 1.1, "travel": 0.3, "sounds": "electric", "loud": 1.15 },
     { "type": "animation", "animation": ["wildcharge", "charge", "physical"], "delay": 1.1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.thundershock.actor');"] },
     { "type": "pause", "pause": 0.3 },

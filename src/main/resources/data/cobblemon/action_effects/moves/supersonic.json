@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "supersonic", "charge": 0.5, "travel": 0.45 },
+    { "type": "cobblecopains:attack", "attack": "supersonic", "charge": 0.5, "travel": 0.45, "sounds": "normal", "loud": 0.6, "status": true },
     { "type": "animation", "animation": ["supersonic", "growl", "cry"], "delay": 0.5 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.confusion.actor');"] },
     { "type": "pause", "pause": 0.45 },

@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "dragon_pulse", "charge": 1, "travel": 0.25 },
+    { "type": "cobblecopains:attack", "attack": "dragon_pulse", "charge": 1, "travel": 0.25, "sounds": "dragon", "loud": 1 },
     { "type": "animation", "animation": ["dragonpulse", "special"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.dragonclaw.actor');"] },
     { "type": "pause", "pause": 0.25 },

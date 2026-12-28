@@ -10,14 +10,21 @@ final class KinesisAttack extends Attack {
 
     private boolean bent;
     private boolean reached;
+    /** Les blocs du sol qui se soulèvent autour de la cible. */
+    private Crater lifted;
 
     KinesisAttack(Setup setup) {
         super(setup);
     }
 
+    private float close() {
+        return charge + travel + HOLD;
+    }
+
     @Override
     protected float end() {
-        return charge + travel + HOLD;
+        // Les blocs soulevés ont le temps de retomber
+        return close() + (hit ? 0.5F : 0);
     }
 
     /** Le bas de la cuillère, qui flotte devant lui. */
@@ -36,21 +43,35 @@ final class KinesisAttack extends Attack {
             bent = true;
             burst(handle(time).add(0, 0.7 * breath, 0), PINK, 0.9 * breath);
         }
-        if (time < charge + travel || time >= end() - 0.1F) {
+        if (time < charge + travel || time >= close() - 0.1F) {
             return;
         }
         if (!reached) {
             reached = true;
             burst(aim(), PINK, (hit ? 1 : 0.5) * power);
+            if (hit && lead) {
+                // Sa pensée soulève aussi le sol autour de la cible
+                Vec3 center = body(target, 0);
+                Vec3 floor = new Vec3(center.x, groundBelow(level, center.add(0, 1.5, 0)), center.z);
+                lifted = new Crater();
+                for (int i = 0; i < 6; i++) {
+                    double angle = i * Math.PI * 2 / 6 + between(-0.25, 0.25);
+                    double out = girth(target) * 0.5 + 0.4 + between(0, 1.2) * Math.min(1.3, power);
+                    lifted.levitate(level, random, floor.add(Math.cos(angle) * out, 0, Math.sin(angle) * out), between(0.5, 1) * 1.1 * Math.min(1.3, power), time + (float) between(0, 0.2), close() - (float) between(0.1, 0.25));
+                }
+            }
         }
         if (hit) {
             // Tout tangue autour d'elle
-            Nudge.tilt(target, forward, 13 * Math.sin((time - charge - travel) * 9) * pulse(time, charge + travel, 0.1, end() - 0.1, 0.25));
+            Nudge.tilt(target, forward, 13 * Math.sin((time - charge - travel) * 9) * pulse(time, charge + travel, 0.1, close() - 0.1, 0.25));
         }
     }
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (lifted != null) {
+            lifted.draw(brush, time);
+        }
         if (lead) {
             spoon(brush, time);
         }
@@ -63,7 +84,7 @@ final class KinesisAttack extends Attack {
                 brush.bright().color(i % 2 == 0 ? PINK : 0xA0B8FF, 1).hoop(Ink.BEAM_CORE, from.lerp(to, done), side, new Vec3(0, 1, 0), (0.15 + 0.55 * done) * power, 0.03 * power, 8, 0);
             }
         }
-        double shown = hit ? pulse(time, charge + travel, 0.12, end(), 0.25) : 0;
+        double shown = hit ? pulse(time, charge + travel, 0.12, close(), 0.25) : 0;
         for (int i = 0; i < 2 && shown > 0; i++) {
             // Deux anneaux penchés tournent autour de sa tête
             Vec3 a = side.yRot((float) (time * 3 + i * 1.6));
