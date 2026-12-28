@@ -77,9 +77,16 @@ final class PsyAttack extends Attack {
         return charge + travel;
     }
 
+    /** La fin des effets : la lumière, l'œil, les anneaux. */
+    private float close() {
+        return arrive() + style.hold;
+    }
+
     @Override
     protected float end() {
-        return arrive() + style.hold;
+        // Les blocs soulevés restent un peu après la fin des effets
+        boolean hovers = hit && (style == Style.EXTRASENSORY || style == Style.CONFUSION || style == Style.TOPSY_TURVY);
+        return close() + (hovers ? 0.6F : 0);
     }
 
     private Vec3 eyes() {
@@ -102,7 +109,7 @@ final class PsyAttack extends Attack {
             done = true;
             arrived();
         }
-        if (time < arrive() || time > end()) {
+        if (time < arrive() || time > close()) {
             return;
         }
         double since = time - arrive();
@@ -159,8 +166,67 @@ final class PsyAttack extends Attack {
         }
     }
 
+    /** Psyko : des blocs arrachés au sol flottent autour de la cible. */
+    private Crater lifted;
+
+    /** Les autres attaques psy soulèvent aussi quelques blocs : moins, et moins haut. */
+    private void hover(Style style) {
+        int count;
+        double lift;
+        Vec3 center;
+        double inner;
+        switch (style) {
+            case TOPSY_TURVY -> { count = hit ? 11 : 0; lift = 2.2; center = body(target, 0); inner = girth(target) * 0.5 + 0.5; }
+            case EXTRASENSORY -> { count = hit ? 7 : 0; lift = 1.4; center = body(target, 0); inner = girth(target) * 0.5 + 0.4; }
+            case CONFUSION -> { count = hit ? 5 : 0; lift = 0.9; center = body(target, 0); inner = girth(target) * 0.5 + 0.4; }
+            // Les zones : des blocs flottent sur le bord de la pièce
+            case MAGIC_ROOM, WONDER_ROOM, TRICK_ROOM -> { count = 10; lift = 1.3; center = room(); inner = 2.6; }
+            default -> { return; }
+        }
+        if (count == 0) {
+            return;
+        }
+        Vec3 floor = new Vec3(center.x, groundBelow(level, center.add(0, 1.5, 0)), center.z);
+        lifted = new Crater();
+        for (int i = 0; i < count; i++) {
+            double angle = i * Math.PI * 2 / count + between(-0.25, 0.25);
+            double out = inner + between(0, 1.4) * Math.min(1.3, power);
+            Vec3 spot = floor.add(Math.cos(angle) * out, 0, Math.sin(angle) * out);
+            lifted.levitate(level, random, spot, between(0.5, 1) * lift * Math.min(1.3, power), arrive() + (float) between(0, 0.2), end() - (float) between(0.25, 0.35));
+        }
+    }
+
     /** L'effet arrive. */
     private void arrived() {
+        if (lead) {
+            hover(style);
+        }
+        if ((style == Style.PSYCHIC || style == Style.GRAVITY) && lead) {
+            Vec3 center = style == Style.PSYCHIC ? body(target, 0) : room();
+            Vec3 floor = new Vec3(center.x, groundBelow(level, center.add(0, 1.5, 0)), center.z);
+            if (style == Style.PSYCHIC && hit) {
+                lifted = new Crater();
+                double inner = girth(target) * 0.5 + 0.5;
+                for (int i = 0; i < 15; i++) {
+                    double angle = i * Math.PI * 2 / 15 + between(-0.2, 0.2);
+                    double out = inner + between(0, 2.0) * Math.min(1.3, power);
+                    Vec3 spot = floor.add(Math.cos(angle) * out, 0, Math.sin(angle) * out);
+                    lifted.levitate(level, random, spot, between(1.1, 2.8) * Math.min(1.3, power), arrive() + (float) between(0, 0.2), close() - (float) between(0.3, 0.4));
+                }
+                add(new Mark(level, Ink.CRACK, null, floor, inner + 1.2 * power, 4, (int) (20 * style.hold) + 10));
+                dust(floor, 1.0 * power, 10);
+            } else if (style == Style.GRAVITY) {
+                // Gravité : le sol est écrasé par plaques
+                for (int i = 0; i < 6; i++) {
+                    double angle = between(0, Math.PI * 2);
+                    double out = Math.sqrt(between(0.05, 1)) * 3.5;
+                    Vec3 spot = floor.add(Math.cos(angle) * out, 0, Math.sin(angle) * out);
+                    spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 1.5, 0)), spot.z);
+                    add(new Mark(level, Ink.CRACK, null, spot, between(0.7, 1.3), 4, (int) (20 * style.hold) + 10));
+                    dust(spot, 0.6, 4);
+                }
+            }
+        }
         switch (style) {
             case PSYCHIC, EXTRASENSORY, TOPSY_TURVY -> {
                 burst(spot(), style == Style.PSYCHIC ? PINK : 0xFFB0FF, (hit ? 1.4 : 0.8) * power);
@@ -247,6 +313,9 @@ final class PsyAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (lifted != null) {
+            lifted.draw(brush, time);
+        }
         // Ses yeux brillent, une aura rose l'entoure
         double charging = pulse(time, 0.2, 0.3, arrive(), 0.25);
         if (charging > 0) {
@@ -297,7 +366,7 @@ final class PsyAttack extends Attack {
     /** Des ondes roses vont vers la cible, puis des anneaux la tiennent en l'air. */
     private void psychic(Brush brush, float time) {
         waves(brush, time, PINK);
-        double held = pulse(time, arrive(), 0.12, end(), 0.25);
+        double held = pulse(time, arrive(), 0.12, close(), 0.25);
         if (held <= 0) {
             return;
         }
@@ -316,7 +385,7 @@ final class PsyAttack extends Attack {
     /** Extrasenseur : un grand œil s'ouvre devant la cible et la fixe. */
     private void eye(Brush brush, float time) {
         waves(brush, time, 0xFFB0FF);
-        double open = pulse(time, arrive() - 0.1, 0.15, end(), 0.2);
+        double open = pulse(time, arrive() - 0.1, 0.15, close(), 0.2);
         if (open <= 0) {
             return;
         }
@@ -334,7 +403,7 @@ final class PsyAttack extends Attack {
             brush.bright().color(VIOLET, 0.7).sprite(Ink.GLOW, 0, eyes(), 1.4 * breath * grown, 0);
             brush.color(0xFFE8FF, 1).bubble(Ink.BEAM_CORE, eyes(), 0.14 * breath * grown, 0.14 * breath * grown, 1, 2, time * 2);
         }
-        double shown = pulse(time, arrive(), 0.05, end(), 0.2);
+        double shown = pulse(time, arrive(), 0.05, close(), 0.2);
         if (shown <= 0) {
             return;
         }
@@ -343,7 +412,7 @@ final class PsyAttack extends Attack {
         brush.bright().color(VIOLET, 0.7 * shown).sprite(Ink.GLOW, 0, orb, 1.6 * breath, 0);
         brush.color(0xFFE8FF, shown).bubble(Ink.BEAM_CORE, orb, 0.16 * breath, 0.16 * breath, 1, 2, time * 2);
         brush.color(PINK, 0.7 * shown).streak(Ink.HALO, orb, eyes().add(0, ease(since / style.hold) * 2, 0), 0.12 * breath);
-        double flash = pulse(time, end() - 0.25, 0.08, end() - 0.12, 0.1);
+        double flash = pulse(time, close() - 0.25, 0.08, close() - 0.12, 0.1);
         if (flash > 0) {
             brush.color(0xFFFFFF, flash).sprite(Ink.FLASH, 0, orb, 2.5 * breath, time * 3);
         }
@@ -351,7 +420,7 @@ final class PsyAttack extends Attack {
 
     /** Zone Magique : une grande boîte de lumière s'élève autour du combat. */
     private void room(Brush brush, float time) {
-        double shown = pulse(time, charge, 0.4, end(), 0.4);
+        double shown = pulse(time, charge, 0.4, close(), 0.4);
         if (shown <= 0) {
             return;
         }
@@ -391,7 +460,7 @@ final class PsyAttack extends Attack {
         double going = (time - charge) / (travel + 0.3);
         if (going <= 0 || going >= 1) {
             if (time > arrive() + 0.3F) {
-                aura(brush, PINK, pulse(time, arrive() + 0.3, 0.1, end(), 0.25), time);
+                aura(brush, PINK, pulse(time, arrive() + 0.3, 0.1, close(), 0.25), time);
             }
             return;
         }
@@ -409,7 +478,7 @@ final class PsyAttack extends Attack {
         double going = (time - charge) / (travel + 0.3);
         if (going <= 0 || going >= 1) {
             if (time > arrive() + 0.3F) {
-                aura(brush, rgb, pulse(time, arrive() + 0.3, 0.1, end(), 0.25), time);
+                aura(brush, rgb, pulse(time, arrive() + 0.3, 0.1, close(), 0.25), time);
             }
             return;
         }
@@ -479,14 +548,14 @@ final class PsyAttack extends Attack {
                 brush.color(colors[i], 1).bubble(Ink.BEAM_CORE, at, 0.13 * power, 0.13 * power, 1, 2, time * 3);
             }
         }
-        double strong = pulse(time, arrive() + 0.45, 0.15, end(), 0.2);
+        double strong = pulse(time, arrive() + 0.45, 0.15, close(), 0.2);
         aura(brush, 0xFFD860, strong, time);
     }
 
     /** Choc Mental : des ondes roses, puis la cible tangue dans deux anneaux. */
     private void confusion(Brush brush, float time) {
         waves(brush, time, PINK);
-        double held = pulse(time, arrive(), 0.08, end(), 0.2);
+        double held = pulse(time, arrive(), 0.08, close(), 0.2);
         if (held <= 0) {
             return;
         }
@@ -514,7 +583,7 @@ final class PsyAttack extends Attack {
                 brush.bright().color(i % 2 == 0 ? PINK : 0x80A8FF, 0.85 * Math.min(1, (1 - done) * 4)).hoop(Ink.BEAM, at, side, up, radius, 0.04 * power, 1, time * 3);
             }
         }
-        double held = pulse(time, arrive(), 0.08, end(), 0.25);
+        double held = pulse(time, arrive(), 0.08, close(), 0.25);
         if (held > 0) {
             Vec3 middle = hit ? shown(target, 0.5, brush) : spot();
             double far = hit ? girth(target) : 0.5;
@@ -526,7 +595,7 @@ final class PsyAttack extends Attack {
     private void disable(Brush brush, float time) {
         boolean heal = style == Style.HEAL_BLOCK;
         waves(brush, time, heal ? 0x70E080 : PINK);
-        double held = pulse(time, arrive(), 0.1, end(), 0.25);
+        double held = pulse(time, arrive(), 0.1, close(), 0.25);
         if (held <= 0) {
             return;
         }
@@ -543,7 +612,7 @@ final class PsyAttack extends Attack {
             brush.color(0xE8FFE8, held).streak(Ink.BEAM_CORE, brush.slide(back, -arm * 0.9, 0), brush.slide(back, arm * 0.9, 0), 0.06 * power);
             brush.streak(Ink.BEAM_CORE, brush.slide(back, 0, -arm * 0.9), brush.slide(back, 0, arm * 0.9), 0.06 * power);
         }
-        double cross = pulse(time, arrive() + 0.3, 0.08, end(), 0.25);
+        double cross = pulse(time, arrive() + 0.3, 0.08, close(), 0.25);
         if (cross > 0 && hit) {
             // Deux traits droits, face à la caméra
             Vec3 front = brush.closer(middle, far * 1.1);
@@ -560,7 +629,7 @@ final class PsyAttack extends Attack {
     private void imprison(Brush brush, float time) {
         Vec3 middle = shown(attacker, 0.5, brush);
         double far = girth(attacker);
-        double formed = pulse(time, 0.25, 0.4, end(), 0.3);
+        double formed = pulse(time, 0.25, 0.4, close(), 0.3);
         for (int k = -1; formed > 0 && k <= 1; k += 2) {
             double radius = far * (1.9 - 0.5 * formed);
             brush.bright().color(k > 0 ? VIOLET : PINK, 0.75 * formed).band(Ink.RUNE, middle.add(0, k * 0.25 * attacker.getBbHeight() - 0.15 * breath, 0), radius, radius, 0.3 * breath, 10, k * time * 2);
@@ -585,14 +654,14 @@ final class PsyAttack extends Attack {
             brush.bright().color(i % 2 == 0 ? PINK : 0xFFE8F8, 0.8 * scanning).band(Ink.BEAM, feet.add(0, tall * 1.1 * (1 - done), 0), far, far, 0.1 * breath, 5, time);
         }
         Vec3 middle = brush.closer(shown(attacker, 0.5, brush), far);
-        double flash = pulse(time, arrive() - 0.08, 0.08, arrive() + 0.12, 0.15) + pulse(time, end() - 0.2, 0.06, end() - 0.02, 0.1);
+        double flash = pulse(time, arrive() - 0.08, 0.08, arrive() + 0.12, 0.15) + pulse(time, close() - 0.2, 0.06, close() - 0.02, 0.1);
         if (flash > 0) {
             brush.bright().color(0xFFFFFF, Math.min(1, flash)).sprite(Ink.FLASH, 0, middle, 2.4 * breath * Math.min(1, flash), time * 3);
         }
-        if (hit && time > arrive() && time < end() - 0.1F) {
+        if (hit && time > arrive() && time < close() - 0.1F) {
             // Son double a la forme de la cible, tourné comme lui
             brush.copy(target, feet, 180);
-            brush.bright().color(PINK, 0.3 * pulse(time, arrive(), 0.1, end() - 0.1, 0.2)).sprite(Ink.GLOW, 0, middle, far * 3, 0);
+            brush.bright().color(PINK, 0.3 * pulse(time, arrive(), 0.1, close() - 0.1, 0.2)).sprite(Ink.GLOW, 0, middle, far * 3, 0);
         }
     }
 

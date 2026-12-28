@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "water_spout", "charge": 1.2, "travel": 0.9 },
+    { "type": "cobblecopains:attack", "attack": "water_spout", "charge": 1.2, "travel": 0.9, "sounds": "water", "loud": 1.45 },
     { "type": "animation", "animation": ["waterspout", "spray", "special", "cry"], "delay": 1.2 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.hydropump.actor');"] },
     { "type": "pause", "pause": 0.9 },

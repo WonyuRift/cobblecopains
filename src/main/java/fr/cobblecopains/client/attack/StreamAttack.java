@@ -135,6 +135,10 @@ final class StreamAttack extends Attack {
     private Vec3 hitGround;
     private float now;
     private float struckAt = -1;
+    /** Vibrobscur : l'ombre gagne le sol sous la cible. */
+    private Spread spread;
+    /** Luminocanon : le cratère que creuse le rayon d'acier. */
+    private Crater crater;
 
     StreamAttack(Setup setup, Style style) {
         super(setup);
@@ -142,9 +146,40 @@ final class StreamAttack extends Attack {
     }
 
     @Override
-    protected float end() {
-        return charge + style.duration + travel + (style == Style.SOAK && hit ? DRENCH : 0) + (style.grand() ? AFTER : 0);
+    protected void sounds() {
+        chargeSound();
+        if (voice.has("stream")) {
+            if (passed(charge)) {
+                // Le jet gronde tant qu'il coule, et son bruit avance de la bouche à la cible
+                Vec3 from = mouth();
+                voice.follow("stream", () -> from.lerp(body(target, 0.5), head(now())), style.duration + travel, true, 0.9F);
+            }
+        } else {
+            travelSound();
+        }
+        if (passed(charge + travel)) {
+            landSound(body(target, 0.5));
+        }
     }
+
+    @Override
+    protected float end() {
+        return charge + style.duration + travel + (style == Style.SOAK && hit ? DRENCH : 0) + (style.grand() ? AFTER : 0) + ((style == Style.DARK_PULSE || style == Style.SCALD || style == Style.FLASH_CANNON || style == Style.DRAGON_PULSE) && hit ? 0.5F : 0) + (reacts() && hit ? 0.6F : 0);
+    }
+
+    /** Les jets et rayons qui changent aussi le sol où ils frappent. */
+    private boolean reacts() {
+        return switch (style) {
+            case FREEZING_GLARE, AURORA_BEAM, CHILLING_WATER, FROST_BREATH, MATCHA_GOTCHA, PSYBEAM, POWER_GEM, NIGHT_SHADE,
+                 CHARGE_BEAM, TERA_BLAST, MIRROR_SHOT, SIGNAL_BEAM, TWIN_BEAM, MYSTICAL_FIRE, INCINERATE -> true;
+            default -> false;
+        };
+    }
+
+    /** Le sol a déjà réagi. */
+    private boolean reacted;
+
+    private final Garden garden = new Garden();
 
     /** D'où part le flot : les deux canons de Tortank, la fleur de Florizarre, ou la bouche. */
     private List<Vec3> muzzles() {
@@ -203,6 +238,39 @@ final class StreamAttack extends Attack {
     @Override
     protected void tick(float time) {
         now = time;
+        if (style == Style.SCALD && hit && lead && spread == null && time > charge + travel) {
+            // L'eau bouillante détrempe le sol : il devient de la boue
+            spread = new Spread(level, random, ground(aim()), girth(target) * 0.6 + 1.5 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MUD.defaultBlockState()}, charge + travel, charge + travel + style.duration + 0.25F, 0.07);
+        }
+        if (style == Style.SCALD && spread != null && time < charge + travel + style.duration + 0.5F && random.nextInt(2) == 0) {
+            // La vapeur monte de la boue
+            Vec3 spot = ground(aim()).add(anywhere(-1).multiply(1, 0, 1).scale(girth(target) * 0.6 + 1.2 * power));
+            add(smoke(Look.WIND, spot, random.nextInt(18, 28)).speed(new Vec3(0, between(0.03, 0.06), 0)).color(0xFFFFFF, 0.55).size(0.3 * power, 1.0 * power));
+        }
+        if (style == Style.FLASH_CANNON && hit && lead && crater == null && time > charge + travel) {
+            // Le rayon d'acier creuse le sol sous la cible
+            Vec3 floor = ground(aim());
+            double inner = girth(target) * 0.5 + 0.2;
+            crater = new Crater(level, random, floor, inner, inner + 1.8 * Math.min(1.4, power), 0.9, charge + travel, style.duration + 0.2F);
+            add(new Mark(level, Ink.CRACK, null, floor, inner + 0.8 * power, 4, 80));
+            Shake.at(aim(), 0.8);
+        }
+        if (style == Style.DRAGON_PULSE && hit && lead && crater == null && time > charge + travel) {
+            // Le souffle du dragon creuse le sol et y laisse des flammes violettes
+            Vec3 floor = ground(aim());
+            double inner = girth(target) * 0.5 + 0.2;
+            crater = new Crater(level, random, floor, inner, inner + 1.7 * Math.min(1.4, power), 0.8, charge + travel, style.duration + 0.2F);
+            fires(Ink.DRAGON_FLAME, floor, inner + 1.2 * power, 9);
+            Shake.at(aim(), 0.7);
+        }
+        if (style == Style.DARK_PULSE && hit && lead && spread == null && time > charge + travel) {
+            // Le sol se couvre de sculk, l'ombre qui luit
+            spread = new Spread(level, random, ground(aim()), girth(target) * 0.6 + 1.8 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, charge + travel, charge + travel + style.duration + 0.1F, 0.08);
+        }
+        if (reacts() && hit && lead && !reacted && time > charge + travel) {
+            reacted = true;
+            react();
+        }
         boolean water = style.look == Look.WATER;
         if (time > 0.25F && time < charge) {
             for (Vec3 muzzle : muzzles()) {
@@ -268,6 +336,48 @@ final class StreamAttack extends Attack {
         for (int i = 0; i < 2; i++) {
             Vec3 drip = body(target, between(0.3, 1)).add(anywhere(-1).multiply(1, 0, 1).scale(girth(target) * 0.6));
             add(shard(Look.WATER, drip, 18).speed(new Vec3(0, -0.02, 0)).fall(0.03, 0.98).floor(floor.y + 0.04).size(0.1 * power, 0.06));
+        }
+    }
+
+    /** Le sol réagit au coup : glace, herbe, blocs qui lévitent, gemmes, ombre, feu. */
+    private void react() {
+        Vec3 floor = ground(aim());
+        float at = charge + travel;
+        float gone = at + style.duration + 0.45F;
+        double wide = girth(target) * 0.6 + 1.6 * Math.min(1.4, power);
+        double inner = girth(target) * 0.5 + 0.2;
+        switch (style) {
+            // La glace prend vraiment le sol
+            case FREEZING_GLARE -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.ICE.defaultBlockState(), net.minecraft.world.level.block.Blocks.PACKED_ICE.defaultBlockState()}, at, gone, 0.07);
+            case AURORA_BEAM, FROST_BREATH -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.PACKED_ICE.defaultBlockState(), net.minecraft.world.level.block.Blocks.SNOW_BLOCK.defaultBlockState()}, at, gone, 0.07).thin(random, 0.6);
+            case CHILLING_WATER -> {
+                spread = new Spread(level, random, floor, wide * 0.8, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.ICE.defaultBlockState()}, at, gone, 0.07).thin(random, 0.45);
+                add(new Mark(level, Ink.PUDDLE, null, floor, wide * 0.8, 4, 80));
+            }
+            // Le thé fait pousser l'herbe
+            case MATCHA_GOTCHA -> garden.sprout(level, random, floor, girth(target) * 0.4, wide, 10, Garden.GRASS, 0.9 * Math.min(1.4, power), at + 0.1F, 0.3F, gone - 0.1F);
+            case PSYBEAM -> {
+                // Le rayon psy soulève quelques blocs autour de la cible
+                crater = new Crater();
+                for (int i = 0; i < 9; i++) {
+                    double angle = i * Math.PI * 2 / 9 + between(-0.25, 0.25);
+                    double out = inner + 0.3 + between(0, 1.4) * Math.min(1.3, power);
+                    Vec3 spot = floor.add(Math.cos(angle) * out, 0, Math.sin(angle) * out);
+                    crater.levitate(level, random, spot, between(0.8, 1.9) * Math.min(1.3, power), at + (float) between(0, 0.2), gone - (float) between(0, 0.1));
+                }
+            }
+            case POWER_GEM -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.AMETHYST_BLOCK.defaultBlockState()}, at, gone, 0.07).thin(random, 0.6);
+            case NIGHT_SHADE -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, at, gone, 0.08).thin(random, 0.8);
+            case CHARGE_BEAM -> add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, floor, inner + 0.9 * power, 4, 80));
+            case TERA_BLAST, MIRROR_SHOT -> {
+                // Le rayon creuse le sol sous la cible
+                crater = new Crater(level, random, floor, inner, inner + 1.5 * Math.min(1.4, power), 0.8, at, style.duration + 0.2F);
+                add(new Mark(level, Ink.CRACK, null, floor, inner + 0.7 * power, 4, 80));
+            }
+            case SIGNAL_BEAM, TWIN_BEAM -> add(new Mark(level, Ink.CRACK, null, floor, inner + 0.7 * power, 4, 80));
+            // Le feu prend au sol
+            case MYSTICAL_FIRE, INCINERATE -> fires(Ink.FLAME, floor, girth(target) * 0.6 + 0.9 * power, 9);
+            default -> { }
         }
     }
 
@@ -359,6 +469,13 @@ final class StreamAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        garden.draw(brush, time);
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
+        if (crater != null) {
+            crater.draw(brush, time);
+        }
         if (style.grand()) {
             int[] c = style.spectacle();
             float since = struckAt < 0 ? -1 : time - struckAt;

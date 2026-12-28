@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "psystrike", "charge": 1, "travel": 1.2 },
+    { "type": "cobblecopains:attack", "attack": "psystrike", "charge": 1, "travel": 1.2, "sounds": "psychic", "loud": 1.15 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.psychic.actor');"] },
     { "type": "animation", "animation": ["psystrike", "special"], "delay": 1 },
     { "type": "pause", "pause": 1.2 },

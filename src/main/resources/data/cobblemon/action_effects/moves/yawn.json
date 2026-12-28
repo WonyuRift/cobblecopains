@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "yawn", "charge": 0.8, "travel": 0.9 },
+    { "type": "cobblecopains:attack", "attack": "yawn", "charge": 0.8, "travel": 0.9, "sounds": "normal", "loud": 0.6, "status": true },
     { "type": "animation", "animation": ["yawn", "status"], "delay": 0.8 },
     { "type": "pause", "pause": 0.9 },
     { "type": "pause", "pause": 1.2 },

@@ -41,6 +41,9 @@ final class Brush {
     final float partialTick;
     private int color = -1;
     private int light = LightTexture.FULL_BRIGHT;
+    /** De combien un tuyau est plus sombre dessous que dessus, pour le prochain seulement. */
+    private double relief = RELIEF;
+    private static final double RELIEF = 0.16;
     /** Vrai si des modèles de Minecraft attendent d'être dessinés. */
     private boolean models;
 
@@ -78,6 +81,12 @@ final class Brush {
 
     Brush bright() {
         light = LightTexture.FULL_BRIGHT;
+        return this;
+    }
+
+    /** Le prochain tuyau est bien plus sombre dessous que dessus : il a l'air plein, comme un tronc. */
+    Brush solid() {
+        relief = 0.42;
         return this;
     }
 
@@ -274,7 +283,8 @@ final class Brush {
         pose.mulPose(rotation);
         pose.scale((float) (2 * x.length()), (float) (2 * y.length()), (float) (2 * z.length()));
         pose.translate(-0.5F, -0.5F, -0.5F);
-        int lit = LevelRenderer.getLightColor(level, pos);
+        // Dans un bloc plein (une couche posée sur le sol), on prend la lumière du dessus : sinon il est noir
+        int lit = LevelRenderer.getLightColor(level, level.getBlockState(pos).isSolidRender(level, pos) ? pos.above() : pos);
         for (RenderType type : model.getRenderTypes(state, RandomSource.create(42), ModelData.EMPTY)) {
             minecraft.getBlockRenderer().getModelRenderer().renderModel(pose.last(), models().getBuffer(RenderTypeHelper.getEntityRenderType(type, false)), state, model,
                     red, green, blue, lit, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, type);
@@ -306,7 +316,7 @@ final class Brush {
             double next = i == 0 ? 0 : along + path[i].distanceTo(path[i - 1]);
             for (int s = 0; before != null && s < sides; s++) {
                 double height = (ring[s].y + ring[s + 1].y) / 2 - path[i].y;
-                int shaded = shade(0.84 + (radius[i] > 0 ? height / radius[i] * 0.16 : 0));
+                int shaded = shade(1 - relief + (radius[i] > 0 ? height / radius[i] * relief : 0));
                 float u0 = (float) ((double) s / sides * tiles + spin);
                 float u1 = (float) ((s + 1.0) / sides * tiles + spin);
                 float v0 = (float) (along / length + scroll);
@@ -319,6 +329,7 @@ final class Brush {
             before = ring;
             along = next;
         }
+        relief = RELIEF;
     }
 
     /** Une bande qui entoure un point, sur {@code height} blocs de haut. */
@@ -350,6 +361,19 @@ final class Brush {
             around[i] = Math.sin(angle) * radius;
         }
         tube(ink, path, around, 18, Math.PI * 2 * radius / tiles, 0, tiles, spin);
+    }
+
+    /** Un dôme posé au sol en {@code center}, haut de {@code height}. L'image fait {@code tiles} fois le tour, en carreaux à peu près carrés, et tourne de {@code spin}. */
+    void dome(Ink ink, Vec3 center, double radius, double height, int tiles, double spin) {
+        int rows = 12;
+        Vec3[] path = new Vec3[rows + 1];
+        double[] around = new double[rows + 1];
+        for (int i = 0; i <= rows; i++) {
+            double angle = Math.PI / 2 * Math.max(i, 0.1) / rows;
+            path[i] = center.add(0, Math.cos(angle) * height, 0);
+            around[i] = Math.sin(angle) * radius;
+        }
+        tube(ink, path, around, 36, Math.PI * 2 * radius / tiles * height / radius, 0, tiles, spin);
     }
 
     /** Une plaque tournée vers {@code out}. */
@@ -444,6 +468,25 @@ final class Brush {
             double x = corner < 2 ? x0 : x1;
             double z = corner == 0 || corner == 3 ? z0 : z1;
             vertex(buffer, new Vec3(x, y, z), (float) ((x - center.x) / radius / 2 + 0.5), (float) ((z - center.z) / radius / 2 + 0.5), color);
+        }
+    }
+
+    /**
+     * Le morceau d'un motif posé au sol qui tombe sur un bloc : il se répète {@code tiles} fois sur le rayon, tourne de {@code turn},
+     * et s'efface en douceur vers le bord du cercle.
+     */
+    void pattern(Ink ink, Vec3 center, double radius, double tiles, double turn, int blockX, int blockZ, double y) {
+        VertexConsumer buffer = buffers.getBuffer(ink.type);
+        double cos = Math.cos(turn);
+        double sin = Math.sin(turn);
+        for (int corner = 0; corner < 4; corner++) {
+            double x = corner < 2 ? blockX : blockX + 1;
+            double z = corner == 0 || corner == 3 ? blockZ : blockZ + 1;
+            double dx = (x - center.x) / radius;
+            double dz = (z - center.z) / radius;
+            double fade = 1 - Attack.ease((Math.sqrt(dx * dx + dz * dz) - 0.65) / 0.35);
+            int faded = ((int) (FastColor.ARGB32.alpha(color) * fade) << 24) | (color & 0xFFFFFF);
+            vertex(buffer, new Vec3(x, y, z), (float) ((dx * cos - dz * sin) * tiles), (float) ((dx * sin + dz * cos) * tiles), faded);
         }
     }
 

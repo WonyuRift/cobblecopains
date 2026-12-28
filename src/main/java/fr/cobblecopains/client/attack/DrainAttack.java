@@ -1,6 +1,12 @@
 package fr.cobblecopains.client.attack;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Vole-Vie, Méga-Sangsue et Giga-Sangsue : l'énergie de la cible s'échappe et revient soigner l'attaquant. Balance : elle passe dans les deux sens. */
 final class DrainAttack extends Attack {
@@ -45,6 +51,15 @@ final class DrainAttack extends Attack {
     private boolean caught;
     private boolean healed;
 
+    /** Giga-Sangsue : l'herbe sous la cible meurt et devient terre, des fleurs poussent autour de l'attaquant. */
+    private static final BlockState[] BLOOM = {Blocks.POPPY.defaultBlockState(), Blocks.SHORT_GRASS.defaultBlockState(), Blocks.DANDELION.defaultBlockState(),
+            Blocks.FERN.defaultBlockState(), Blocks.AZURE_BLUET.defaultBlockState(), Blocks.SHORT_GRASS.defaultBlockState(), Blocks.CORNFLOWER.defaultBlockState()};
+
+    /** Un bloc qui change : la terre sur l'herbe morte, une fleur ou un buisson mort qui pousse. */
+    private record Change(BlockState state, BlockPos pos, Vec3 base, double size, float born, double turn) { }
+
+    private final List<Change> changes = new ArrayList<>();
+
     DrainAttack(Setup setup, Style style) {
         super(setup);
         this.style = style;
@@ -64,9 +79,87 @@ final class DrainAttack extends Attack {
         return charge + travel;
     }
 
+    /** Quand l'énergie a fini de passer. */
+    private float drained() {
+        return start() + (hit ? style.duration : 0.5F);
+    }
+
     @Override
     protected float end() {
-        return start() + (hit ? style.duration : 0.5F);
+        return drained() + ((reach() > 0 || style == Style.DRAINING_KISS) && hit ? 0.8F : 0);
+    }
+
+    /** Jusqu'où l'herbe meurt autour de la cible, selon l'attaque ; 0 si elle ne meurt pas. */
+    private double reach() {
+        return switch (style) {
+            case GIGA_DRAIN -> 1.6;
+            case STRENGTH_SAP -> 1.3;
+            case MEGA_DRAIN -> 1.2;
+            case LEECH_LIFE -> 0.9;
+            case ABSORB -> 0.8;
+            default -> 0;
+        };
+    }
+
+    /** Vampibaiser : des pétales tombent autour de la cible. */
+    private Spread petals;
+
+    /** Giga-Sangsue : l'herbe meurt autour de la cible, en partant d'elle. */
+    private void wither() {
+        Vec3 ground = ground(aim());
+        double radius = girth(target) * 0.6 + reach() * Math.min(1.4, power);
+        int range = (int) Math.ceil(radius);
+        for (int x = -range; x <= range; x++) {
+            for (int z = -range; z <= range; z++) {
+                double cx = Math.floor(ground.x) + x + 0.5;
+                double cz = Math.floor(ground.z) + z + 0.5;
+                double far = Math.hypot(cx - ground.x, cz - ground.z);
+                double top = groundBelow(level, new Vec3(cx, ground.y + 2, cz));
+                BlockPos pos = BlockPos.containing(cx, top - 0.01, cz);
+                BlockState real = level.getBlockState(pos);
+                if (far > radius || Math.abs(top - ground.y) >= 2 || !(real.is(Blocks.GRASS_BLOCK) || real.is(Blocks.MOSS_BLOCK)) || random.nextFloat() < far / radius * 0.5) {
+                    continue;
+                }
+                float born = start() + (float) (far * 0.12);
+                changes.add(new Change(random.nextInt(4) == 0 ? Blocks.ROOTED_DIRT.defaultBlockState() : Blocks.COARSE_DIRT.defaultBlockState(), pos, Vec3.ZERO, 1, born, 0));
+                if (random.nextInt(5) == 0 && far > girth(target) * 0.5) {
+                    changes.add(new Change(Blocks.DEAD_BUSH.defaultBlockState(), pos, new Vec3(cx, top, cz), between(0.6, 0.9), born + 0.15F, between(0, Math.PI)));
+                }
+            }
+        }
+    }
+
+    /** Giga-Sangsue : les forces revenues font pousser des fleurs autour de l'attaquant. */
+    private void bloom(float at) {
+        Vec3 feet = body(attacker, 0);
+        for (int k = 0; k < 10; k++) {
+            Vec3 out = forward.yRot((float) Math.toRadians(36 * k + between(-12, 12)));
+            Vec3 spot = feet.add(out.scale(girth(attacker) * 0.6 + between(0.3, 1.3)));
+            spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 1.5, 0)), spot.z);
+            changes.add(new Change(BLOOM[k % BLOOM.length], null, spot, between(0.7, 1.0) * Math.min(1.4, breath), at + 0.04F * k, between(0, Math.PI)));
+        }
+    }
+
+    /** La terre, les buissons morts et les fleurs, qui disparaissent à la fin. */
+    private void drawChanges(Brush brush, float time) {
+        double gone = 1 - ease((time - drained() - 0.3) / 0.4);
+        for (Change change : changes) {
+            double grow = ease((time - change.born) / 0.2) * gone;
+            if (grow <= 0.01) {
+                continue;
+            }
+            if (change.base == Vec3.ZERO) {
+                // La terre monte à la surface, puis l'herbe revient
+                Vec3 middle = Vec3.atCenterOf(change.pos);
+                double h = 0.503 * grow;
+                brush.state(change.state, new Vec3(middle.x, change.pos.getY() + 1.003 - h, middle.z), new Vec3(0.503, 0, 0), new Vec3(0, h, 0), new Vec3(0, 0, 0.503));
+            } else {
+                double s = change.size * grow;
+                Vec3 x = new Vec3(Math.cos(change.turn), 0, Math.sin(change.turn)).scale(s / 2);
+                Vec3 z = new Vec3(-Math.sin(change.turn), 0, Math.cos(change.turn)).scale(s / 2);
+                brush.state(change.state, change.base.add(0, s / 2, 0), x, new Vec3(0, s / 2, 0), z);
+            }
+        }
     }
 
     private Vec3 source() {
@@ -79,12 +172,27 @@ final class DrainAttack extends Attack {
         if (time > 0.2F && time < charge) {
             gather(look, home, girth(attacker));
         }
-        if (time < start() || time > end()) {
+        if (time < start() || time > drained()) {
             return;
         }
         Vec3 source = source();
         if (!caught) {
             caught = true;
+            if (reach() > 0 && hit && lead) {
+                wither();
+            }
+            if (style == Style.DRAINING_KISS && hit && lead) {
+                petals = new Spread(level, random, ground(aim()), girth(target) * 0.6 + 1.3 * Math.min(1.4, power), Spread.petals(), start(), drained() + 0.55F, 0.06).thin(random, 0.6).above();
+            }
+            if (style == Style.PARABOLIC_CHARGE && lead) {
+                // Le courant brûle le sol tout autour de lui
+                Vec3 feet = body(attacker, 0);
+                for (int k = 0; k < 6; k++) {
+                    double angle = k * Math.PI / 3 + between(-0.3, 0.3);
+                    Vec3 spot = feet.add(Math.cos(angle) * (girth(attacker) * 0.6 + between(0.4, 1.4)), 0, Math.sin(angle) * (girth(attacker) * 0.6 + between(0.4, 1.4)));
+                    add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)), spot.z), between(0.4, 0.7) * Math.min(1.2, power), 4, (int) (20 * (end() - start()))));
+                }
+            }
             burst(source, tint, (hit ? 1.4 : 0.7) * power);
             knock(0.14);
             scatter(look, source, hit ? 10 : 4, 0.16 * power, 0.28 * power);
@@ -99,6 +207,9 @@ final class DrainAttack extends Attack {
         if (time > start() + 0.4F) {
             if (!healed) {
                 healed = true;
+                if (style == Style.GIGA_DRAIN && lead) {
+                    bloom(time);
+                }
                 add(Bit.sprite(Ink.RING, home, 10, random).color(light, 1).size(girth(attacker), girth(attacker) * 3));
             }
             double angle = between(0, Math.PI * 2);
@@ -110,6 +221,12 @@ final class DrainAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (!changes.isEmpty()) {
+            drawChanges(brush, time);
+        }
+        if (petals != null) {
+            petals.draw(brush, time);
+        }
         Vec3 home = shown(attacker, 0.55, brush);
         double charging = pulse(time, 0.2, 0.4, start(), 0.2);
         brush.bright().color(tint, 0.5 * charging).sprite(Ink.GLOW, 0, home, girth(attacker) * 3 * charging, 0);
@@ -125,7 +242,7 @@ final class DrainAttack extends Attack {
             return;
         }
         Vec3 source = source();
-        double shown = pulse(time, start(), 0.15, end(), 0.25);
+        double shown = pulse(time, start(), 0.15, drained(), 0.25);
         if (hit) {
             double around = girth(target) * (1.15 - 0.25 * (time - start()) / style.duration);
             brush.color(tint, 0.28 * shown).bubble(Ink.HALO, source, around, target.getBbHeight() * 0.6 + 0.2, 1, 3, time);
@@ -133,7 +250,7 @@ final class DrainAttack extends Attack {
         }
         // Elle part de la cible, puis la quitte
         double head = ease((time - start()) / 0.4) * (hit ? 1 : 0.35);
-        double tail = ease((time - end() + 0.4) / 0.4) * head;
+        double tail = ease((time - drained() + 0.4) / 0.4) * head;
         if (head - tail < 0.03) {
             return;
         }

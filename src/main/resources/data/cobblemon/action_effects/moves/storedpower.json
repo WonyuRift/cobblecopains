@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "stored_power", "charge": 1, "travel": 0.45 },
+    { "type": "cobblecopains:attack", "attack": "stored_power", "charge": 1, "travel": 0.45, "sounds": "psychic", "loud": 0.8 },
     { "type": "animation", "animation": ["storedpower", "special"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.psychic.actor');"] },
     { "type": "pause", "pause": 0.45 },

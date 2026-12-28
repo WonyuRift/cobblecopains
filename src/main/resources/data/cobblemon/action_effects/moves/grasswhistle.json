@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "grass_whistle", "charge": 0.7, "travel": 0.6 },
+    { "type": "cobblecopains:attack", "attack": "grass_whistle", "charge": 0.7, "travel": 0.6, "sounds": "grass", "loud": 0.6, "status": true },
     { "type": "animation", "animation": ["grasswhistle", "status"], "delay": 0.7 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.sing.actor');"] },
     { "type": "pause", "pause": 0.6 },

@@ -71,6 +71,10 @@ final class BubbleAttack extends VolleyAttack {
     protected void land(Shot shot) {
         if (last(shot)) {
             impact(Look.WATER, shot.to, aria() ? 1.6 : 1.2);
+            if (lead && hit && !aria()) {
+                // L'eau retombe : une flaque sous la cible
+                add(new Mark(level, Ink.PUDDLE, null, ground(shot.to), girth(target) * 0.6 + 0.8 * power, 4, 50));
+            }
             if (aria()) {
                 Shake.at(shot.to, 0.6);
                 for (int i = 0; i < 10; i++) {

@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "solar_blade", "alone": "solar_charge", "charge": 1.1, "travel": 0.24 },
+    { "type": "cobblecopains:attack", "attack": "solar_blade", "alone": "solar_charge", "charge": 1.1, "travel": 0.24, "sounds": "grass", "loud": 1.45 },
     { "type": "animation", "animation": ["solarblade", "slash", "physical"], "delay": 1.1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.aerialace.actor_1');"] },
     { "type": "pause", "pause": 0.24 },

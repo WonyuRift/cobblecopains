@@ -3,6 +3,9 @@ package fr.cobblecopains;
 import com.mojang.logging.LogUtils;
 import fr.cobblecopains.attack.AttackKeyframe;
 import fr.cobblecopains.attack.AttackPayload;
+import fr.cobblecopains.attack.BattleFacing;
+import fr.cobblecopains.attack.BattleWeather;
+import fr.cobblecopains.attack.SkyPayload;
 import fr.cobblecopains.integration.CobblemonIntegration;
 import fr.cobblecopains.npc.QuestNpcInteraction;
 import fr.cobblecopains.quest.Journal;
@@ -37,10 +40,13 @@ public class Cobblecopains {
         modEventBus.addListener(WorkshopPayloads::register);
         modEventBus.addListener(Journal::register);
         modEventBus.addListener(AttackPayload::register);
+        modEventBus.addListener(SkyPayload::register);
 
         NeoForge.EVENT_BUS.addListener(CobblemonIntegration::onServerStarted);
         QuestEvents.register(NeoForge.EVENT_BUS);
         WorkshopEvents.register(NeoForge.EVENT_BUS);
+        BattleFacing.register(NeoForge.EVENT_BUS);
+        BattleWeather.register(NeoForge.EVENT_BUS);
     }
 
     /** Crée un identifiant {@code cobblecopains:path}. */

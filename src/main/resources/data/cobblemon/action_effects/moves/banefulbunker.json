@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "baneful_bunker", "charge": 0.6, "travel": 0.3 },
+    { "type": "cobblecopains:attack", "attack": "baneful_bunker", "charge": 0.6, "travel": 0.3, "sounds": "poison", "loud": 0.6, "status": true },
     { "type": "animation", "animation": ["banefulbunker", "protect", "status"], "delay": 0.6 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.protect.actor');"] },
     { "type": "pause", "pause": 0.3 },

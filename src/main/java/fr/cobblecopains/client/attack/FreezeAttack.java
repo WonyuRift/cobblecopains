@@ -14,6 +14,8 @@ final class FreezeAttack extends Attack {
     private final float held;
     private boolean caught;
     private boolean broken;
+    /** Le sol gèle autour de la cible. */
+    private Spread ice;
 
     FreezeAttack(Setup setup, boolean sheer) {
         super(setup);
@@ -50,6 +52,10 @@ final class FreezeAttack extends Attack {
         if (!caught && time >= arrive()) {
             caught = true;
             burst(spot(), 0xC8F0FF, (hit ? 1.3 : 0.7) * power);
+            if (lead) {
+                // Le sol se couvre de glace
+                ice = new Spread(level, random, ground(aim()), (hit ? girth(target) * 0.6 : 0.3) + (sheer ? 2.8 : 1.4) * Math.min(1.4, power), sheer ? new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.PACKED_ICE.defaultBlockState(), net.minecraft.world.level.block.Blocks.BLUE_ICE.defaultBlockState(), net.minecraft.world.level.block.Blocks.ICE.defaultBlockState()} : new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.ICE.defaultBlockState(), net.minecraft.world.level.block.Blocks.PACKED_ICE.defaultBlockState()}, arrive(), end() - 0.4F, sheer ? 0.04 : 0.06);
+            }
             add(new Mark(level, Ink.FROST, null, ground(aim()), (hit ? target.getBbWidth() * 0.6 : 0.3) + (sheer ? 2.6 : 0.9) * power, sheer ? 14 : 8, 90));
             if (sheer) {
                 // De grands cristaux jaillissent tout autour
@@ -84,6 +90,9 @@ final class FreezeAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (ice != null) {
+            ice.draw(brush, time);
+        }
         double grown = pulse(time, 0.2, charge - 0.3, charge + 0.1, 0.1);
         brush.bright().color(Look.ICE.glow, 0.7 * grown).sprite(Ink.GLOW, 0, mouth(), 1.3 * breath * grown, 0);
         if (sheer && lead) {

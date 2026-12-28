@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "smack_down", "charge": 1.1, "travel": 0.45 },
+    { "type": "cobblecopains:attack", "attack": "smack_down", "charge": 1.1, "travel": 0.45, "sounds": "rock", "loud": 0.9 },
     { "type": "animation", "animation": ["smackdown", "physical"], "delay": 1.1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.rockthrow.actor');"] },
     { "type": "pause", "pause": 0.45 },

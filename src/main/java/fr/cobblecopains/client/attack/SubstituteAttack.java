@@ -36,6 +36,10 @@ final class SubstituteAttack extends Attack {
             Vec3 spot = spot();
             Shake.at(spot, 0.4);
             burst(spot.add(0, 0.4 * breath, 0), 0xFFFFFF, 1.3 * breath);
+            if (lead) {
+                // Le double sort du sol : il le fend sous ses pieds
+                add(new Mark(level, Ink.CRACK, null, spot, 0.35 + 0.45 * breath, 4, (int) (20 * (end() - time))));
+            }
             for (int i = 0; i < 9; i++) {
                 add(smoke(Look.NORMAL, spot.add(anywhere(0).scale(0.4 * breath)).add(0, 0.3 * breath, 0), random.nextInt(14, 24)).speed(anywhere(0).scale(0.07)).color(0xFFFFFF, 0.85).size(0.5 * breath, 1.2 * breath));
             }

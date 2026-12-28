@@ -74,6 +74,42 @@ final class TauntAttack extends Attack {
         return style == Style.SING || style == Style.GRASS_WHISTLE;
     }
 
+    /** Mégaphone, Bang Sonique : les ondes font onduler le sol, de lui jusqu'à la cible. */
+    private Crater ripple;
+    private boolean scorched;
+
+    /** La force de l'onde qui fait onduler le sol, 0 si le cri ne le fait pas. */
+    private double rumble() {
+        return switch (style) {
+            case UPROAR, OVERDRIVE -> 0.9;
+            case ROAR, NOBLE_ROAR, SONIC_BOOM, PSYCHIC_NOISE -> 0.8;
+            case BUG_BUZZ, ECHOED_VOICE, TORCH_SONG -> 0.7;
+            case SNARL, SCREECH -> 0.6;
+            default -> 0;
+        };
+    }
+
+    /** Les blocs du sol se soulèvent au passage de chaque onde, entre lui et la cible. */
+    private void ripple(double strength) {
+        ripple = new Crater();
+        Vec3 home = body(attacker, 0).add(forward.scale(girth(attacker) * 0.6));
+        Vec3 feet = body(target, 0);
+        Vec3 start = new Vec3(home.x, groundBelow(level, home.add(0, 1, 0)), home.z);
+        Vec3 stop = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z).add(forward.scale(girth(target) * 0.6 + 1.6 * Math.min(1.3, power)));
+        double length = start.distanceTo(stop);
+        int count = Math.max(2, (int) (length / 0.7));
+        for (int i = 0; i < count; i++) {
+            double part = (i + 0.5) / count;
+            Vec3 spot = start.lerp(stop, part);
+            double width = 0.7 + 2.0 * part * Math.min(1.3, power);
+            for (int s = -2; s <= 2; s++) {
+                Vec3 at = spot.add(side.scale(s * 0.5 * width * between(0.7, 1)));
+                float born = charge + (float) (part * (travel + 0.2));
+                ripple.heave(level, random, at, forward, between(0.5, 0.75) * strength * Math.min(1.3, power), between(18, 30), born, born + 0.25F);
+            }
+        }
+    }
+
     @Override
     protected float end() {
         return charge + travel + SHOW;
@@ -82,6 +118,26 @@ final class TauntAttack extends Attack {
     @Override
     protected void tick(float time) {
         boolean acting = time >= charge && time < charge + SHOW;
+        double rumble = rumble();
+        if (rumble > 0 && acting && lead && ripple == null) {
+            ripple(rumble);
+        }
+        if (lead && hit && !scorched && time >= charge + travel && (style == Style.TORCH_SONG || style == Style.OVERDRIVE)) {
+            scorched = true;
+            Vec3 floor = ground(body(target, 0).add(0, 0.5, 0));
+            double wide = girth(target) * 0.6 + 1.2 * Math.min(1.3, power);
+            if (style == Style.TORCH_SONG) {
+                fires(Ink.FLAME, floor, wide, 10);
+            } else {
+                for (int i = 0; i < 5; i++) {
+                    double angle = Math.PI * 2 * i / 5 + between(-0.3, 0.3);
+                    double far = between(girth(target) * 0.5, wide);
+                    Vec3 spot = floor.add(Math.cos(angle) * far, 0, Math.sin(angle) * far);
+                    spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)), spot.z);
+                    add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, spot, between(0.6, 0.9) * Math.min(1.3, power), 3, 60));
+                }
+            }
+        }
         switch (style) {
             case GROWL, SCREECH, METAL_SOUND -> {
                 if (acting && lead && style == Style.METAL_SOUND) {
@@ -206,6 +262,9 @@ final class TauntAttack extends Attack {
                 }
             }
             case HYPER_VOICE -> {
+                if (acting && lead && ripple == null) {
+                    ripple(1);
+                }
                 if (acting && lead) {
                     Shake.at(mouth(), 0.9);
                     add(smoke(Look.NORMAL, mouth(), 8).speed(forward.scale(0.3).add(anywhere(-1).scale(0.08))).color(0xFFFFFF, 0.6).size(0.25 * breath, 0.7 * breath));
@@ -408,6 +467,9 @@ final class TauntAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (ripple != null) {
+            ripple.draw(brush, time);
+        }
         if (finale != null) {
             finale.draw(brush, time);
         }

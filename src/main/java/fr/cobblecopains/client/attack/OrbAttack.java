@@ -2,13 +2,49 @@ package fr.cobblecopains.client.attack;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** Une grosse boule qui gonfle devant la bouche et part d'un coup : Rebondifeu, Draco-Rage, Vibraqua, Brouillard, Purédpois, Suc Digestif. */
 final class OrbAttack extends VolleyAttack {
     /** Combien de temps la fumée ou les ondes restent autour de la cible. */
     private static final float AFTER = 1.1F;
+    /** Éco-Sphère : les vraies plantes qui poussent autour de la cible. */
+    private static final BlockState[] PLANTS = {Blocks.SHORT_GRASS.defaultBlockState(), Blocks.POPPY.defaultBlockState(), Blocks.FERN.defaultBlockState(), Blocks.DANDELION.defaultBlockState(),
+            Blocks.SHORT_GRASS.defaultBlockState(), Blocks.OXEYE_DAISY.defaultBlockState(), Blocks.CORNFLOWER.defaultBlockState(), Blocks.AZURE_BLUET.defaultBlockState()};
+
+    /** Une plante qui pousse : où, sa taille, quand, et comment elle est tournée. */
+    private record Plant(BlockState state, Vec3 base, double size, float born, double turn) { }
+
+    private final List<Plant> plants = new ArrayList<>();
+    /** Vibraqua : le sol ondule comme de l'eau autour de la cible. */
+    private Crater ripple;
+    /** Bomb-Beurk : le poison gagne le sol autour de la cible. */
+    private Spread spread;
+
+    /** Vibraqua : une vague de blocs qui montent et retombent, partie de la cible. */
+    private void ripple(Vec3 ground) {
+        ripple = new Crater();
+        double radius = girth(target) * 0.6 + 2.6 * Math.min(1.4, power);
+        int range = (int) Math.ceil(radius);
+        for (int x = -range; x <= range; x++) {
+            for (int z = -range; z <= range; z++) {
+                Vec3 spot = new Vec3(Math.floor(ground.x) + x + 0.5, ground.y, Math.floor(ground.z) + z + 0.5);
+                Vec3 out = new Vec3(spot.x - ground.x, 0, spot.z - ground.z);
+                double far = out.length();
+                if (far > radius || far < girth(target) * 0.4) {
+                    continue;
+                }
+                float born = burstTime + (float) (far * 0.09);
+                ripple.heave(level, random, spot, far < 1.0E-3 ? forward : out.normalize(), 0.38 * (1 - 0.6 * far / radius) * Math.min(1.3, power), 10 * (1 - far / radius), born, born + 0.14F);
+            }
+        }
+    }
 
     enum Style {
         FLAME_BURST(Look.FIRE, 0.42),
@@ -124,6 +160,14 @@ final class OrbAttack extends VolleyAttack {
     }
 
     /** Suc Digestif et les poisons : une goutte qui ronge, puis coule sur la cible. */
+    /** Les boules qui marquent le sol en éclatant : boue, sirop, sel, pétales, cratère, poison, feu. */
+    private boolean marks() {
+        return switch (style) {
+            case MUD_BOMB, SYRUP_BOMB, SALT_CURE, FLOWER_TRICK, POLLEN_PUFF, BRINE, MAGNET_BOMB, EGG_BOMB, ACID, ACID_SPRAY, VENOSHOCK, SLUDGE, TOXIC, DRAGON_RAGE, ELECTRO_BALL -> true;
+            default -> false;
+        };
+    }
+
     private boolean acid() {
         return style == Style.GASTRO_ACID || style.look == Look.POISON;
     }
@@ -135,7 +179,7 @@ final class OrbAttack extends VolleyAttack {
 
     @Override
     protected float end() {
-        return super.end() + (style == Style.WATER_PULSE || smoky() || (style == Style.MUD_BOMB || style == Style.BRINE || acid() || style == Style.FIRE_BLAST || style == Style.YAWN) && hit ? AFTER : 0) + (finale != null ? FINALE_AFTER : 0);
+        return super.end() + (style == Style.WATER_PULSE || smoky() || (style == Style.MUD_BOMB || style == Style.BRINE || acid() || style == Style.FIRE_BLAST || style == Style.YAWN || style == Style.SHADOW_BALL || style == Style.MOONBLAST) && hit || marks() && hit || style == Style.ENERGY_BALL ? AFTER : 0) + (finale != null ? FINALE_AFTER : 0);
     }
 
     /** Déflagration : les cinq branches de l'étoile, tournées vers la caméra. */
@@ -302,6 +346,30 @@ final class OrbAttack extends VolleyAttack {
             // Le choc fend le sol
             finale.strike(burst, burstTime, 10);
         }
+        if (marks() && lead && hit && spread == null && ripple == null) {
+            double wide = girth(target) * 0.6 + 1.5 * Math.min(1.4, power);
+            float gone = burstTime + AFTER - 0.35F;
+            switch (style) {
+                case MUD_BOMB -> spread = new Spread(level, random, ground, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MUD.defaultBlockState()}, burstTime, gone, 0.07);
+                // Bombe au Sirop : le sirop colle au sol ; Salaison : le sel le blanchit
+                case SYRUP_BOMB -> spread = new Spread(level, random, ground, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.HONEY_BLOCK.defaultBlockState()}, burstTime, gone, 0.07).thin(random, 0.6);
+                case SALT_CURE -> spread = new Spread(level, random, ground, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.CALCITE.defaultBlockState()}, burstTime, gone, 0.07);
+                case FLOWER_TRICK, POLLEN_PUFF -> spread = new Spread(level, random, ground, wide, Spread.petals(), burstTime, gone, 0.06).thin(random, 0.7).above();
+                case ACID, ACID_SPRAY, VENOSHOCK, SLUDGE, TOXIC -> spread = new Spread(level, random, ground, wide * 0.85, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MYCELIUM.defaultBlockState()}, burstTime, gone, 0.07);
+                case BRINE -> {
+                    ripple(ground);
+                    add(new Mark(level, Ink.PUDDLE, null, ground, girth(target) * 0.6 + 0.9 * power, 4, 70));
+                }
+                case MAGNET_BOMB, EGG_BOMB -> {
+                    double inner = girth(target) * 0.5 + 0.2;
+                    ripple = new Crater(level, random, ground, inner, inner + 1.4 * Math.min(1.4, power), 0.8, burstTime, 0.4F);
+                    add(new Mark(level, Ink.CRACK, null, ground, inner + 0.6 * power, 4, 70));
+                }
+                case DRAGON_RAGE -> fires(Ink.DRAGON_FLAME, ground, girth(target) * 0.6 + 0.7 * power, 8);
+                case ELECTRO_BALL -> add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, ground, girth(target) * 0.6 + 0.7 * power, 4, 70));
+                default -> { }
+            }
+        }
         switch (style) {
             case FLAME_BURST -> {
                 impact(Look.FIRE, burst, 1.6);
@@ -387,6 +455,10 @@ final class OrbAttack extends VolleyAttack {
                 impact(Look.MAGIC, burst, 1.7);
                 Shake.at(burst, 0.7);
                 add(Bit.sprite(Ink.RING, burst, 10, random).color(0xFFB8E8, 1).size(0.5 * power, 3.2 * power));
+                if (lead && hit) {
+                    // Le sol se couvre de pétales roses
+                    spread = new Spread(level, random, ground, girth(target) * 0.6 + 2.0 * Math.min(1.4, power), Spread.petals(), burstTime, burstTime + AFTER - 0.35F, 0.06).above();
+                }
                 for (int i = 0; i < 12; i++) {
                     add(Bit.sprite(Ink.STAR, burst, random.nextInt(12, 20), random).speed(anywhere(-0.3).scale(between(0.08, 0.2) * power)).fall(0.005, 0.9).color(i % 2 == 0 ? 0xFFFFFF : 0xFFA8DC, 1).size(0.35 * power, 0.08));
                 }
@@ -395,7 +467,13 @@ final class OrbAttack extends VolleyAttack {
                 impact(Look.DRAGON, burst, 1.8);
                 fires(Ink.DRAGON_FLAME, ground, target.getBbWidth() * 0.6 + 0.5 * power, 11);
             }
-            case WATER_PULSE -> impact(Look.WATER, burst, 1.4);
+            case WATER_PULSE -> {
+                impact(Look.WATER, burst, 1.4);
+                if (lead && hit) {
+                    ripple(ground);
+                    add(new Mark(level, Ink.PUDDLE, null, ground, girth(target) * 0.6 + 0.9 * power, 4, 90));
+                }
+            }
             case BRINE -> {
                 impact(Look.WATER, burst, 1.7);
                 // Des grains de sel rebondissent
@@ -405,6 +483,16 @@ final class OrbAttack extends VolleyAttack {
             }
             case ENERGY_BALL -> {
                 impact(Look.GRASS, burst, 1.5);
+                if (lead) {
+                    // Des herbes et des fleurs jaillissent du sol autour d'elle
+                    for (int k = 0; k < 12; k++) {
+                        double angle = Math.toRadians(25 + 310.0 * (k + between(0.1, 0.9)) / 12);
+                        Vec3 out = forward.reverse().yRot((float) angle);
+                        Vec3 spot = ground.add(out.scale(girth(target) * 0.6 + between(0.3, 1.5)));
+                        spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 1.5, 0)), spot.z);
+                        plants.add(new Plant(PLANTS[k % PLANTS.length], spot, between(0.7, 1.1) * Math.min(1.4, power), burstTime + 0.03F * k, between(0, Math.PI)));
+                    }
+                }
                 add(Bit.sprite(Ink.RING, burst, 10, random).color(0xB8FF80, 1).size(0.5 * power, 3 * power));
                 for (int i = 0; i < 10; i++) {
                     add(Bit.sprite(Ink.SPARK, burst, random.nextInt(10, 18), random).speed(anywhere(-0.3).scale(between(0.1, 0.25) * power)).fall(0.005, 0.9).color(0xB8FF80, 1).size(0.45 * power, 0.1));
@@ -423,6 +511,10 @@ final class OrbAttack extends VolleyAttack {
             }
             case GASTRO_ACID, TOXIC, ACID, ACID_SPRAY, VENOSHOCK, SLUDGE_BOMB, SLUDGE, GUNK_SHOT -> {
                 burst(burst, acidColor(), (style == Style.ACID ? 0.6 : style == Style.GUNK_SHOT ? 1.6 : style == Style.TOXIC || style == Style.VENOSHOCK || style == Style.SLUDGE_BOMB ? 1.2 : 0.9) * power);
+                if (style == Style.SLUDGE_BOMB && lead && hit) {
+                    // Le sol devient du mycélium violet, empoisonné
+                    spread = new Spread(level, random, ground, girth(target) * 0.6 + 1.7 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MYCELIUM.defaultBlockState()}, burstTime, burstTime + 0.6F, 0.07);
+                }
                 if (style == Style.GUNK_SHOT || style == Style.SLUDGE_BOMB) {
                     Shake.at(burst, style == Style.GUNK_SHOT ? 0.9 : 0.5);
                     for (int i = 0; i < (style == Style.GUNK_SHOT ? 14 : 8); i++) {
@@ -635,6 +727,32 @@ final class OrbAttack extends VolleyAttack {
                 }
             }
         }
+        if (ripple != null) {
+            ripple.draw(brush, time);
+        }
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
+        for (Plant plant : plants) {
+            // Elle pousse d'un coup, puis se fane et rentre dans le sol
+            double grow = ease((time - plant.born) / 0.2) * (1 - ease((time - burstTime - AFTER + 0.4) / 0.3));
+            if (grow > 0.01) {
+                double s = plant.size * grow;
+                Vec3 x = new Vec3(Math.cos(plant.turn), 0, Math.sin(plant.turn)).scale(s / 2);
+                Vec3 z = new Vec3(-Math.sin(plant.turn), 0, Math.cos(plant.turn)).scale(s / 2);
+                brush.state(plant.state, plant.base.add(0, s / 2, 0), x, new Vec3(0, s / 2, 0), z);
+            }
+        }
+        if (burst != null && style == Style.SHADOW_BALL && hit) {
+            // Un dôme d'ombre s'ouvre sur la cible, puis s'efface
+            double since = time - burstTime;
+            double shown = Math.max(0, 1 - since / 0.6) * Math.min(1, since * 12);
+            if (shown > 0) {
+                double r = (girth(target) * 0.8 + 0.6 + 0.6 * power) * (0.3 + 0.7 * ease(since / 0.35));
+                brush.bright().color(0x9060E0, 0.45 * shown).bubble(Ink.HALO, burst, r, r, 1, 3, time * 3);
+                brush.color(0x2A1048, 0.22 * shown).bubble(Ink.BEAM_CORE, burst, r * 0.7, r * 0.7, 1, 2, -time * 2);
+            }
+        }
         if (burst != null && acid() && hit) {
             // L'acide luit sur la cible
             double since = time - burstTime;
@@ -664,6 +782,29 @@ final class OrbAttack extends VolleyAttack {
         }
     }
 
+    /** Ball'Ombre : trois filaments d'ombre qui tournent en spirale derrière la boule. */
+    private void tendrils(Brush brush, Vec3 at, Vec3 way, float time) {
+        Vec3 along = way.lengthSqr() < 1.0E-6 ? forward : way.normalize();
+        Vec3 across = along.cross(new Vec3(0, 1, 0));
+        across = across.lengthSqr() < 1.0E-6 ? side : across.normalize();
+        Vec3 lift = across.cross(along).normalize();
+        for (int k = 0; k < 3; k++) {
+            Vec3[] path = new Vec3[8];
+            double[] outer = new double[8];
+            double[] inner = new double[8];
+            for (int i = 0; i < 8; i++) {
+                double part = i / 7.0;
+                double angle = time * 14 + k * Math.PI * 2 / 3 + part * 5;
+                double spread = style.radius * power * (0.6 + 1.2 * part);
+                path[i] = at.subtract(along.scale(part * 2.2 * power)).add(across.scale(Math.cos(angle) * spread)).add(lift.scale(Math.sin(angle) * spread));
+                outer[i] = 0.09 * power * (1 - part) + 0.01;
+                inner[i] = outer[i] * 0.5;
+            }
+            brush.bright().color(0x9A6AF0, 0.6).tube(Ink.HALO, path, outer, 6, 1.5, -time * 6);
+            brush.color(0x301850, 0.8).tube(Ink.BEAM_CORE, path, inner, 5, 1.5, -time * 6);
+        }
+    }
+
     @Override
     protected void draw(Brush brush, Shot shot, Vec3 at, Vec3 way, float time) {
         if (style == Style.VACUUM_WAVE) {
@@ -671,6 +812,9 @@ final class OrbAttack extends VolleyAttack {
             return;
         }
         ball(brush, at, power, time);
+        if (style == Style.SHADOW_BALL) {
+            tendrils(brush, at, way, time);
+        }
         if (style.look == Look.ELECTRIC) {
             for (int k = 0; k < 2; k++) {
                 Zap.bolt(brush, at, at.subtract(way.scale(1.6 * power)).add(0, (k - 0.5) * 0.3 * power, 0), 0.07 * power, 1, Zap.YELLOW, Zap.flicker(time, 51 + k));

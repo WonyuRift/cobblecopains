@@ -8,8 +8,25 @@ final class TailwindAttack extends Attack {
     private static final int LINES = 11;
     private static final int STEPS = 14;
 
+    /** Le vent fait onduler le sol sous lui, du dos vers la cible. */
+    private Crater ripple;
+
     TailwindAttack(Setup setup) {
         super(setup);
+    }
+
+    /** Une vague passe dans l'herbe, rangée après rangée, dans le sens du vent. */
+    private void ripple(float time) {
+        ripple = new Crater();
+        Vec3 start = body(attacker, 0);
+        double floor = groundBelow(level, start.add(0, 1, 0));
+        for (double along = -2.5; along <= 6; along += 0.9) {
+            for (double lane = -2.2; lane <= 2.2; lane += 0.9) {
+                Vec3 spot = start.add(forward.scale(along)).add(side.scale(lane + between(-0.2, 0.2)));
+                float born = time + (float) ((along + 2.5) * 0.07);
+                ripple.heave(level, random, new Vec3(spot.x, floor, spot.z), forward, 0.13 + 0.05 * random.nextDouble(), 8, born, born + 0.2F);
+            }
+        }
     }
 
     @Override
@@ -26,6 +43,9 @@ final class TailwindAttack extends Attack {
         double blowing = blowing(time);
         if (!lead || blowing <= 0) {
             return;
+        }
+        if (ripple == null && time > charge) {
+            ripple(time);
         }
         // Le vent le pousse, il se penche en avant
         Nudge.tilt(attacker, side.reverse(), 8 * blowing + 2 * Math.sin(time * 9) * blowing);
@@ -47,6 +67,9 @@ final class TailwindAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (ripple != null) {
+            ripple.draw(brush, time);
+        }
         double blowing = blowing(time);
         if (!lead || blowing <= 0) {
             return;

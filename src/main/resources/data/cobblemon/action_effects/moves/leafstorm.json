@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "leaf_storm", "charge": 1.2, "travel": 0.4 },
+    { "type": "cobblecopains:attack", "attack": "leaf_storm", "charge": 1.2, "travel": 0.4, "sounds": "grass", "loud": 1.45 },
     { "type": "animation", "animation": ["leafstorm", "grass", "special", "cry"], "delay": 1.2 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.leafstorm.actor');"] },
     { "type": "pause", "pause": 0.4 },

@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "horn_leech", "charge": 1, "travel": 0.24 },
+    { "type": "cobblecopains:attack", "attack": "horn_leech", "charge": 1, "travel": 0.24, "sounds": "grass", "loud": 1 },
     { "type": "animation", "animation": ["hornleech", "charge", "physical"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.quickattack.actor');"] },
     { "type": "pause", "pause": 0.24 },

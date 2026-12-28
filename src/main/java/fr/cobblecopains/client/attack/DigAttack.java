@@ -6,7 +6,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 
-/** Tunnel : il s'enfonce dans le sol, une bosse de terre court jusqu'à la cible, puis il jaillit sous elle.
+/** Tunnel : il s'enfonce dans le sol, une bosse de terre court jusqu'à la cible, puis il jaillit sous elle
+ * et de vrais blocs du sol volent tout autour.
  * Plongée : pareil dans une flaque, une vague court et il jaillit dans un geyser. */
 final class DigAttack extends RushAttack {
     /** La demi-largeur de la bosse, en blocs. */
@@ -16,6 +17,11 @@ final class DigAttack extends RushAttack {
     private record Cell(BlockPos pos, Vec3 center, double seed) { }
 
     private final List<Cell> cells = new ArrayList<>();
+    /** Un bloc projeté quand il jaillit : d'où il part, vers où, à quelle vitesse il monte, comment il tourne. */
+    private record Burst(BlockPos pos, Vec3 home, Vec3 out, double up, Vec3 axis, double spin) { }
+
+    private static final double GRAVITY = 16;
+    private final List<Burst> bursts = new ArrayList<>();
     /** Jusqu'où il s'enfonce. */
     private final double deep;
     private boolean opened;
@@ -32,7 +38,48 @@ final class DigAttack extends RushAttack {
         this.deep = attacker.getBbHeight() + 0.4;
         if (lead) {
             findCells();
+            if (!water) {
+                findBursts();
+            }
         }
+    }
+
+    /** Les blocs autour de la cible, qu'il projette en jaillissant. */
+    private void findBursts() {
+        Vec3 there = body(target, 0);
+        double ring = girth(target) * 0.8 + 1.1;
+        int range = (int) Math.ceil(ring);
+        for (int x = -range; x <= range; x++) {
+            for (int z = -range; z <= range; z++) {
+                double cx = Math.floor(there.x) + x + 0.5;
+                double cz = Math.floor(there.z) + z + 0.5;
+                double far = Math.hypot(cx - there.x, cz - there.z);
+                double top = groundBelow(level, new Vec3(cx, there.y + 2.5, cz));
+                if (far > ring || Math.abs(top - there.y) >= 2.5) {
+                    continue;
+                }
+                BlockPos pos = BlockPos.containing(cx, top - 0.01, cz);
+                Vec3 away = new Vec3(cx - there.x, 0, cz - there.z);
+                Vec3 out = away.lengthSqr() < 1.0E-4 ? forward : away.normalize();
+                double up = between(4.5, 6.5) * (1.1 - 0.4 * far / ring) * (0.8 + 0.2 * power);
+                bursts.add(new Burst(pos, new Vec3(cx, pos.getY() + 0.5, cz), out.scale(between(0.8, 2.0)), up, anywhere(-1).normalize(), between(4, 9)));
+            }
+        }
+    }
+
+    @Override
+    protected float end() {
+        // Les blocs projetés doivent avoir le temps de retomber
+        return Math.max(super.end(), strike() + 1.0F);
+    }
+
+    /** Combien de temps un bloc projeté reste en l'air. */
+    private static double flight(Burst burst) {
+        return 2 * burst.up / GRAVITY;
+    }
+
+    private Vec3 flown(Burst burst, double since) {
+        return burst.home.add(burst.out.scale(since)).add(0, burst.up * since - 0.5 * GRAVITY * since * since, 0);
     }
 
     /** Les blocs sous le trajet, du trou jusqu'à la cible. */
@@ -105,6 +152,16 @@ final class DigAttack extends RushAttack {
         if (time > strike()) {
             Nudge.move(attacker, new Vec3(0, 0.7 * breath * pulse(time, strike(), 0.1, strike() + 0.35, 0.25), 0));
         }
+        for (Burst burst : bursts) {
+            if (passed(strike() + (float) flight(burst))) {
+                // Le bloc retombe : un peu de terre gicle
+                Vec3 spot = flown(burst, flight(burst));
+                add(Bit.cube(Ink.MUD_CUBE, spot, random.nextInt(14, 20), random).speed(anywhere(0.5).scale(0.12)).fall(0.035, 0.97).floor(spot.y - 0.45).lit().size(between(0.1, 0.18) * breath, 0.05));
+                if (random.nextInt(3) == 0) {
+                    add(puff(Look.MUD, spot, random.nextInt(10, 16)).size(0.4 * power, 0.9 * power));
+                }
+            }
+        }
     }
 
     /** Des mottes de terre qui sautent. */
@@ -154,6 +211,14 @@ final class DigAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        double since = time - strike();
+        if (lead && since > 0) {
+            for (Burst burst : bursts) {
+                if (since < flight(burst)) {
+                    brush.block(burst.pos, flown(burst, since), new Quaternionf().rotationAxis((float) (since * burst.spin), (float) burst.axis.x, (float) burst.axis.y, (float) burst.axis.z));
+                }
+            }
+        }
         if (!lead || water || time < charge - 0.15F || time > strike() + 0.3F) {
             // Plongée : pas de bosse de terre, la vague d'eau suffit
             return;

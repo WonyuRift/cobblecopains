@@ -6,7 +6,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Les attaques Max (Dynamax) et G-Max : l'énergie rouge monte de l'attaquant, un tourbillon rouge s'ouvre
  * dans le ciel au-dessus de la cible, puis une colonne d'énergie du type de l'attaque s'abat sur elle
- * et fait trembler tout le terrain.
+ * et fait trembler tout le terrain. Celles qui changent la météo ou le champ lancent ensuite une onde sur tout le terrain.
  */
 final class MaxAttack extends Attack {
     /** Le rouge du Dynamax. */
@@ -23,11 +23,19 @@ final class MaxAttack extends Attack {
     private final int glow;
     private final Finale finale;
     private boolean struck;
+    /** Le champ ou la météo que l'attaque installe, ou null. */
+    private final FieldWave.Kind sets;
+    private FieldWave wave;
 
     MaxAttack(Setup setup, Look look, int glow) {
+        this(setup, look, glow, null);
+    }
+
+    MaxAttack(Setup setup, Look look, int glow, FieldWave.Kind sets) {
         super(setup);
         this.look = look;
         this.glow = glow;
+        this.sets = sets;
         this.finale = new Finale(0x1A0410, glow, 0xFFF0F4);
     }
 
@@ -38,7 +46,7 @@ final class MaxAttack extends Attack {
 
     @Override
     protected float end() {
-        return strike() + POUR + AFTER;
+        return strike() + (sets == null ? POUR + AFTER : Math.max(POUR + AFTER, POUR + FieldWave.SPREAD + FieldWave.LINGER));
     }
 
     /** Le cœur du tourbillon, haut au-dessus de la cible. */
@@ -79,6 +87,13 @@ final class MaxAttack extends Attack {
             }
             scatter(look, at, 18, 0.25 * power, 0.32 * power);
             dust(ground, 1.6 * power, 16);
+            if (sets != null && lead) {
+                // Quand la colonne se retire, le champ ou la météo part du point d'impact et couvre le terrain
+                wave = new FieldWave(level, ground, strike() + POUR, sets);
+            }
+        }
+        if (wave != null) {
+            wave.tick(time, random, this::add);
         }
         if (struck && time < strike() + POUR) {
             // L'énergie ruisselle le long de la colonne
@@ -93,6 +108,9 @@ final class MaxAttack extends Attack {
     @Override
     protected void draw(Brush brush, float time) {
         finale.draw(brush, time);
+        if (wave != null) {
+            wave.draw(brush, time);
+        }
         aura(brush, RED, pulse(time, 0.15, 0.3, strike() + 0.3, 0.3), time);
         if (!lead) {
             return;

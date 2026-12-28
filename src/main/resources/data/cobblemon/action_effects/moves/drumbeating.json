@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "drum_beating", "charge": 1.1, "travel": 0.35 },
+    { "type": "cobblecopains:attack", "attack": "drum_beating", "charge": 1.1, "travel": 0.35, "sounds": "grass", "loud": 1 },
     { "type": "animation", "animation": ["drumbeating", "physical"], "delay": 1.1 },
     { "type": "entity_sound", "entityCondition": "q.entity.is_user == true", "sound": "'minecraft:block.note_block.basedrum'" },
     { "type": "pause", "pause": 0.35 },

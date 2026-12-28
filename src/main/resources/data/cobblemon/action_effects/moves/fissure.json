@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "fissure", "charge": 1.1, "travel": 0.5 },
+    { "type": "cobblecopains:attack", "attack": "fissure", "charge": 1.1, "travel": 0.5, "sounds": "ground", "loud": 1 },
     { "type": "animation", "animation": ["fissure", "earthquake", "physical", "cry"], "delay": 1.1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.bulldoze.actor');"] },
     { "type": "pause", "pause": 0.5 },

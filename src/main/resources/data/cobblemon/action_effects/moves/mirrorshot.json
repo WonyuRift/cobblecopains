@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "mirror_shot", "charge": 1.2, "travel": 0.15 },
+    { "type": "cobblecopains:attack", "attack": "mirror_shot", "charge": 1.2, "travel": 0.15, "sounds": "steel", "loud": 0.9 },
     { "type": "animation", "animation": ["mirrorshot", "beam", "special"], "delay": 1.2 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.aurorabeam.actor_1');"] },
     { "type": "pause", "pause": 0.15 },

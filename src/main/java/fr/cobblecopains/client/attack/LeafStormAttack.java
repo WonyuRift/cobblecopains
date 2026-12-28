@@ -18,6 +18,8 @@ final class LeafStormAttack extends Attack {
     private List<Vec3[]> struck = List.of();
     private Vec3 hitGround;
     private float struckAt = -1;
+    /** Les herbes et les fleurs qui jaillissent sur le passage de la tempête, puis autour de la cible. */
+    private final Garden garden = new Garden();
 
     LeafStormAttack(Setup setup) {
         super(setup);
@@ -72,17 +74,26 @@ final class LeafStormAttack extends Attack {
                 struck = cracks(hitGround, 9, 2.4 * power);
                 Shake.at(to, 1.3);
                 debris(hitGround, 12, 0.3 * power);
+                if (lead) {
+                    garden.sprout(level, random, hitGround, girth(target) * 0.5, girth(target) * 0.5 + 2.2 * Math.min(1.4, power), 16, Garden.MEADOW, 1.0 * Math.min(1.4, power), time, 0.3F, end() - 0.45F);
+                }
             }
             shiver(0.05);
             Shake.at(to, 0.3);
             scatter(Look.GRASS, to, 2, 0.2 * power, 0.3 * power);
         }
         Vec3 drop = start().lerp(to, between(tail(time), head(time)));
+        if (lead && head(time) < 1 && random.nextInt(2) == 0) {
+            // L'herbe pousse là où passe la tornade
+            Vec3 under = start().lerp(to, head(time));
+            garden.sprout(level, random, new Vec3(under.x, groundBelow(level, under.add(0, 1, 0)), under.z), 0.2, 1.0 + 0.4 * power, 1, Garden.GRASS, 0.8 * Math.min(1.4, power), time, 0, end() - 0.45F);
+        }
         add(shard(Look.GRASS, drop.add(anywhere(-1).scale(0.6 * power)), 18).speed(forward.scale(0.15)).fall(0.01, 0.94).size(0.3 * power, 0.2 * power));
     }
 
     @Override
     protected void draw(Brush brush, float time) {
+        garden.draw(brush, time);
         float since = struckAt < 0 ? -1 : time - struckAt;
         double boom = since < 0 ? 0 : pulse(since, -0.02, 0.03, 0.3, 0.2);
         dim(brush, 0x061404, 0.45 * pulse(time, 0.1, 0.5, end(), 0.6) * (1 - 0.4 * boom));

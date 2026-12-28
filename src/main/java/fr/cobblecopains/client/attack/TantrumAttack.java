@@ -8,6 +8,33 @@ final class TantrumAttack extends RushAttack {
     private static final float GAP = 0.24F;
 
     private int stomped;
+    /** Le sol qui se soulève en anneaux, un de plus à chaque coup de pied. */
+    private Crater rings;
+
+    /** Trois anneaux de blocs autour de ses pieds : chaque coup de pied soulève le suivant, plus loin et plus fort. */
+    private void rings(Vec3 ground) {
+        rings = new Crater();
+        double reach = 0.8 + 2.2 * Math.min(1.4, power);
+        int range = (int) Math.ceil(reach);
+        for (int x = -range; x <= range; x++) {
+            for (int z = -range; z <= range; z++) {
+                double far = Math.sqrt(x * x + z * z);
+                if (far < 0.6 || far > reach || random.nextInt(5) < 2) {
+                    continue;
+                }
+                int ring = Math.min(STOMPS - 1, (int) (far / reach * STOMPS));
+                float born = stomp(ring) + (float) (far / reach) * 0.06F;
+                Vec3 out = new Vec3(x / far, 0, z / far);
+                double lift = (0.22 + 0.12 * ring) * Math.min(1.3, power) * (1.15 - 0.4 * far / reach);
+                rings.heave(level, random, ground.add(x, 0, z), out, lift, between(15, 32), born, stomp(STOMPS - 1) + 0.45F);
+            }
+        }
+    }
+
+    @Override
+    protected float end() {
+        return super.end() + (lead ? 0.5F : 0);
+    }
 
     TantrumAttack(Setup setup) {
         super(setup, STOMPS * GAP);
@@ -50,6 +77,9 @@ final class TantrumAttack extends RushAttack {
             boolean last = stomped == STOMPS;
             Vec3 feet = placed(time, 0).add(forward.scale(attacker.getBbWidth() * 0.4));
             Vec3 ground = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+            if (lead && rings == null) {
+                rings(ground);
+            }
             Shake.at(ground, 0.6 + 0.35 * stomped);
             dust(ground, (0.6 + 0.3 * stomped) * power, 12);
             add(new Mark(level, Ink.CRACK, null, ground, (0.5 + 0.35 * stomped) * power, 4, 80));
@@ -68,6 +98,9 @@ final class TantrumAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (rings != null) {
+            rings.draw(brush, time);
+        }
         aura(brush, 0xFF5038, pulse(time, 0.2, 0.3, stomp(STOMPS - 1) + 0.2, 0.2), time);
         for (int i = 0; i < STOMPS; i++) {
             double done = (time - stomp(i)) / 0.4;

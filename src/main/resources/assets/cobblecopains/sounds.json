@@ -1,0 +1,1367 @@
+{
+  "attack.normal.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/normal/charge",
+        "volume": 0.61,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.normal.charge"
+  },
+  "attack.normal.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/normal/travel",
+        "volume": 0.47,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.normal.travel"
+  },
+  "attack.normal.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/normal/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/normal/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.normal.impact"
+  },
+  "attack.fire.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fire/charge",
+        "volume": 0.57,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fire.charge"
+  },
+  "attack.fire.stream": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fire/stream",
+        "volume": 0.4,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fire.stream"
+  },
+  "attack.fire.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fire/travel",
+        "volume": 0.4,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fire.travel"
+  },
+  "attack.fire.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fire/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/fire/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fire.impact"
+  },
+  "attack.electric.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/electric/charge",
+        "volume": 0.48,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.electric.charge"
+  },
+  "attack.electric.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/electric/travel",
+        "volume": 0.33,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.electric.travel"
+  },
+  "attack.electric.zap": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/electric/zap_1",
+        "volume": 1,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "cobblecopains:attack/electric/zap_2",
+        "volume": 0.71,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.electric.zap"
+  },
+  "attack.electric.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/electric/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/electric/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.electric.impact"
+  },
+  "attack.miss": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/miss",
+        "volume": 0.36,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.miss"
+  },
+  "attack.boom": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/boom",
+        "volume": 0.99,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.boom"
+  },
+  "attack.thunder.storm": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/thunder/storm",
+        "volume": 0.56,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.thunder.storm"
+  },
+  "attack.thunder.strike": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/thunder/strike",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.thunder.strike"
+  },
+  "attack.hit": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/hit_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/hit_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/hit_3",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.hit"
+  },
+  "attack.thunder.build": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/thunder/build",
+        "volume": 0.96,
+        "attenuation_distance": 48
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.thunder.build"
+  },
+  "attack.water.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/water/charge",
+        "volume": 0.55,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.water.charge"
+  },
+  "attack.water.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/water/travel",
+        "volume": 0.46,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.water.travel"
+  },
+  "attack.water.stream": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/water/stream",
+        "volume": 0.39,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.water.stream"
+  },
+  "attack.water.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/water/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/water/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.water.impact"
+  },
+  "attack.grass.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/grass/charge",
+        "volume": 0.7,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.grass.charge"
+  },
+  "attack.grass.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/grass/travel",
+        "volume": 0.39,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.grass.travel"
+  },
+  "attack.grass.stream": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/grass/stream",
+        "volume": 0.26,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.grass.stream"
+  },
+  "attack.grass.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/grass/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/grass/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.grass.impact"
+  },
+  "attack.ice.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ice/charge",
+        "volume": 0.6,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ice.charge"
+  },
+  "attack.ice.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ice/travel",
+        "volume": 0.39,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ice.travel"
+  },
+  "attack.ice.stream": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ice/stream",
+        "volume": 0.37,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ice.stream"
+  },
+  "attack.ice.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ice/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/ice/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ice.impact"
+  },
+  "attack.fighting.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fighting/charge",
+        "volume": 0.41,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fighting.charge"
+  },
+  "attack.fighting.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fighting/travel",
+        "volume": 0.38,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fighting.travel"
+  },
+  "attack.fighting.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fighting/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/fighting/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fighting.impact"
+  },
+  "attack.poison.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/poison/charge",
+        "volume": 0.5,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.poison.charge"
+  },
+  "attack.poison.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/poison/travel",
+        "volume": 0.28,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.poison.travel"
+  },
+  "attack.poison.stream": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/poison/stream",
+        "volume": 0.34,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.poison.stream"
+  },
+  "attack.poison.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/poison/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/poison/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.poison.impact"
+  },
+  "attack.ground.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ground/charge",
+        "volume": 0.38,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ground.charge"
+  },
+  "attack.ground.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ground/travel",
+        "volume": 0.25,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ground.travel"
+  },
+  "attack.ground.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ground/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/ground/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ground.impact"
+  },
+  "attack.flying.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/flying/charge",
+        "volume": 0.58,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.flying.charge"
+  },
+  "attack.flying.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/flying/travel",
+        "volume": 0.38,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.flying.travel"
+  },
+  "attack.flying.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/flying/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/flying/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.flying.impact"
+  },
+  "attack.psychic.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/psychic/charge",
+        "volume": 0.28,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.psychic.charge"
+  },
+  "attack.psychic.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/psychic/travel",
+        "volume": 0.35,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.psychic.travel"
+  },
+  "attack.psychic.stream": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/psychic/stream",
+        "volume": 0.21,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.psychic.stream"
+  },
+  "attack.psychic.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/psychic/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/psychic/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.psychic.impact"
+  },
+  "attack.bug.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/bug/charge",
+        "volume": 0.37,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.bug.charge"
+  },
+  "attack.bug.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/bug/travel",
+        "volume": 0.34,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.bug.travel"
+  },
+  "attack.bug.stream": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/bug/stream",
+        "volume": 0.34,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.bug.stream"
+  },
+  "attack.bug.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/bug/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/bug/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.bug.impact"
+  },
+  "attack.rock.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/rock/charge",
+        "volume": 0.45,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.rock.charge"
+  },
+  "attack.rock.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/rock/travel",
+        "volume": 0.32,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.rock.travel"
+  },
+  "attack.rock.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/rock/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/rock/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.rock.impact"
+  },
+  "attack.ghost.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ghost/charge",
+        "volume": 0.41,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ghost.charge"
+  },
+  "attack.ghost.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ghost/travel",
+        "volume": 0.26,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ghost.travel"
+  },
+  "attack.ghost.stream": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ghost/stream",
+        "volume": 0.3,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ghost.stream"
+  },
+  "attack.ghost.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ghost/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/ghost/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ghost.impact"
+  },
+  "attack.dragon.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dragon/charge",
+        "volume": 0.34,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dragon.charge"
+  },
+  "attack.dragon.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dragon/travel",
+        "volume": 0.33,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dragon.travel"
+  },
+  "attack.dragon.stream": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dragon/stream",
+        "volume": 0.22,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dragon.stream"
+  },
+  "attack.dragon.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dragon/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/dragon/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dragon.impact"
+  },
+  "attack.dark.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dark/charge",
+        "volume": 0.53,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dark.charge"
+  },
+  "attack.dark.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dark/travel",
+        "volume": 0.41,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dark.travel"
+  },
+  "attack.dark.stream": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dark/stream",
+        "volume": 0.46,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dark.stream"
+  },
+  "attack.dark.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dark/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/dark/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dark.impact"
+  },
+  "attack.steel.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/steel/charge",
+        "volume": 0.67,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.steel.charge"
+  },
+  "attack.steel.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/steel/travel",
+        "volume": 0.52,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.steel.travel"
+  },
+  "attack.steel.stream": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/steel/stream",
+        "volume": 0.26,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.steel.stream"
+  },
+  "attack.steel.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/steel/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/steel/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.steel.impact"
+  },
+  "attack.fairy.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fairy/charge",
+        "volume": 0.5,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fairy.charge"
+  },
+  "attack.fairy.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fairy/travel",
+        "volume": 0.35,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fairy.travel"
+  },
+  "attack.fairy.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fairy/impact_1",
+        "volume": 1,
+        "attenuation_distance": 64
+      },
+      {
+        "name": "cobblecopains:attack/fairy/impact_2",
+        "volume": 1,
+        "attenuation_distance": 64
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fairy.impact"
+  },
+  "attack.normal.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/normal/status/charge",
+        "volume": 0.26,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.normal.status.charge"
+  },
+  "attack.normal.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/normal/status/travel",
+        "volume": 0.26,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.normal.status.travel"
+  },
+  "attack.normal.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/normal/status/impact",
+        "volume": 0.35,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.normal.status.impact"
+  },
+  "attack.fire.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fire/status/charge",
+        "volume": 0.26,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fire.status.charge"
+  },
+  "attack.fire.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fire/status/travel",
+        "volume": 0.29,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fire.status.travel"
+  },
+  "attack.fire.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fire/status/impact",
+        "volume": 0.36,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fire.status.impact"
+  },
+  "attack.water.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/water/status/charge",
+        "volume": 0.27,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.water.status.charge"
+  },
+  "attack.water.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/water/status/travel",
+        "volume": 0.23,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.water.status.travel"
+  },
+  "attack.water.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/water/status/impact",
+        "volume": 0.41,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.water.status.impact"
+  },
+  "attack.grass.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/grass/status/charge",
+        "volume": 0.25,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.grass.status.charge"
+  },
+  "attack.grass.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/grass/status/travel",
+        "volume": 0.29,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.grass.status.travel"
+  },
+  "attack.grass.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/grass/status/impact",
+        "volume": 0.38,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.grass.status.impact"
+  },
+  "attack.electric.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/electric/status/charge",
+        "volume": 0.27,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.electric.status.charge"
+  },
+  "attack.electric.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/electric/status/travel",
+        "volume": 0.26,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.electric.status.travel"
+  },
+  "attack.electric.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/electric/status/impact",
+        "volume": 0.47,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.electric.status.impact"
+  },
+  "attack.ice.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ice/status/charge",
+        "volume": 0.33,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ice.status.charge"
+  },
+  "attack.ice.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ice/status/travel",
+        "volume": 0.26,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ice.status.travel"
+  },
+  "attack.ice.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ice/status/impact",
+        "volume": 0.41,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ice.status.impact"
+  },
+  "attack.fighting.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fighting/status/charge",
+        "volume": 0.23,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fighting.status.charge"
+  },
+  "attack.fighting.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fighting/status/travel",
+        "volume": 0.24,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fighting.status.travel"
+  },
+  "attack.fighting.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fighting/status/impact",
+        "volume": 0.32,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fighting.status.impact"
+  },
+  "attack.poison.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/poison/status/charge",
+        "volume": 0.22,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.poison.status.charge"
+  },
+  "attack.poison.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/poison/status/travel",
+        "volume": 0.2,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.poison.status.travel"
+  },
+  "attack.poison.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/poison/status/impact",
+        "volume": 0.35,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.poison.status.impact"
+  },
+  "attack.ground.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ground/status/charge",
+        "volume": 0.21,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ground.status.charge"
+  },
+  "attack.ground.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ground/status/travel",
+        "volume": 0.18,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ground.status.travel"
+  },
+  "attack.ground.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ground/status/impact",
+        "volume": 0.32,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ground.status.impact"
+  },
+  "attack.flying.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/flying/status/charge",
+        "volume": 0.26,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.flying.status.charge"
+  },
+  "attack.flying.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/flying/status/travel",
+        "volume": 0.23,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.flying.status.travel"
+  },
+  "attack.flying.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/flying/status/impact",
+        "volume": 0.35,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.flying.status.impact"
+  },
+  "attack.psychic.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/psychic/status/charge",
+        "volume": 0.25,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.psychic.status.charge"
+  },
+  "attack.psychic.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/psychic/status/travel",
+        "volume": 0.24,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.psychic.status.travel"
+  },
+  "attack.psychic.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/psychic/status/impact",
+        "volume": 0.38,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.psychic.status.impact"
+  },
+  "attack.bug.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/bug/status/charge",
+        "volume": 0.26,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.bug.status.charge"
+  },
+  "attack.bug.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/bug/status/travel",
+        "volume": 0.27,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.bug.status.travel"
+  },
+  "attack.bug.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/bug/status/impact",
+        "volume": 0.37,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.bug.status.impact"
+  },
+  "attack.rock.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/rock/status/charge",
+        "volume": 0.22,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.rock.status.charge"
+  },
+  "attack.rock.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/rock/status/travel",
+        "volume": 0.23,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.rock.status.travel"
+  },
+  "attack.rock.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/rock/status/impact",
+        "volume": 0.33,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.rock.status.impact"
+  },
+  "attack.ghost.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ghost/status/charge",
+        "volume": 0.24,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ghost.status.charge"
+  },
+  "attack.ghost.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ghost/status/travel",
+        "volume": 0.21,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ghost.status.travel"
+  },
+  "attack.ghost.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/ghost/status/impact",
+        "volume": 0.33,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.ghost.status.impact"
+  },
+  "attack.dragon.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dragon/status/charge",
+        "volume": 0.26,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dragon.status.charge"
+  },
+  "attack.dragon.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dragon/status/travel",
+        "volume": 0.19,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dragon.status.travel"
+  },
+  "attack.dragon.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dragon/status/impact",
+        "volume": 0.34,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dragon.status.impact"
+  },
+  "attack.dark.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dark/status/charge",
+        "volume": 0.24,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dark.status.charge"
+  },
+  "attack.dark.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dark/status/travel",
+        "volume": 0.18,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dark.status.travel"
+  },
+  "attack.dark.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/dark/status/impact",
+        "volume": 0.33,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.dark.status.impact"
+  },
+  "attack.steel.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/steel/status/charge",
+        "volume": 0.26,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.steel.status.charge"
+  },
+  "attack.steel.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/steel/status/travel",
+        "volume": 0.25,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.steel.status.travel"
+  },
+  "attack.steel.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/steel/status/impact",
+        "volume": 0.41,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.steel.status.impact"
+  },
+  "attack.fairy.status.charge": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fairy/status/charge",
+        "volume": 0.28,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fairy.status.charge"
+  },
+  "attack.fairy.status.travel": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fairy/status/travel",
+        "volume": 0.26,
+        "attenuation_distance": 16
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fairy.status.travel"
+  },
+  "attack.fairy.status.impact": {
+    "sounds": [
+      {
+        "name": "cobblecopains:attack/fairy/status/impact",
+        "volume": 0.4,
+        "attenuation_distance": 24
+      }
+    ],
+    "subtitle": "subtitles.cobblecopains.attack.fairy.status.impact"
+  }
+}

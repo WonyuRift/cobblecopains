@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "fire_blast", "charge": 1.1, "travel": 0.5 },
+    { "type": "cobblecopains:attack", "attack": "fire_blast", "charge": 1.1, "travel": 0.5, "sounds": "fire", "loud": 1.15 },
     { "type": "animation", "animation": ["fusionflare", "special"], "delay": 1.1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.fireblast.actor');"] },
     { "type": "pause", "pause": 0.5 },

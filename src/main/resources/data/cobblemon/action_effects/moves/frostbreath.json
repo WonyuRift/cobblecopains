@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "frost_breath", "charge": 1.2, "travel": 0.3 },
+    { "type": "cobblecopains:attack", "attack": "frost_breath", "charge": 1.2, "travel": 0.3, "sounds": "ice", "loud": 0.9 },
     { "type": "animation", "animation": ["frostbreath", "spray", "special"], "delay": 1.2 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.powdersnow.actor');"] },
     { "type": "pause", "pause": 0.3 },

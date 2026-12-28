@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "swift", "charge": 1, "travel": 0.45 },
+    { "type": "cobblecopains:attack", "attack": "swift", "charge": 1, "travel": 0.45, "sounds": "normal", "loud": 0.9 },
     { "type": "animation", "animation": ["swift", "special", "cry"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.magicalleaf.actor_2');"] },
     { "type": "pause", "pause": 0.45 },

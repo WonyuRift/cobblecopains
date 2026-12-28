@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "eerie_impulse", "charge": 0.6, "travel": 0.3 },
+    { "type": "cobblecopains:attack", "attack": "eerie_impulse", "charge": 0.6, "travel": 0.3, "sounds": "electric", "loud": 0.6, "status": true },
     { "type": "animation", "animation": ["eerieimpulse", "sound", "status"], "delay": 0.6 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.thundershock.actor');"] },
     { "type": "pause", "pause": 0.3 },

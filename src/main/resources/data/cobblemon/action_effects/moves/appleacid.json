@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "apple_acid", "charge": 1, "travel": 0.45 },
+    { "type": "cobblecopains:attack", "attack": "apple_acid", "charge": 1, "travel": 0.45, "sounds": "grass", "loud": 1 },
     { "type": "animation", "animation": ["appleacid", "special"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.acid.actor');"] },
     { "type": "pause", "pause": 0.45 },

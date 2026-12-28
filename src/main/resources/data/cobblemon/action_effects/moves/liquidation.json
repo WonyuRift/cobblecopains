@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "liquidation", "charge": 0.9, "travel": 0.26 },
+    { "type": "cobblecopains:attack", "attack": "liquidation", "charge": 0.9, "travel": 0.26, "sounds": "water", "loud": 1 },
     { "type": "animation", "animation": ["liquidation", "charge", "physical"], "delay": 0.9 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.watergun.actor');"] },
     { "type": "pause", "pause": 0.26 },

@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "wood_hammer", "charge": 1.1, "travel": 0.28 },
+    { "type": "cobblecopains:attack", "attack": "wood_hammer", "charge": 1.1, "travel": 0.28, "sounds": "grass", "loud": 1.3 },
     { "type": "animation", "animation": ["woodhammer", "punch", "physical"], "delay": 1.1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.bodyslam.actor_2');"] },
     { "type": "pause", "pause": 0.28 },

@@ -80,7 +80,53 @@ final class WaveAttack extends Attack {
 
     @Override
     protected float end() {
-        return charge + travel * 1.35F + WAVES * GAP + (style == Style.BLIZZARD ? AFTER : 0);
+        return charge + travel * 1.35F + WAVES * GAP + (style == Style.BLIZZARD ? AFTER : style == Style.HEAT_WAVE || style == Style.SLUDGE_WAVE || style == Style.LAVA_PLUME ? 0.6F : 0);
+    }
+
+    /** Canicule : un feu qui prend sur le vrai sol quand la vague passe. */
+    private record Fire(net.minecraft.core.BlockPos pos, float born, float gone) { }
+
+    private final java.util.List<Fire> fires = new java.util.ArrayList<>();
+    /** Cradovague : le poison gagne le sol tout autour, au rythme de la vague. */
+    private Spread spread;
+    private boolean lit;
+
+    /** Canicule : le sol s'enflamme dans le cône de la vague, au rythme de son avancée. */
+    private void scorch() {
+        Vec3 feet = feet();
+        double far = reach + 1.2;
+        int range = (int) Math.ceil(far);
+        for (int x = -range; x <= range; x++) {
+            for (int z = -range; z <= range; z++) {
+                double cx = Math.floor(feet.x) + x + 0.5;
+                double cz = Math.floor(feet.z) + z + 0.5;
+                Vec3 out = new Vec3(cx - feet.x, 0, cz - feet.z);
+                double distance = out.length();
+                if (distance < girth(attacker) + 0.6 || distance > far || out.normalize().dot(forward) < Math.cos(0.6) || random.nextFloat() > 0.4) {
+                    continue;
+                }
+                double top = groundBelow(level, new Vec3(cx, feet.y + 2, cz));
+                if (Math.abs(top - feet.y) >= 2.5) {
+                    continue;
+                }
+                float born = charge + travel * (float) Math.min(1.2, distance / reach) + random.nextFloat() * 0.08F;
+                fires.add(new Fire(net.minecraft.core.BlockPos.containing(cx, top - 0.01, cz), born, Math.min(end() - 0.3F, born + 0.8F + random.nextFloat() * 0.3F)));
+            }
+        }
+    }
+
+    /** Les feux du sol, qui grandissent puis s'éteignent. */
+    private void drawFires(Brush brush, float time) {
+        net.minecraft.world.level.block.state.BlockState fire = net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState();
+        for (Fire cell : fires) {
+            double grow = ease((time - cell.born) / 0.15) * (1 - ease((time - cell.gone) / 0.3));
+            if (grow <= 0.01) {
+                continue;
+            }
+            Vec3 middle = Vec3.atCenterOf(cell.pos);
+            double h = 0.5 * grow;
+            brush.state(fire, new Vec3(middle.x, cell.pos.getY() + 1 + h, middle.z), new Vec3(0.5 * grow, 0, 0), new Vec3(0, h, 0), new Vec3(0, 0, 0.5 * grow));
+        }
     }
 
     private Vec3 feet() {
@@ -90,6 +136,31 @@ final class WaveAttack extends Attack {
     @Override
     protected void tick(float time) {
         Vec3 feet = feet();
+        if ((sludge() || style == Style.LAVA_PLUME) && lead && spread == null && time > charge - 0.05F) {
+            // Le sol devient du mycélium violet (poison) ou du magma (lave) au passage de la vague
+            Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+            if (style == Style.LAVA_PLUME && !lit) {
+                lit = true;
+                scorch();
+            }
+            spread = new Spread(level, random, floor, reach + 0.6, new net.minecraft.world.level.block.state.BlockState[]{(sludge() ? net.minecraft.world.level.block.Blocks.MYCELIUM : net.minecraft.world.level.block.Blocks.MAGMA_BLOCK).defaultBlockState()}, charge, end() - 0.45F, travel / Math.max(1, reach));
+        }
+        if (lead && spread == null && time > charge - 0.05F) {
+            // Les autres vagues laissent aussi leur trace sur le sol qu'elles balaient
+            Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+            double pace = travel / Math.max(1, reach);
+            switch (style) {
+                case PETAL_BLIZZARD -> spread = new Spread(level, random, floor, reach + 0.6, Spread.petals(), charge, end() - 0.45F, pace).thin(random, 0.6).above();
+                case FAIRY_WIND -> spread = new Spread(level, random, floor, reach + 0.6, Spread.petals(), charge, end() - 0.45F, pace).thin(random, 0.35).above();
+                case POWDER_SNOW, ICY_WIND -> spread = new Spread(level, random, floor, reach + 0.6, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SNOW.defaultBlockState()}, charge, end() - 0.45F, pace).thin(random, 0.6).above();
+                case OMINOUS_WIND, NIGHT_DAZE -> spread = new Spread(level, random, floor, reach + 0.6, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, charge, end() - 0.45F, pace).thin(random, 0.7);
+                default -> { }
+            }
+        }
+        if (style == Style.HEAT_WAVE && lead && !lit && time > charge - 0.05F) {
+            lit = true;
+            scorch();
+        }
         if (lead && time > 0.2F && time < charge) {
             for (int i = 0; i < 4; i++) {
                 double angle = between(0, Math.PI * 2);
@@ -165,6 +236,12 @@ final class WaveAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
+        if (!fires.isEmpty()) {
+            drawFires(brush, time);
+        }
         if (!lead) {
             return;
         }

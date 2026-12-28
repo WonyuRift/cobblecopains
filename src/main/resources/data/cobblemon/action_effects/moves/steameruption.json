@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "hydro_steam", "charge": 1.5, "travel": 0.2 },
+    { "type": "cobblecopains:attack", "attack": "hydro_steam", "charge": 1.5, "travel": 0.2, "sounds": "water", "loud": 1.3 },
     { "type": "animation", "animation": ["steameruption", "beam", "special"], "delay": 1.5 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.aurorabeam.actor_1');"] },
     { "type": "pause", "pause": 0.2 },

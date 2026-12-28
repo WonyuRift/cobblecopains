@@ -20,6 +20,8 @@ final class VineWhipAttack extends Attack {
     private final boolean[] landed;
     /** Mégafouet, grand spectacle : le monde verdit, et la liane fend le sol. Null pour Fouet Lianes. */
     private final Finale finale;
+    /** Fouet Lianes : l'herbe pousse là où les lianes frappent. */
+    private final Garden garden = new Garden();
 
     VineWhipAttack(Setup setup, boolean giant) {
         super(setup);
@@ -31,7 +33,7 @@ final class VineWhipAttack extends Attack {
 
     @Override
     protected float end() {
-        return strike(landed.length - 1) + FOLLOW + BACK;
+        return strike(landed.length - 1) + FOLLOW + BACK + (giant ? 0 : 0.8F);
     }
 
     /** L'instant où cette liane touche. */
@@ -120,6 +122,10 @@ final class VineWhipAttack extends Attack {
             finale.strike(aim, strike(0), 12);
         }
         knock(giant ? 0.35 : 0.14);
+        if (!giant && lead && hit) {
+            garden.sprout(level, random, ground, girth(target) * 0.3, girth(target) * 0.5 + 1.2 * Math.min(1.4, power), 6, Garden.GRASS, Math.min(1.4, power), now(), 0.3F, end() - 0.3F);
+            add(new Mark(level, Ink.CRACK, null, ground, girth(target) * 0.5 + 0.4 * power, 4, 60));
+        }
         Shake.at(aim, 0.9);
         burst(aim, GREEN, 1.2 * power);
         add(Bit.sprite(Ink.SLASH, aim, 6, random).turn(hand * 0.7).color(0xF4FFE4, 1).size(1.5 * power, 2.6 * power));
@@ -135,6 +141,7 @@ final class VineWhipAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        garden.draw(brush, time);
         if (finale != null) {
             finale.draw(brush, time);
         }

@@ -79,6 +79,46 @@ final class BladeAttack extends VolleyAttack {
         this.style = style;
     }
 
+    /** Les lames qui laissent une marque au sol sous la cible. */
+    private boolean marks() {
+        return switch (style) {
+            case RAZOR_LEAF, MAGICAL_LEAF, LEAFAGE, WATER_SHURIKEN, SNIPE_SHOT, AQUA_CUTTER, POISON_STING, BARB_BARRAGE, SPIRIT_SHACKLE, PSYSHOCK, PSYCHO_CUT,
+                 PIN_MISSILE, TWINEEDLE, FELL_STINGER, SPIKE_CANNON, GEAR_GRIND, SCALE_SHOT, DRAGON_DARTS -> true;
+            default -> false;
+        };
+    }
+
+    /** La dernière lame tombe : le sol sous la cible garde sa marque. */
+    private void settle() {
+        Vec3 feet = body(target, 0);
+        Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+        double inner = girth(target) * 0.5;
+        double wide = girth(target) * 0.6 + 1.2 * Math.min(1.4, power);
+        float at = now();
+        float gone = end() - 0.2F;
+        int life = (int) (20 * (gone - at));
+        switch (style) {
+            // Les feuilles retombent et l'herbe pousse là où elles tombent
+            case RAZOR_LEAF, MAGICAL_LEAF, LEAFAGE -> garden.sprout(level, random, floor, inner, wide, 9, Garden.GRASS, 0.85 * Math.min(1.4, power), at, 0.3F, gone);
+            case WATER_SHURIKEN, SNIPE_SHOT, AQUA_CUTTER -> add(new Mark(level, Ink.PUDDLE, null, floor, inner + 0.8 * power, 4, life));
+            case POISON_STING, BARB_BARRAGE -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MYCELIUM.defaultBlockState()}, at, gone, 0.07).thin(random, 0.7);
+            // L'ombre de la cible est clouée au sol
+            case SPIRIT_SHACKLE -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, at, gone, 0.07).thin(random, 0.8);
+            case PSYSHOCK, PSYCHO_CUT -> {
+                // L'onde psy soulève quelques blocs autour de la cible
+                lift = new Crater();
+                for (int i = 0; i < 7; i++) {
+                    double angle = i * Math.PI * 2 / 7 + between(-0.25, 0.25);
+                    double out = inner + 0.4 + between(0, 1.2) * Math.min(1.3, power);
+                    Vec3 spot = floor.add(Math.cos(angle) * out, 0, Math.sin(angle) * out);
+                    lift.levitate(level, random, spot, between(0.7, 1.6) * Math.min(1.3, power), at + (float) between(0, 0.15), gone - (float) between(0, 0.1));
+                }
+            }
+            // Les dards et les pointes fendent le sol
+            default -> add(new Mark(level, Ink.CRACK, null, floor, inner + 0.7 * power, 4, life));
+        }
+    }
+
     private boolean wind() {
         return style == Style.AIR_SLASH || style == Style.AIR_CUTTER || style == Style.RAZOR_WIND;
     }
@@ -133,8 +173,49 @@ final class BladeAttack extends VolleyAttack {
         super.tick(time);
     }
 
+    /** Lame d'Air : le sillon que le vent creuse sous la lame, de lui jusqu'à la cible. */
+    private Crater groove;
+    /** Éclats Glace : la glace prend le sol sous la cible. */
+    private Spread ice;
+    /** Ce que la dernière lame laisse au sol : feuilles, flaque, poison, ombre, blocs soulevés. */
+    private Spread spread;
+    private Crater lift;
+    private final Garden garden = new Garden();
+    private boolean settled;
+
+    /** Le sol s'ouvre sous la lame au fil de son vol : les blocs s'écartent de part et d'autre. */
+    private void groove() {
+        groove = new Crater();
+        Vec3 home = Nudge.home(attacker, 1).add(forward.scale(girth(attacker) * 0.6));
+        Vec3 feet = body(target, 0);
+        Vec3 start = new Vec3(home.x, groundBelow(level, home.add(0, 0.5, 0)), home.z);
+        Vec3 stop = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+        int count = Math.max(2, (int) (start.distanceTo(stop) / 0.6));
+        for (int i = 0; i < count; i++) {
+            double part = (i + 0.5) / count;
+            Vec3 spot = start.lerp(stop, part);
+            spot = new Vec3(spot.x, groundBelow(level, spot.add(0, 1, 0)), spot.z);
+            if (Math.abs(spot.y - start.y) > 2) {
+                continue;
+            }
+            float born = charge + travel * (float) part;
+            for (int s = -1; s <= 1; s += 2) {
+                Vec3 out = side.scale(s);
+                groove.heave(level, random, spot.add(out.scale(between(0.35, 0.55))), out, between(0.18, 0.32) * Math.min(1.3, power), between(18, 30), born, born + 0.5F);
+            }
+        }
+    }
+
+    @Override
+    protected float end() {
+        return super.end() + (wind() && hit ? 0.6F : 0) + ((style == Style.ICE_SHARD || style == Style.ICICLE_SPEAR) && hit ? 0.8F : 0) + (marks() && hit ? 1.1F : 0);
+    }
+
     @Override
     protected Shot launch(int index) {
+        if (wind() && index == 0 && lead && hit) {
+            groove();
+        }
         Vec3 from = wind() || style == Style.WATER_SHURIKEN || style == Style.SPIRIT_SHACKLE || style == Style.SNIPE_SHOT || style == Style.AQUA_CUTTER || style == Style.PSYCHO_CUT ? body(attacker, 0.6).add(forward.scale(attacker.getBbWidth() * 0.5))
                 : body(attacker, between(0.5, 1.1)).add(side.scale(between(-0.6, 0.6) * attacker.getBbWidth()));
         double arch = switch (style) {
@@ -173,6 +254,16 @@ final class BladeAttack extends VolleyAttack {
     @Override
     protected void land(Shot shot) {
         boolean last = last(shot);
+        if (marks() && lead && hit && last && !settled) {
+            settled = true;
+            settle();
+        }
+        if ((style == Style.ICE_SHARD || style == Style.ICICLE_SPEAR) && lead && hit && ice == null) {
+            Vec3 feet = body(target, 0);
+            Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+            ice = new Spread(level, random, floor, girth(target) * 0.6 + 1.3 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.ICE.defaultBlockState(), net.minecraft.world.level.block.Blocks.PACKED_ICE.defaultBlockState()}, now(), end() - 0.35F, 0.06).thin(random, 0.7);
+            add(new Mark(level, Ink.FROST, null, floor, girth(target) * 0.6 + 0.8 * power, 4, 70));
+        }
         if (style == Style.SNIPE_SHOT) {
             add(Bit.sprite(Ink.RING, shot.to, 8, random).color(0xD8F4FF, 1).size(0.4 * power, 2 * power));
             scatter(Look.WATER, shot.to, 10, 0.2 * power, 0.2 * power);
@@ -219,6 +310,19 @@ final class BladeAttack extends VolleyAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (groove != null) {
+            groove.draw(brush, time);
+        }
+        if (ice != null) {
+            ice.draw(brush, time);
+        }
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
+        if (lift != null) {
+            lift.draw(brush, time);
+        }
+        garden.draw(brush, time);
         if (style == Style.SNIPE_SHOT) {
             sight(brush, time);
         }

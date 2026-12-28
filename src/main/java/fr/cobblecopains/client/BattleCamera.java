@@ -23,10 +23,12 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.TranslatableEnum;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.function.DoubleFunction;
 import java.util.function.Predicate;
@@ -37,27 +39,24 @@ import java.util.function.Predicate;
  */
 public final class BattleCamera {
     /** Les vues, dans l'ordre du bouton. */
-    public enum View {
+    public enum View implements TranslatableEnum {
         /** Les yeux du joueur, comme sans le mod. */
         NORMAL,
         /** Derrière le Pokémon du joueur. */
         BATTLE,
         /** Pareil, mais la caméra change de plan à chaque attaque. */
-        CINEMA
+        CINEMA;
+
+        @Override
+        public Component getTranslatedName() {
+            return Component.translatable("cobblecopains.battle_camera." + name().toLowerCase(Locale.ROOT));
+        }
     }
 
     /** Ce que la caméra doit montrer. Le joueur est caché quand il se trouve devant l'objectif. */
     public record Pose(Vec3 eye, float yaw, float pitch, boolean showPlayer) {}
 
-    public static final ModConfigSpec CONFIG;
-    static final ModConfigSpec.EnumValue<View> VIEW;
-
-    static {
-        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
-        VIEW = builder.comment("La caméra pendant les combats. Le bouton de l'interface de combat change ce réglage.")
-                .defineEnum("battle_camera", View.NORMAL);
-        CONFIG = builder.build();
-    }
+    static final ModConfigSpec.EnumValue<View> VIEW = ClientConfig.BATTLE_CAMERA;
 
     /** Durée du passage entre les yeux du joueur et la caméra, en secondes. */
     private static final float BLEND_TIME = 0.6F;

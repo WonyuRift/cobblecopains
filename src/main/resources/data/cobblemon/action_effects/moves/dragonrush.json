@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "dragon_rush", "charge": 1.1, "travel": 0.26 },
+    { "type": "cobblecopains:attack", "attack": "dragon_rush", "charge": 1.1, "travel": 0.26, "sounds": "dragon", "loud": 1.15 },
     { "type": "animation", "animation": ["dragonrush", "charge", "blunt", "physical"], "delay": 1.1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.quickattack.actor');"] },
     { "type": "pause", "pause": 0.26 },

@@ -18,9 +18,14 @@ final class TriAttack extends Attack {
         return charge + travel;
     }
 
+    private float close() {
+        return reach() + SHOW;
+    }
+
     @Override
     protected float end() {
-        return reach() + SHOW;
+        // Les traces au sol restent un peu après
+        return close() + (hit ? 0.7F : 0);
     }
 
     /** Le centre du triangle : devant lui pendant l'élan, puis il file jusqu'à la cible. */
@@ -36,6 +41,22 @@ final class TriAttack extends Attack {
         double radius = (0.5 * breath * (1 - 0.3 * ease((time - charge) / travel)) + 0.1) * grown;
         double angle = time * 7 + k * Math.PI * 2 / 3;
         return middle(time).add(side.scale(Math.cos(angle) * radius)).add(0, Math.sin(angle) * radius, 0);
+    }
+
+    /** Autour de la cible, le sol garde les trois marques : du feu, du givre, et une brûlure d'éclair. */
+    private void scar(float time) {
+        Vec3 feet = body(target, 0);
+        double around = girth(target) * 0.5 + 0.45 * Math.min(1.4, power);
+        int life = (int) (20 * (end() - 0.1F - time));
+        for (int k = 0; k < 3; k++) {
+            Vec3 at = feet.add(forward.yRot((float) (Math.PI * 2 / 3 * k + Math.PI)).scale(around));
+            Vec3 floor = new Vec3(at.x, groundBelow(level, at.add(0, 1, 0)), at.z);
+            switch (k) {
+                case 0 -> fires(Ink.FLAME, floor, 0.5 * Math.min(1.4, power), 4);
+                case 1 -> add(new Mark(level, Ink.FROST, null, floor, 0.55 * Math.min(1.4, power) + 0.2, 4, life));
+                default -> add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, floor, 0.5 * Math.min(1.4, power) + 0.2, 4, life));
+            }
+        }
     }
 
     @Override
@@ -62,11 +83,14 @@ final class TriAttack extends Attack {
                 }
                 knock(0.2);
                 Shake.at(at, 0.7);
+                if (lead) {
+                    scar(time);
+                }
             } else {
                 burst(at, 0xFFFFFF, 0.6 * power);
             }
         }
-        if (struck && hit && time < end() - 0.15F) {
+        if (struck && hit && time < close() - 0.15F) {
             shiver(0.04);
         }
     }

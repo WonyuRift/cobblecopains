@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "sheer_cold", "charge": 1.1, "travel": 0.35 },
+    { "type": "cobblecopains:attack", "attack": "sheer_cold", "charge": 1.1, "travel": 0.35, "sounds": "ice", "loud": 1 },
     { "type": "animation", "animation": ["sheercold", "special", "cry"], "delay": 1.1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.blizzard.actor');"] },
     { "type": "pause", "pause": 0.35 },

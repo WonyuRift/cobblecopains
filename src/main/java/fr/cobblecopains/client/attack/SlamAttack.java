@@ -1,10 +1,12 @@
 package fr.cobblecopains.client.attack;
 
+import fr.cobblecopains.client.BattleCamera;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/** Plaquage, Rebond, Tacle Feu, Tacle Lourd, Vol et Draco-Ascension : l'attaquant saute très haut et retombe de tout son poids sur la cible. */
+/** Plaquage, Rebond, Tacle Feu, Tacle Lourd, Vol et Draco-Ascension : l'attaquant saute très haut et retombe de tout son poids sur la cible.
+ * Plaquage et Tacle Lourd : il se ramasse avant de sauter, et le choc soulève un cratère de vrais blocs autour de la cible. */
 final class SlamAttack extends RushAttack {
     private static final float STAY = 0.22F;
     private static final int GREEN = 0x40E890;
@@ -30,6 +32,8 @@ final class SlamAttack extends RushAttack {
     private static final float AFTER = 0.8F;
     private List<Vec3[]> cracks = List.of();
     private Vec3 hitGround;
+    /** Plaquage et Tacle Lourd : le cratère, une fois retombé. */
+    private Crater crater;
 
     SlamAttack(Setup setup, Style style) {
         super(setup, STAY);
@@ -43,7 +47,19 @@ final class SlamAttack extends RushAttack {
 
     @Override
     protected float end() {
-        return super.end() + (style == Style.DRAGON_ASCENT ? AFTER : 0);
+        return super.end() + (style == Style.DRAGON_ASCENT ? AFTER : 0) + (crushes() ? 0.6F : 0);
+    }
+
+    /** Plaquage et Tacle Lourd : le choc soulève le sol. */
+    private boolean crushes() {
+        return style == Style.BODY_SLAM || style == Style.HEAVY_SLAM;
+    }
+
+    /** Le cratère autour du choc. */
+    private void crater(Vec3 ground, float time) {
+        boolean heavy = style == Style.HEAVY_SLAM;
+        double inner = (hit ? girth(target) * 0.5 : bulk * 0.3) + 0.2;
+        crater = new Crater(level, random, ground, inner, inner + (heavy ? 2.4 : 2.0) * Math.min(1.5, power), heavy ? 1.2 : 1, time, 0.6F);
     }
 
     /** Il pique la tête la première. */
@@ -59,6 +75,14 @@ final class SlamAttack extends RushAttack {
     @Override
     protected void tick(float time) {
         super.tick(time);
+        if (lead && crushes() && time < end()) {
+            BattleCamera.showSky(height + attacker.getBbHeight() * 0.5);
+        }
+        if (crushes() && time < charge) {
+            // Il se ramasse sur lui-même avant de sauter
+            double crouch = pulse(time, charge - 0.45, 0.3, charge, 0.06);
+            Nudge.swell(attacker, 0.08 * crouch, -0.14 * crouch);
+        }
         if (time > charge) {
             // Il se cabre en montant, retombe le ventre en avant, puis se relève
             double done = (time - charge) / travel;
@@ -84,6 +108,11 @@ final class SlamAttack extends RushAttack {
     @Override
     protected void land(Vec3 at) {
         Vec3 ground = ground(at);
+        if (lead && crushes()) {
+            crater(ground, strike());
+            debris(ground, 10, 0.28 * power);
+            add(new Mark(level, Ink.CRACK, null, ground, (hit ? girth(target) * 0.6 : 0.3) + 0.9 * power, 4, 90));
+        }
         if (style == Style.HEAT_CRASH) {
             if (hit) {
                 impact(Look.FIRE, body(target, 0.8), 2.2);
@@ -185,6 +214,9 @@ final class SlamAttack extends RushAttack {
                     brush.bright().color(0xBCE8FF, 1 - done).band(Ink.WIND, feet.add(0, 0.25 * i * breath * done, 0), radius, radius * 1.1, 0.25 * breath, 4, time * 3);
                 }
             }
+        }
+        if (crater != null) {
+            crater.draw(brush, time);
         }
         // L'onde de choc court au ras du sol
         Vec3 ground = ground(hit ? aim() : shown(attacker, 0, brush)).add(0, 0.06, 0);

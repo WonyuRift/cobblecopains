@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "max_hailstorm", "charge": 1.4, "travel": 0.35 },
+    { "type": "cobblecopains:attack", "attack": "max_hailstorm", "charge": 1.4, "travel": 0.35, "sounds": "ice", "loud": 1.5 },
     { "type": "animation", "animation": ["maxhailstorm", "special", "cry"], "delay": 1.4 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.aurorabeam.actor_1');"] },
     { "type": "pause", "pause": 0.35 },

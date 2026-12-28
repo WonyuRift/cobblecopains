@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "brick_break", "charge": 0.95, "travel": 0.22 },
+    { "type": "cobblecopains:attack", "attack": "brick_break", "charge": 0.95, "travel": 0.22, "sounds": "fighting", "loud": 1 },
     { "type": "animation", "animation": ["brickbreak", "punch", "physical"], "delay": 0.95 },
     { "type": "entity_sound", "entityCondition": "q.entity.is_user == true", "sound": "'minecraft:entity.player.attack.sweep'" },
     { "type": "pause", "pause": 0.22 },

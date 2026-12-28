@@ -43,6 +43,30 @@ final class VortexAttack extends Attack {
     private Vec3 feet;
     private boolean lit;
     private boolean erupted;
+    /** Le sol sous le tourbillon : du sable, des flammes, du magma… */
+    private Spread cover;
+    private Spread flames;
+    /** Siphon : la vague qui court dans le sol autour du tourbillon. */
+    private Crater wave;
+
+    /** Le sol réagit quand le tourbillon se referme sur la cible. */
+    private void mark() {
+        double far = radius() + 0.9 * Math.min(1.4, power);
+        float gone = end() - 0.35F;
+        switch (style) {
+            case SAND_TOMB -> cover = new Spread(level, random, feet, far + 0.8 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SAND.defaultBlockState(), net.minecraft.world.level.block.Blocks.SAND.defaultBlockState(), net.minecraft.world.level.block.Blocks.SANDSTONE.defaultBlockState()}, start(), gone, 0.06);
+            case FIRE_SPIN -> flames = new Spread(level, random, feet, far, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState()}, start(), gone, 0.04).thin(random, 0.35).above();
+            case INFERNO -> {
+                cover = new Spread(level, random, feet, far, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MAGMA_BLOCK.defaultBlockState()}, start(), gone, 0.05);
+                flames = new Spread(level, random, feet, far + 0.6, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState()}, start() + 0.1F, gone, 0.05).thin(random, 0.3).above();
+            }
+            case WHIRLPOOL -> {
+                wave = Crater.wave(level, random, feet, forward, radius() * 0.5, far + 1.2, 0.35 * Math.min(1.3, power), start(), 0.07);
+                add(new Mark(level, Ink.PUDDLE, null, feet, far, 4, (int) (20 * (end() - start())) + 20));
+            }
+            default -> { }
+        }
+    }
 
     VortexAttack(Setup setup, Style style) {
         super(setup);
@@ -65,9 +89,14 @@ final class VortexAttack extends Attack {
         return charge + travel;
     }
 
+    /** Quand le tourbillon se dissipe ; le sol, lui, reste encore un peu. */
+    private float over() {
+        return start() + DURATION;
+    }
+
     @Override
     protected float end() {
-        return start() + DURATION;
+        return over() + (style == Style.SAND_TOMB || style == Style.INFERNO ? 0.9F : style == Style.FIRE_SPIN || style == Style.WHIRLPOOL ? 0.4F : 0);
     }
 
     private double radius() {
@@ -92,12 +121,15 @@ final class VortexAttack extends Attack {
         if (feet == null) {
             feet = ground(aim());
         }
+        if (lead && cover == null && flames == null && wave == null && time >= start()) {
+            mark();
+        }
         if (time > 0.25F && time < charge) {
             gather(look, mouth(), 1.1 * breath);
         }
-        if (style == Style.WHIRLWIND && hit && time > start() && time < end()) {
+        if (style == Style.WHIRLWIND && hit && time > start() && time < over()) {
             // La bourrasque la soulève, la fait tourner et la repousse
-            double blown = pulse(time, start(), 0.3, end() - 0.3, 0.25);
+            double blown = pulse(time, start(), 0.3, over() - 0.3, 0.25);
             Nudge.move(target, forward.scale(0.8 * power * blown).add(0, 0.45 * power * blown, 0));
             Nudge.turn(target, 200 * blown * Math.sin((time - start()) * 6));
         }
@@ -129,7 +161,7 @@ final class VortexAttack extends Attack {
                 }
             }
         }
-        if (time < start() || time >= end()) {
+        if (time < start() || time >= over()) {
             return;
         }
         if (!erupted) {
@@ -156,7 +188,7 @@ final class VortexAttack extends Attack {
         if (sand) {
             // Le sable l'aspire vers le bas
             if (hit) {
-                Nudge.move(target, new Vec3(0, -0.3 * target.getBbHeight() * pulse(time, start(), 0.3, end() - 0.05, 0.25), 0));
+                Nudge.move(target, new Vec3(0, -0.3 * target.getBbHeight() * pulse(time, start(), 0.3, over() - 0.05, 0.25), 0));
             }
             for (int i = 0; i < 3; i++) {
                 double angle = between(0, Math.PI * 2);
@@ -202,11 +234,20 @@ final class VortexAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (cover != null) {
+            cover.draw(brush, time);
+        }
+        if (flames != null) {
+            flames.draw(brush, time);
+        }
+        if (wave != null) {
+            wave.draw(brush, time);
+        }
         if (style == Style.HURRICANE && feet != null) {
             // Grand spectacle : le ciel devient un ciel d'orage, et la tempête qui se referme souffle deux ondes
             float since = time - start();
             double boom = pulse(since, -0.02, 0.03, 0.3, 0.2);
-            dim(brush, 0x081420, 0.5 * pulse(time, 0.1, 0.5, end(), 0.5) * (1 - 0.4 * boom));
+            dim(brush, 0x081420, 0.5 * pulse(time, 0.1, 0.5, over(), 0.5) * (1 - 0.4 * boom));
             flash(brush, 0xE8F6FF, 0.25 * boom);
             shockwave(brush, feet, since / 0.5, 4.4 * power, 0xF0FAFF);
             shockwave(brush, feet, (since - 0.15) / 0.6, 5.4 * power, 0x9CD8FF);
@@ -235,7 +276,7 @@ final class VortexAttack extends Attack {
                 brush.crossed(look.cloud, (int) (time * 14), mouth.subtract(0, 0.2 * size, 0), mouth.add(0, 0.65 * size, 0), 0.7 * size, time * 3);
             }
         }
-        double shown = feet == null ? 0 : pulse(time, start(), 0.22, end(), 0.3);
+        double shown = feet == null ? 0 : pulse(time, start(), 0.22, over(), 0.3);
         if (shown <= 0) {
             return;
         }

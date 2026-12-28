@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "lucky_chant", "charge": 0.8, "travel": 0.4 },
+    { "type": "cobblecopains:attack", "attack": "lucky_chant", "charge": 0.8, "travel": 0.4, "sounds": "normal", "loud": 0.6, "status": true },
     { "type": "animation", "animation": ["luckychant", "status", "cry"], "delay": 0.8 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.protect.actor');"] },
     { "type": "pause", "pause": 0.4 },

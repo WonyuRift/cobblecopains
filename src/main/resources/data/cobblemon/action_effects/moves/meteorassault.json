@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "meteor_assault", "charge": 1.3, "travel": 0.3 },
+    { "type": "cobblecopains:attack", "attack": "meteor_assault", "charge": 1.3, "travel": 0.3, "sounds": "fighting", "loud": 1.45 },
     { "type": "animation", "animation": ["meteorassault", "charge", "blunt", "physical"], "delay": 1.3 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.bodyslam.actor_1');"] },
     { "type": "pause", "pause": 0.3 },

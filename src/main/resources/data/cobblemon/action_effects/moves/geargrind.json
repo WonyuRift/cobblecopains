@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "gear_grind", "charge": 1, "travel": 0.35 },
+    { "type": "cobblecopains:attack", "attack": "gear_grind", "charge": 1, "travel": 0.35, "sounds": "steel", "loud": 0.9 },
     { "type": "animation", "animation": ["geargrind", "physical"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.razorleaf.actor_2');"] },
     { "type": "pause", "pause": 0.35 },

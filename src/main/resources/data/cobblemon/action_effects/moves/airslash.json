@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "air_slash", "charge": 1.1, "travel": 0.35 },
+    { "type": "cobblecopains:attack", "attack": "air_slash", "charge": 1.1, "travel": 0.35, "sounds": "flying", "loud": 1 },
     { "type": "animation", "animation": ["airslash", "wing", "special"], "delay": 1.1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.gust.actor');"] },
     { "type": "pause", "pause": 0.35 },

@@ -56,6 +56,8 @@ final class BiteAttack extends RushAttack {
     private final Style style;
     private final double scale;
     private int bitten;
+    /** Mâchouille et Croque Fatale : le sol se soulève quand la mâchoire du bas en sort. */
+    private Crater crater;
 
     BiteAttack(Setup setup, Style style) {
         super(setup, SHUT + (style.chomps - 1) * AGAIN);
@@ -76,9 +78,49 @@ final class BiteAttack extends RushAttack {
         return target.getBbWidth() * 0.5 + 0.3 * scale;
     }
 
+    /** Les crocs qui sortent du sol : Mâchouille et Croque Fatale. */
+    private boolean fromGround() {
+        return (style == Style.CRUNCH || style == Style.JAW_LOCK) && hit && target.getY() - groundBelow(level, body(target, 0.5)) < 0.6;
+    }
+
+    /** Crocs Feu, Givre, Éclair, Venin : le sol réagit autour de la morsure (flammes, glace, brûlure, poison). */
+    private Spread cover;
+    private Crater jolt;
+
+    /** Les crocs élémentaires laissent leur marque sur le sol. */
+    private boolean marks() {
+        return style == Style.FIRE_FANG || style == Style.ICE_FANG || style == Style.THUNDER_FANG || style == Style.POISON_FANG;
+    }
+
+    /** Le sol réagit à la morsure, selon le type des crocs. */
+    private void mark(Vec3 floor, double around, float at) {
+        float gone = end() - 0.45F;
+        switch (style) {
+            case FIRE_FANG -> cover = new Spread(level, random, floor, around + 1.2 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState()}, at, gone, 0.05).thin(random, 0.35).above();
+            case ICE_FANG -> cover = new Spread(level, random, floor, around + 1.1 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.ICE.defaultBlockState(), net.minecraft.world.level.block.Blocks.PACKED_ICE.defaultBlockState()}, at, gone, 0.06);
+            case POISON_FANG -> cover = new Spread(level, random, floor, around + 1.0 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MYCELIUM.defaultBlockState()}, at, gone, 0.07);
+            case THUNDER_FANG -> {
+                jolt = new Crater(level, random, floor, around * 0.8, around + 1.2 * Math.min(1.4, power), 0.65, at, 0.3F);
+                add(new Mark(level, Ink.SCORCH, null, floor, around + 0.7 * power, 4, 80));
+                Shake.at(floor, 0.6);
+            }
+            default -> { }
+        }
+    }
+
+    @Override
+    protected float end() {
+        return super.end() + (fromGround() ? 0.6F : 0) + (hit && marks() ? 0.8F : 0);
+    }
+
     @Override
     protected void tick(float time) {
         super.tick(time);
+        if (crater == null && lead && fromGround() && time > strike() - OPEN) {
+            // La mâchoire du bas monte du sol : il se bombe et se fend autour de la cible
+            double inner = target.getBbWidth() * 0.5 + 0.2;
+            crater = new Crater(level, random, ground(aim()), inner, inner + 1.8 * Math.min(1.4, power), 1.15, strike() - 0.12F, gone() - strike() + 0.25F);
+        }
         if (bitten < style.chomps && time >= strike() + bitten * AGAIN) {
             bitten++;
             if (hit) {
@@ -133,6 +175,9 @@ final class BiteAttack extends RushAttack {
         Vec3 at = aim();
         impact(style.look, at, !last ? 0.8 : style == Style.CRUNCH ? 1.6 : 1.1);
         double around = target.getBbWidth() * 0.5 + 0.4 * power;
+        if (lead && hit && last && marks() && cover == null && jolt == null) {
+            mark(ground(at), around, strike() + (style.chomps - 1) * AGAIN);
+        }
         if (style == Style.FIRE_FANG) {
             fires(Ink.FLAME, ground(at), around, 7);
         } else if (style == Style.ICE_FANG) {
@@ -144,6 +189,11 @@ final class BiteAttack extends RushAttack {
                 add(Bit.sprite(Ink.GLOW, at.add(anywhere(-1).scale(0.2 * power)), random.nextInt(16, 26), random).speed(anywhere(-0.2).scale(0.05).add(0, -0.02, 0)).fall(0.015, 0.95).floor(ground(at).y + 0.04).color(0x8A40C0, 1).size(0.16 * power, 0.08 * power));
                 add(Bit.sprite(Ink.BUBBLE, at.add(anywhere(-1).scale(0.35 * power)), random.nextInt(12, 20), random).speed(new Vec3(0, 0.03, 0)).color(0xD8A8FF, 1).size(0.14 * power, 0.26 * power));
             }
+        } else if ((style == Style.CRUNCH || style == Style.JAW_LOCK) && last && fromGround()) {
+            // Le dernier coup de dents fend le sol, des éclats sombres en sortent
+            Shake.at(at, 1);
+            add(new Mark(level, Ink.CRACK, null, ground(at), around + 1.0 * power, 4, 90));
+            debris(ground(at), 12, 0.3 * power);
         } else if (style == Style.SUPER_FANG && last) {
             Shake.at(at, 0.8);
             knock(0.25);
@@ -155,6 +205,15 @@ final class BiteAttack extends RushAttack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        if (crater != null) {
+            crater.draw(brush, time);
+        }
+        if (cover != null) {
+            cover.draw(brush, time);
+        }
+        if (jolt != null) {
+            jolt.draw(brush, time);
+        }
         double size = pulse(time, strike() - OPEN, 0.15, gone(), 0.1);
         if (size <= 0) {
             return;

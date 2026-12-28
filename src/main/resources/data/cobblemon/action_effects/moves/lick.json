@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "lick", "charge": 0.8, "travel": 0.3 },
+    { "type": "cobblecopains:attack", "attack": "lick", "charge": 0.8, "travel": 0.3, "sounds": "ghost", "loud": 0.8 },
     { "type": "animation", "animation": ["lick", "physical"], "delay": 0.8 },
     { "type": "pause", "pause": 0.3 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == false && q.missed(q.entity.uuid) == false", "expressions": ["q.sound('move.lick.target');"] },

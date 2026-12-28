@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "will_o_wisp", "charge": 1, "travel": 0.5 },
+    { "type": "cobblecopains:attack", "attack": "will_o_wisp", "charge": 1, "travel": 0.5, "sounds": "fire", "loud": 0.6, "status": true },
     { "type": "animation", "animation": ["willowisp", "status"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.willowisp.actor_1');"] },
     { "type": "pause", "pause": 0.5 },

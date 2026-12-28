@@ -58,6 +58,37 @@ final class RockAttack extends VolleyAttack {
     /** Le final du grand spectacle, ou null. */
     private final Finale finale;
     private float now;
+    /** Pouvoir Antique : les vrais blocs arrachés au sol autour de lui, et le sol qui se soulève. */
+    private net.minecraft.world.level.block.state.BlockState[] stones;
+    private Crater crater;
+    /** Avalanche : la neige qui recouvre le sol autour de la cible. */
+    private Spread snow;
+    /** Pics Toxik, Piège de Roc : le poison ou les cailloux restent au sol. */
+    private Spread litter;
+
+    /** Pouvoir Antique : prend les blocs du sol sous chaque rocher, et soulève le sol autour de lui. */
+    private void tearUp() {
+        stones = new net.minecraft.world.level.block.state.BlockState[style.count];
+        for (int i = 0; i < style.count; i++) {
+            Vec3 under = waiting(i, 0.15F);
+            net.minecraft.core.BlockPos pos = net.minecraft.core.BlockPos.containing(under.x, groundBelow(level, under.add(0, 1, 0)) - 0.01, under.z);
+            net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+            stones[i] = state.isSolidRender(level, pos) ? state : Blocks.STONE.defaultBlockState();
+        }
+        if (lead) {
+            Vec3 feet = body(attacker, 0);
+            Vec3 ground = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+            double inner = girth(attacker) * 0.6 + 0.2;
+            crater = new Crater(level, random, ground, inner, inner + 1.4 * Math.min(1.4, breath), 0.6, 0.2F, charge - 0.1F);
+        }
+    }
+
+    /** Un vrai bloc du sol, réduit, qui tourne. */
+    private void stone(Brush brush, int index, Vec3 at, double size, double spin) {
+        Quaternionf turn = new Quaternionf().rotationXYZ((float) spin, (float) (spin * 0.7), 0);
+        double half = size * 0.8;
+        brush.state(stones[index], at, Rocks.turned(turn, half, 0, 0), Rocks.turned(turn, 0, half, 0), Rocks.turned(turn, 0, 0, half));
+    }
 
     RockAttack(Setup setup, Style style) {
         super(setup, style.count, style.gap);
@@ -73,7 +104,7 @@ final class RockAttack extends VolleyAttack {
 
     @Override
     protected float end() {
-        return super.end() + (finale != null ? AFTER : 0);
+        return super.end() + (finale != null ? AFTER : 0) + (style == Style.AVALANCHE && hit ? 0.8F : 0) + (style == Style.TOXIC_SPIKES || style == Style.STEALTH_ROCK ? 0.8F : 0);
     }
 
     /** Les rochers sortis du sol devant lui. */
@@ -158,6 +189,9 @@ final class RockAttack extends VolleyAttack {
     @Override
     protected void tick(float time) {
         now = time;
+        if (style == Style.ANCIENT_POWER && stones == null && time > 0.15F) {
+            tearUp();
+        }
         if (thrown() && !cracked && time > 0.2F) {
             cracked = true;
             Vec3 feet = waiting(1, 0);
@@ -248,6 +282,15 @@ final class RockAttack extends VolleyAttack {
     protected void land(Shot shot) {
         boolean last = last(shot);
         Vec3 ground = ground(shot.to);
+        if ((style == Style.TOXIC_SPIKES || style == Style.STEALTH_ROCK) && lead && last && litter == null) {
+            Vec3 feet = body(target, 0);
+            Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+            litter = new Spread(level, random, floor, girth(target) * 0.6 + 1.8 * Math.min(1.4, power), style == Style.TOXIC_SPIKES ? new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.MYCELIUM.defaultBlockState()} : new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.GRAVEL.defaultBlockState(), net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState()}, now, end() - 0.4F, 0.06).thin(random, style == Style.TOXIC_SPIKES ? 0.6 : 0.35);
+        }
+        if (style == Style.AVALANCHE && lead && hit && snow == null) {
+            // La neige ensevelit le sol autour d'elle
+            snow = new Spread(level, random, ground, girth(target) * 0.6 + 2.0 * Math.min(1.4, power), new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SNOW_BLOCK.defaultBlockState(), net.minecraft.world.level.block.Blocks.SNOW_BLOCK.defaultBlockState(), net.minecraft.world.level.block.Blocks.POWDER_SNOW.defaultBlockState()}, now, end() - 0.45F, 0.05);
+        }
         if (last && finale != null) {
             // Le dernier fend le sol
             finale.strike(shot.to, now, 12);
@@ -265,6 +308,9 @@ final class RockAttack extends VolleyAttack {
                 }
             }
             dust(ground, 0.3 * power, 4);
+            if (style == Style.SPIKES) {
+                add(new Mark(level, Ink.CRACK, null, ground, 0.45 * power, 4, 70));
+            }
             return;
         }
         if (style == Style.STEALTH_ROCK) {
@@ -377,10 +423,23 @@ final class RockAttack extends VolleyAttack {
         if (finale != null) {
             finale.draw(brush, time);
         }
+        if (crater != null) {
+            crater.draw(brush, time);
+        }
+        if (snow != null) {
+            snow.draw(brush, time);
+        }
+        if (litter != null) {
+            litter.draw(brush, time);
+        }
         if (thrown()) {
             for (int i = 0; i < style.count; i++) {
                 if (time > 0.2F && time < charge + i * gap) {
-                    boulder(brush, waiting(i, time), size(i), time * 1.5F + i);
+                    if (stones != null) {
+                        stone(brush, i, waiting(i, time), size(i), time * 1.5F + i);
+                    } else {
+                        boulder(brush, waiting(i, time), size(i), time * 1.5F + i);
+                    }
                     if (style == Style.ANCIENT_POWER) {
                         brush.bright().color(GOLD, 0.35).sprite(Ink.GLOW, 0, waiting(i, time), size(i) * 2.4, 0);
                     }
@@ -427,7 +486,11 @@ final class RockAttack extends VolleyAttack {
             brush.bright().color(0x9CDCFF, 0.3).sprite(Ink.GLOW, 0, at, size * 2.2, 0);
             return;
         }
-        boulder(brush, at, size(shot.index), time * 8 + shot.index, block());
+        if (stones != null) {
+            stone(brush, shot.index, at, size(shot.index), time * 8 + shot.index);
+        } else {
+            boulder(brush, at, size(shot.index), time * 8 + shot.index, block());
+        }
         if (style == Style.ANCIENT_POWER || style == Style.DRACO_METEOR) {
             brush.bright().color(style == Style.DRACO_METEOR ? 0xB070FF : GOLD, 0.35).sprite(Ink.GLOW, 0, at, size(shot.index) * 2.4, 0);
         }

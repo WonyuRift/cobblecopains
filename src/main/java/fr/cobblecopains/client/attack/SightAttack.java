@@ -23,6 +23,8 @@ final class SightAttack extends Attack {
     private final Style style;
     private boolean seen;
     private boolean flashed;
+    /** Combien de traces il a déjà laissées au sol. */
+    private int marks;
 
     SightAttack(Setup setup, Style style) {
         super(setup);
@@ -31,6 +33,12 @@ final class SightAttack extends Attack {
 
     @Override
     protected float end() {
+        // Les traces au sol restent un peu après
+        return show() + (style == Style.DETECT || style == Style.LOCK_ON ? 0.4F : 0);
+    }
+
+    /** La fin de ce qui flotte dans les airs. */
+    private float show() {
         return charge + travel + SHOW;
     }
 
@@ -47,6 +55,21 @@ final class SightAttack extends Attack {
         return body(attacker, 1).add(0, 0.6 * breath, 0);
     }
 
+    /** Détection : ses pas glissés raclent le sol. Verrouillage : le point rouge brûle le sol sous la cible. */
+    private void scuff(float time) {
+        int life = (int) (20 * (end() - 0.1F - time));
+        if (style == Style.DETECT && marks < 2 && time > charge + 0.125F + marks * 0.25F) {
+            Vec3 feet = attacker.position().add(side.scale((marks == 0 ? 0.9 : -0.9) * breath));
+            add(new Mark(level, Ink.CRACK, null, new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), girth(attacker) * 0.4 + 0.35 * breath, 3, life));
+            marks++;
+        }
+        if (style == Style.LOCK_ON && hit && marks == 0 && time > arrival()) {
+            Vec3 feet = body(target, 0);
+            add(new Mark(level, Ink.SCORCH, Ink.SCORCH_GLOW, new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z), girth(target) * 0.3 + 0.3 * power, 4, life));
+            marks++;
+        }
+    }
+
     /** Détection : il fait un pas de côté, puis de l'autre. */
     private Vec3 dodge(float time) {
         double done = (time - charge) / 0.5;
@@ -55,6 +78,9 @@ final class SightAttack extends Attack {
 
     @Override
     protected void tick(float time) {
+        if (lead) {
+            scuff(time);
+        }
         if (style == Style.DETECT) {
             Nudge.move(attacker, dodge(time));
             if (!flashed && time > charge - 0.25F) {
@@ -91,7 +117,7 @@ final class SightAttack extends Attack {
                 knock(0.05);
             }
         }
-        if (seen && hit && time < end() - 0.2F) {
+        if (seen && hit && time < show() - 0.2F) {
             shiver(0.012);
         }
     }
@@ -140,7 +166,7 @@ final class SightAttack extends Attack {
     }
 
     private void foresight(Brush brush, float time) {
-        double open = pulse(time, 0.25, 0.3, end(), 0.25);
+        double open = pulse(time, 0.25, 0.3, show(), 0.25);
         if (lead && open > 0) {
             Vec3 eye = brush.closer(eye(), 0.4 * breath);
             double blink = 1 - 0.85 * pulse(time, charge - 0.3, 0.05, charge - 0.18, 0.05);
@@ -170,7 +196,7 @@ final class SightAttack extends Attack {
 
     /** Lire-Esprit : quatre traits se referment sur la cible, il ne la ratera plus. */
     private void lock(Brush brush, float time) {
-        double shown = hit ? pulse(time, arrival() + 0.15, 0.2, end(), 0.2) : 0;
+        double shown = hit ? pulse(time, arrival() + 0.15, 0.2, show(), 0.2) : 0;
         if (shown <= 0) {
             return;
         }
@@ -195,7 +221,7 @@ final class SightAttack extends Attack {
             brush.color(0xFFE0E0, beam).streak(Ink.BEAM_CORE, eyes, spot, 0.02 * breath);
             brush.color(0xFF4040, 0.8 * beam).sprite(Ink.GLOW, 0, eyes, 0.5 * breath, 0);
         }
-        double ring = hit ? pulse(time, arrival(), 0.15, end(), 0.2) : 0;
+        double ring = hit ? pulse(time, arrival(), 0.15, show(), 0.2) : 0;
         if (ring > 0) {
             Vec3 middle = brush.closer(spot, girth(target) + 0.2);
             double size = girth(target) * (3.6 - 1.6 * ease((time - arrival()) / 0.4));
@@ -206,7 +232,7 @@ final class SightAttack extends Attack {
 
     /** Il passe la cible au crible, de haut en bas. */
     private void scan(Brush brush, float time, int tint) {
-        double scan = hit ? pulse(time, arrival(), 0.12, end(), 0.2) : 0;
+        double scan = hit ? pulse(time, arrival(), 0.12, show(), 0.2) : 0;
         if (scan > 0) {
             Vec3 feet = body(target, 0);
             double far = girth(target) * 1.05;
@@ -239,7 +265,7 @@ final class SightAttack extends Attack {
         if (dodge(time).length() > 0.3 && (int) (time * 20) % 2 == 0) {
             brush.copy(attacker, body(attacker, 0));
         }
-        double dome = pulse(time, charge + 0.45, 0.08, end(), 0.3);
+        double dome = pulse(time, charge + 0.45, 0.08, show(), 0.3);
         if (dome > 0) {
             double radius = girth(attacker) * 1.2;
             brush.bright().color(0xE4F4FF, 0.75 * dome).bubble(Ink.HEX, body(attacker, 0.5), radius, attacker.getBbHeight() * 0.6 + 0.4 * breath, dome, 4, time * 0.2);

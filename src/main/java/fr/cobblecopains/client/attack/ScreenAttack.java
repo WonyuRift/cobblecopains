@@ -43,6 +43,8 @@ final class ScreenAttack extends Attack {
     private final double tile;
     private boolean shut;
     private boolean broken;
+    /** Voile Aurore : le givre au pied du voile. */
+    private Spread spread;
 
     ScreenAttack(Setup setup, Style style) {
         super(setup);
@@ -56,9 +58,15 @@ final class ScreenAttack extends Attack {
         return charge + travel;
     }
 
+    /** La fin du mur lui-même. */
+    private float close() {
+        return ready() + HOLD;
+    }
+
     @Override
     protected float end() {
-        return ready() + HOLD;
+        // Les traces au pied du mur restent un peu après lui
+        return close() + 0.5F;
     }
 
     /** Vers où regarde une colonne de carreaux. */
@@ -82,13 +90,16 @@ final class ScreenAttack extends Attack {
             Shake.at(middle, 0.4);
             add(Bit.sprite(Ink.FLASH, middle, 7, random).color(style.shine, 1).size(2.4 * breath, breath));
             add(Bit.sprite(Ink.RING, middle, 9, random).color(style.shine, 1).size(breath, 3.4 * breath));
+            if (lead) {
+                plant(time);
+            }
         }
         if (style == Style.LIGHT_SCREEN && shut && !broken) {
             // De la lumière monte le long du mur
             Vec3 foot = place(random.nextInt(style.columns), 0);
             add(Bit.sprite(Ink.SPARK, foot, 16, random).speed(new Vec3(0, 0.09 * breath, 0)).color(style.shine, 1).size(0.34 * breath, 0.1));
         }
-        if (!broken && time >= end() - 0.2F) {
+        if (!broken && time >= close() - 0.2F) {
             broken = true;
             for (int column = 0; column < style.columns; column++) {
                 for (int row = 0; row < ROWS; row++) {
@@ -98,9 +109,27 @@ final class ScreenAttack extends Attack {
         }
     }
 
+    /** Le mur se plante dans le sol : il se fend à son pied, ou se couvre de givre pour Voile Aurore. */
+    private void plant(float time) {
+        int life = (int) (20 * (end() - 0.1F - time));
+        for (int column = 0; column < style.columns; column += 2) {
+            Vec3 foot = place(column, 0);
+            Vec3 floor = new Vec3(foot.x, groundBelow(level, foot.add(0, 1, 0)), foot.z);
+            add(new Mark(level, style == Style.AURORA_VEIL ? Ink.FROST : Ink.CRACK, null, floor, tile * 1.15 + 0.15 * random.nextDouble(), 4, life));
+        }
+        if (style == Style.AURORA_VEIL) {
+            Vec3 foot = place((style.columns - 1) / 2, 0);
+            Vec3 floor = new Vec3(foot.x, groundBelow(level, foot.add(0, 1, 0)), foot.z);
+            spread = new Spread(level, random, floor, radius * 0.75, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SNOW.defaultBlockState()}, time, end() - 0.15F, 0.05).thin(random, 0.5).above();
+        }
+    }
+
     @Override
     protected void draw(Brush brush, float time) {
-        double gone = ease((end() - time) / 0.22);
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
+        double gone = ease((close() - time) / 0.22);
         double sweep = (time - ready()) / 0.5 * (style.columns + ROWS + 2) - 1;
         for (int column = 0; column < style.columns; column++) {
             for (int row = 0; row < ROWS; row++) {

@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "scald", "charge": 1, "travel": 0.25 },
+    { "type": "cobblecopains:attack", "attack": "scald", "charge": 1, "travel": 0.25, "sounds": "water", "loud": 1 },
     { "type": "animation", "animation": ["scald", "spray", "special"], "delay": 1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.watergun.actor');"] },
     { "type": "pause", "pause": 0.25 },

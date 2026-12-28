@@ -36,6 +36,9 @@ final class SpellAttack extends Attack {
 
     private final Style style;
     private boolean reached;
+    /** Le sort marque le sol : ombre, lierre, plantes fanées, fissure. */
+    private final Garden garden = new Garden();
+    private Spread spread;
 
     SpellAttack(Setup setup, Style style) {
         super(setup);
@@ -49,6 +52,36 @@ final class SpellAttack extends Attack {
     @Override
     protected float end() {
         return arrive() + style.hold;
+    }
+
+    /** Le sort arrive : le sol sous celui qu'il touche en garde la marque. */
+    private void curse(float time) {
+        boolean self = style == Style.DESTINY_BOND;
+        if (!self && !hit) {
+            return;
+        }
+        Vec3 feet = body(self ? attacker : target, 0);
+        Vec3 floor = new Vec3(feet.x, groundBelow(level, feet.add(0, 1, 0)), feet.z);
+        double girth = girth(self ? attacker : target);
+        double inner = girth * 0.5;
+        double wide = girth * 0.6 + 1.2 * Math.min(1.4, power);
+        float gone = end() - 0.2F;
+        int life = (int) (20 * (gone - time));
+        switch (style) {
+            case MEAN_LOOK, NIGHTMARE, DESTINY_BOND -> spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, time, gone, 0.07).thin(random, 0.75);
+            // Requiem : les plantes fanent autour de la cible
+            case PERISH_SONG -> {
+                spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState()}, time, gone, 0.07).thin(random, 0.45);
+                garden.sprout(level, random, floor, inner, wide, 8, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.DEAD_BUSH.defaultBlockState()}, 0.8 * Math.min(1.4, power), time + 0.1F, 0.4F, gone);
+            }
+            // Maléfice Sylvain : le lierre et les racines prennent le sol
+            case FORESTS_CURSE -> {
+                spread = new Spread(level, random, floor, wide, new net.minecraft.world.level.block.state.BlockState[]{net.minecraft.world.level.block.Blocks.ROOTED_DIRT.defaultBlockState()}, time, gone, 0.07).thin(random, 0.65);
+                garden.sprout(level, random, floor, inner, wide, 9, Garden.GRASS, 0.85 * Math.min(1.4, power), time + 0.1F, 0.35F, gone);
+            }
+            case GLARE -> add(new Mark(level, Ink.CRACK, null, floor, inner + 0.7 * power, 4, life));
+            default -> { }
+        }
     }
 
     /** Le milieu de la cible, ou un point à côté si le sort rate. */
@@ -77,6 +110,9 @@ final class SpellAttack extends Attack {
         }
         if (!reached && time >= arrive()) {
             reached = true;
+            if (lead) {
+                curse(time);
+            }
             if (style == Style.DESTINY_BOND) {
                 burst(body(attacker, 0.5), VIOLET, 1.2 * breath);
             } else if (hit) {
@@ -131,6 +167,10 @@ final class SpellAttack extends Attack {
 
     @Override
     protected void draw(Brush brush, float time) {
+        garden.draw(brush, time);
+        if (spread != null) {
+            spread.draw(brush, time);
+        }
         switch (style) {
             case HYPNOSIS -> hypnosis(brush, time);
             case CONFUSE_RAY -> confuse(brush, time);

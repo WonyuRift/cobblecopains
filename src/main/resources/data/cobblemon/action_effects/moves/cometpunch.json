@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "comet_punch", "charge": 0.8, "travel": 0.18 },
+    { "type": "cobblecopains:attack", "attack": "comet_punch", "charge": 0.8, "travel": 0.18, "sounds": "normal", "loud": 0.8 },
     { "type": "animation", "animation": ["cometpunch", "punch", "physical"], "delay": 0.8 },
     { "type": "entity_sound", "entityCondition": "q.entity.is_user == true", "sound": "'minecraft:entity.player.attack.sweep'" },
     { "type": "pause", "pause": 0.18 },

@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "twister", "charge": 0.9, "travel": 0.45 },
+    { "type": "cobblecopains:attack", "attack": "twister", "charge": 0.9, "travel": 0.45, "sounds": "dragon", "loud": 0.8 },
     { "type": "animation", "animation": ["twister", "special"], "delay": 0.9 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.gust.actor');"] },
     { "type": "pause", "pause": 0.45 },

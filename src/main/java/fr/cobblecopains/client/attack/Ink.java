@@ -16,6 +16,7 @@ enum Ink {
     /** Un voile sur tout l'écran : le premier, pour ne pas cacher les attaques. */
     VEIL("veil", 1, Paint.SOFT),
     VINE("vine", 1, Paint.SOLID),
+    BARK("bark", 1, Paint.SOLID),
     LEAF("leaf", 1, Paint.SOLID),
     MAGIC_LEAF("magic_leaf", 1, Paint.SOLID),
     PETAL("petal", 1, Paint.SOLID),
@@ -70,6 +71,8 @@ enum Ink {
     RING("ring", 1, Paint.SOFT),
     SLASH("slash", 1, Paint.SOFT),
     HEX("hex", 1, Paint.SOFT),
+    /** Le même pavage, mais qui brille : pour les champs et les dômes. */
+    HEX_GLOW("hex", 1, Paint.GLOW),
     PANE("pane", 1, Paint.SOFT),
     RUNE("rune", 1, Paint.SOFT),
     WIND("wind", 1, Paint.SOFT),

@@ -47,8 +47,12 @@ abstract class Attack {
     private int age;
     private int knockAge = -KNOCK_TIME;
     private double knock;
+    /** Nos sons, rangés par le type de l'attaque. */
+    protected final Voice voice;
+    private float before;
+    private float now;
 
-    record Setup(Level level, Entity attacker, Entity target, boolean hit, boolean lead, float charge, float travel) { }
+    record Setup(Level level, Entity attacker, Entity target, boolean hit, boolean lead, float charge, float travel, Voice voice) { }
 
     protected Attack(Setup setup) {
         this.level = setup.level;
@@ -58,6 +62,7 @@ abstract class Attack {
         this.lead = setup.lead;
         this.charge = setup.charge;
         this.travel = setup.travel;
+        this.voice = setup.voice;
         Vec3 way = body(target, 0).subtract(body(attacker, 0)).multiply(1, 0, 1);
         this.forward = way.lengthSqr() < 1.0E-4 ? Vec3.directionFromRotation(0, attacker.getYRot()) : way.normalize();
         this.side = Brush.across(forward);
@@ -78,7 +83,10 @@ abstract class Attack {
         age++;
         bits.removeIf(bit -> !bit.tick());
         marks.removeIf(mark -> !mark.tick());
-        tick(age / 20F);
+        before = (age - 1) / 20F;
+        now = age / 20F;
+        sounds();
+        tick(now);
         int since = age - knockAge;
         if (since < KNOCK_TIME) {
             double done = (double) since / KNOCK_TIME;
@@ -93,6 +101,79 @@ abstract class Attack {
         float time = (age + brush.partialTick) / 20F;
         if (time < end()) {
             draw(brush, time);
+        }
+    }
+
+    /** Combien dure le son d'élan : il finit quand l'attaque part. */
+    private static final float CHARGE_SOUND = 1;
+
+    /**
+     * Nos sons, en plus de celui de Cobblemon : l'élan, le trajet qui suit l'attaque, puis le choc, ou un souffle quand elle rate.
+     * Une famille peut faire autrement, avec {@link #passed} et les morceaux ci-dessous.
+     */
+    protected void sounds() {
+        chargeSound();
+        travelSound();
+        if (passed(charge + travel)) {
+            landSound(body(target, 0.5));
+        }
+    }
+
+    /** Le trajet : un souffle qui va de l'attaquant à la cible. Rien pour une attaque qui arrive tout de suite. */
+    protected final void travelSound() {
+        if (passed(charge) && travel >= 0.2F) {
+            voice.follow("travel", () -> body(attacker, 0.5).lerp(body(target, 0.5), Mth.clamp((now - charge) / travel, 0, 1)), travel + 0.3F, false, 0.8F);
+        }
+    }
+
+    /** Le temps de l'attaque, pour un son qui la suit. */
+    protected final float now() {
+        return now;
+    }
+
+    /** Vrai au tick où le temps {@code time} passe. */
+    protected final boolean passed(float time) {
+        return time <= now && (time > before || before == 0);
+    }
+
+    /** Le son d'élan, calé pour finir au départ ; plus rapide si l'élan est court. */
+    protected final void chargeSound() {
+        float rush = Math.min(charge, CHARGE_SOUND);
+        if (lead && charge >= 0.4F && passed(charge - rush)) {
+            voice.play("charge", body(attacker, 0.5), 0.8F, Mth.clamp(CHARGE_SOUND / rush, 1, 1.5F));
+        }
+    }
+
+    /** Le choc sur la cible, ou un souffle à côté d'elle si l'attaque rate. */
+    protected final void landSound(Vec3 at) {
+        if (hit) {
+            voice.play("impact", at, 1);
+            hitSound(at);
+        } else if (!voice.status) {
+            Voice.common("miss", at, 0.7F, 1);
+        }
+    }
+
+    /** Le coup sourd sous chaque attaque qui touche, quel que soit son type : plus fort et plus grave pour une attaque puissante. */
+    protected final void hitSound(Vec3 at) {
+        if (voice.strikes()) {
+            Voice.close("hit", at, Mth.clamp(0.6F + 0.35F * voice.loud, 0, 1), Mth.clamp(1.15F - 0.2F * voice.loud, 0.8F, 1.1F));
+        }
+    }
+
+    /** Les sons d'un jet : l'élan, puis le jet qui gronde en boucle pendant le trajet et {@code flowing} secondes de plus, puis le choc. */
+    protected final void streamSounds(float flowing) {
+        chargeSound();
+        if (voice.has("stream")) {
+            if (passed(charge)) {
+                Vec3 from = mouth();
+                voice.follow("stream", () -> from.lerp(body(target, 0.5), Mth.clamp((now - charge) / Math.max(travel, 0.05F), 0, 1)), travel + flowing, true, 0.9F);
+            }
+        } else {
+            travelSound();
+        }
+        if (passed(charge + travel)) {
+            landSound(body(target, 0.5));
         }
     }
 
@@ -415,6 +496,7 @@ abstract class Attack {
             ground = ground(spot);
             lines = cracks(ground, 9, 2.4 * power);
             Shake.at(spot, 1.5);
+            Voice.close("boom", spot, 1, (float) Mth.clamp(1.15 - 0.15 * power, 0.75, 1));
             if (stones > 0) {
                 debris(ground, stones, 0.32 * power);
             }

@@ -68,6 +68,64 @@ final class GroundAttack extends Attack {
         return charge + travel;
     }
 
+    /** Telluriforce : un bloc du sol qui rougeoit, puis un bloc projeté dans la colonne. */
+    private record Magma(BlockPos pos, float born) { }
+
+    private record Thrown(BlockPos pos, Vec3 home, Vec3 speed, Vec3 axis, double spin) { }
+
+    private final List<Magma> magma = new ArrayList<>();
+    private final List<Thrown> thrown = new ArrayList<>();
+    private Crater crater;
+
+    /** Telluriforce : le sol chauffe sous la cible, puis éclate. */
+    private void erupt() {
+        double inner = (hit ? girth(target) * 0.5 : 0.3) + 0.3;
+        crater = new Crater(level, random, to, inner, inner + 2.0 * Math.min(1.4, power), 1.1, arrive(), 0.6F);
+        int range = (int) Math.ceil(inner + 0.6);
+        for (int x = -range; x <= range; x++) {
+            for (int z = -range; z <= range; z++) {
+                double cx = Math.floor(to.x) + x + 0.5;
+                double cz = Math.floor(to.z) + z + 0.5;
+                double far = Math.hypot(cx - to.x, cz - to.z);
+                double top = groundBelow(level, new Vec3(cx, to.y + 2, cz));
+                if (far > inner + 0.6 || Math.abs(top - to.y) >= 2) {
+                    continue;
+                }
+                BlockPos pos = BlockPos.containing(cx, top - 0.01, cz);
+                magma.add(new Magma(pos, arrive() - 0.3F + (float) (far * 0.05)));
+                if (far < inner && thrown.size() < 6 && random.nextInt(3) > 0) {
+                    // Il part dans la colonne en tournant, et un peu vers l'extérieur
+                    Vec3 out = new Vec3(cx - to.x, 0, cz - to.z).add(anywhere(-1).multiply(1, 0, 1).scale(0.3));
+                    thrown.add(new Thrown(pos, Vec3.atCenterOf(pos), out.scale(between(0.8, 1.6)).add(0, between(7, 9.5) * Math.min(1.2, power), 0), anywhere(-1).normalize(), between(5, 10)));
+                }
+            }
+        }
+    }
+
+    /** Le magma sous la cible, le cratère et les blocs projetés. */
+    private void eruption(Brush brush, float time) {
+        crater.draw(brush, time);
+        for (Magma cell : magma) {
+            double grow = ease((time - cell.born) / 0.12) * (1 - ease((time - arrive() - 0.7) / 0.35));
+            if (grow > 0.01) {
+                // Une couche de magma qui s'épaissit dans le sol
+                Vec3 middle = Vec3.atCenterOf(cell.pos);
+                double h = 0.503 * grow;
+                brush.state(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK.defaultBlockState(), new Vec3(middle.x, cell.pos.getY() + 1.003 - h, middle.z), new Vec3(0.503, 0, 0), new Vec3(0, h, 0), new Vec3(0, 0, 0.503));
+            }
+        }
+        double since = time - arrive();
+        if (since > 0) {
+            for (Thrown block : thrown) {
+                Vec3 at = block.home.add(block.speed.scale(since)).add(0, -8 * since * since, 0);
+                if (at.y < block.home.y) {
+                    continue;
+                }
+                brush.block(block.pos, at, new Quaternionf().rotationAxis((float) (since * block.spin), (float) block.axis.x, (float) block.axis.y, (float) block.axis.z));
+            }
+        }
+    }
+
     @Override
     protected float end() {
         return arrive() + SHOW;
@@ -127,6 +185,9 @@ final class GroundAttack extends Attack {
     @Override
     protected void tick(float time) {
         Vec3 feet = body(attacker, 0);
+        if (style == Style.EARTH_POWER && lead && crater == null && time > arrive() - 0.35F) {
+            erupt();
+        }
         if (lead && time > charge - 0.4F && time < charge) {
             // Il se dresse, puis frappe le sol
             Nudge.move(attacker, new Vec3(0, 0.5 * breath * Math.sin(Math.PI * (time - charge + 0.4) / 0.4), 0));
@@ -241,7 +302,12 @@ final class GroundAttack extends Attack {
             glowCracks(brush, lava, since / 0.25, pulse(since, 0, 0.05, SHOW - 0.1F, 0.4), 0xFF6A20, 0.22 * power);
         }
         switch (style) {
-            case EARTH_POWER -> geyser(brush, time);
+            case EARTH_POWER -> {
+                if (crater != null) {
+                    eruption(brush, time);
+                }
+                geyser(brush, time);
+            }
             case PRECIPICE_BLADES, STONE_EDGE -> blades.forEach(blade -> blade(brush, blade, time));
             case FISSURE -> rift(brush, time);
         }

@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "rage_fist", "charge": 1.1, "travel": 0.24 },
+    { "type": "cobblecopains:attack", "attack": "rage_fist", "charge": 1.1, "travel": 0.24, "sounds": "ghost", "loud": 0.9 },
     { "type": "animation", "animation": ["ragefist", "punch", "physical"], "delay": 1.1 },
     { "type": "entity_molang", "entityCondition": "q.entity.is_user == true", "expressions": ["q.sound('move.closecombat.actor_1');"] },
     { "type": "pause", "pause": 0.24 },

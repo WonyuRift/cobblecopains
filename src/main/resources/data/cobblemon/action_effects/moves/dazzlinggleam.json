@@ -1,7 +1,7 @@
 {
   "timeline": [
     { "type": "add_holds", "holds": ["effects"] },
-    { "type": "cobblecopains:attack", "attack": "dazzling_gleam", "charge": 1, "travel": 0.4 },
+    { "type": "cobblecopains:attack", "attack": "dazzling_gleam", "charge": 1, "travel": 0.4, "sounds": "fairy", "loud": 1 },
     { "type": "animation", "animation": ["dazzlinggleam", "special", "cry"], "delay": 1 },
     { "type": "entity_sound", "entityCondition": "q.entity.is_user == true", "sound": "'minecraft:block.amethyst_block.resonate'" },
     { "type": "pause", "pause": 0.4 },
